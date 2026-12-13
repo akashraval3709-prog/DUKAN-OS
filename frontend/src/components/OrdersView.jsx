@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, CheckCircle2, Package, Phone, Smartphone, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, Image as ImageIcon, Package, Phone, Smartphone, XCircle } from 'lucide-react';
 import { api } from '../api';
 import { formatINR } from '../utils/units';
 
@@ -12,7 +12,7 @@ const STATUS_BADGE = {
   cancelled: 'bg-[#FEF2F2] text-[#DC2626] border-[#DC2626]/25',
 };
 
-export default function OrdersView({ orders, onRefresh, onOpenCustomerDemo }) {
+export default function OrdersView({ orders, onRefresh, onOpenCustomerDemo, onOpenOrderBill }) {
   const [updatingId, setUpdatingId] = useState(null);
   const [error, setError] = useState('');
 
@@ -20,8 +20,11 @@ export default function OrdersView({ orders, onRefresh, onOpenCustomerDemo }) {
     setError('');
     setUpdatingId(orderId);
     try {
-      await api.updateOrderStatus(orderId, nextStatus);
+      const updated = await api.updateOrderStatus(orderId, nextStatus);
       await onRefresh();
+      if (nextStatus === 'completed' && onOpenOrderBill) {
+        onOpenOrderBill(updated);
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -154,7 +157,16 @@ export default function OrdersView({ orders, onRefresh, onOpenCustomerDemo }) {
                     onClick={() => handleStatusChange(ord.id, 'completed')}
                     className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#315762] text-white text-xs font-bold"
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Handed Over (Complete)
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Complete & Bill Image
+                  </button>
+                )}
+
+                {(ord.status === 'ready' || ord.status === 'completed') && onOpenOrderBill && (
+                  <button
+                    onClick={() => onOpenOrderBill(ord)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#FDF0E8] text-[#E9631A] border border-[#E9631A]/30 text-xs font-bold"
+                  >
+                    <ImageIcon className="w-3.5 h-3.5" /> Bill Image
                   </button>
                 )}
               </div>

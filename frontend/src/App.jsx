@@ -23,6 +23,7 @@ import ProfileView from './components/ProfileView';
 import ProTeaserModal from './components/ProTeaserModal';
 import ReceiptModal from './components/ReceiptModal';
 import UdharView from './components/UdharView';
+import { orderToSaleReceipt } from './utils/billImage';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', labelGu: 'ડેશબોર્ડ', icon: LayoutDashboard },
@@ -273,6 +274,7 @@ export default function App() {
               orders={orders}
               onRefresh={refreshAll}
               onOpenCustomerDemo={() => navigate('customer-demo')}
+              onOpenOrderBill={(ord) => setLatestSale(orderToSaleReceipt(ord, shop))}
             />
           )}
           {tab === 'analytics' && <AnalyticsView analytics={analytics} onOpenPro={setProFeature} />}
