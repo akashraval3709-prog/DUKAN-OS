@@ -25,6 +25,7 @@ async function request(path, options = {}) {
 }
 
 export const api = {
+  getBootstrap: () => request('/api/bootstrap'),
   getHealth: () => request('/api/shop/health'),
   getShop: () => request('/api/shop'),
   updateShop: (body) => request('/api/shop', { method: 'PUT', body: JSON.stringify(body) }),

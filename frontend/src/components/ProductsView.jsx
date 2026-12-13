@@ -68,7 +68,7 @@ export default function ProductsView({ products, onRefresh }) {
         min_stock_alert: '5',
         emoji: '🛒',
       });
-      await onRefresh();
+      onRefresh();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -100,7 +100,7 @@ export default function ProductsView({ products, onRefresh }) {
         note: stockInForm.note,
       });
       setStockInTarget(null);
-      await onRefresh();
+      onRefresh();
     } catch (err) {
       setError(err.message);
     } finally {

@@ -12,7 +12,7 @@ const STATUS_BADGE = {
   cancelled: 'bg-[#FEF2F2] text-[#DC2626] border-[#DC2626]/25',
 };
 
-export default function OrdersView({ orders, onRefresh, onOpenCustomerDemo, onOpenOrderBill }) {
+export default function OrdersView({ orders, onOrderUpdated, onOpenCustomerDemo, onOpenOrderBill }) {
   const [updatingId, setUpdatingId] = useState(null);
   const [error, setError] = useState('');
 
@@ -21,7 +21,7 @@ export default function OrdersView({ orders, onRefresh, onOpenCustomerDemo, onOp
     setUpdatingId(orderId);
     try {
       const updated = await api.updateOrderStatus(orderId, nextStatus);
-      await onRefresh();
+      if (onOrderUpdated) onOrderUpdated(updated);
       if (nextStatus === 'completed' && onOpenOrderBill) {
         onOpenOrderBill(updated);
       }
@@ -134,9 +134,9 @@ export default function OrdersView({ orders, onRefresh, onOpenCustomerDemo, onOp
                     <button
                       disabled={updatingId === ord.id}
                       onClick={() => handleStatusChange(ord.id, 'packing')}
-                      className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#E9631A] hover:bg-[#D35412] text-white text-xs font-bold"
+                      className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#E9631A] hover:bg-[#D35412] disabled:opacity-60 text-white text-xs font-bold"
                     >
-                      <Package className="w-3.5 h-3.5" /> Accept & Pack
+                      <Package className="w-3.5 h-3.5" /> {updatingId === ord.id ? 'Packing...' : 'Accept & Pack'}
                     </button>
                   </>
                 )}
@@ -145,9 +145,9 @@ export default function OrdersView({ orders, onRefresh, onOpenCustomerDemo, onOp
                   <button
                     disabled={updatingId === ord.id}
                     onClick={() => handleStatusChange(ord.id, 'ready')}
-                    className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#15803D] text-white text-xs font-bold"
+                    className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#15803D] disabled:opacity-60 text-white text-xs font-bold"
                   >
-                    <Check className="w-3.5 h-3.5" /> Mark Ready for Pickup
+                    <Check className="w-3.5 h-3.5" /> {updatingId === ord.id ? 'Updating...' : 'Mark Ready for Pickup'}
                   </button>
                 )}
 
@@ -155,9 +155,9 @@ export default function OrdersView({ orders, onRefresh, onOpenCustomerDemo, onOp
                   <button
                     disabled={updatingId === ord.id}
                     onClick={() => handleStatusChange(ord.id, 'completed')}
-                    className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#315762] text-white text-xs font-bold"
+                    className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#315762] disabled:opacity-60 text-white text-xs font-bold"
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Complete & Bill Image
+                    <CheckCircle2 className="w-3.5 h-3.5" /> {updatingId === ord.id ? 'Completing...' : 'Complete & Bill Image'}
                   </button>
                 )}
 

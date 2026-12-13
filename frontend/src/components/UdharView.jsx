@@ -7,6 +7,7 @@ export default function UdharView({ customers, onRefresh, onOpenPro }) {
   const [search, setSearch] = useState('');
   const [filterMode, setFilterMode] = useState('udhar'); // udhar, all
   const [selectedLedger, setSelectedLedger] = useState(null);
+  const [ledgerLoading, setLedgerLoading] = useState(false);
   const [payAmt, setPayAmt] = useState('');
   const [payNote, setPayNote] = useState('Cash received');
   const [copied, setCopied] = useState(false);
@@ -32,11 +33,19 @@ export default function UdharView({ customers, onRefresh, onOpenPro }) {
   const openLedger = async (cust) => {
     setError('');
     setPayAmt('');
+    setLedgerLoading(true);
+    setSelectedLedger({
+      customer: cust,
+      reminder_text: `નમસ્તે ${cust.name} જી 🙏,\nતમારા ખાતામાં હાલમાં ₹${Number(cust.udhar_balance).toFixed(2)} બાકી છે. તમને અનુકૂળ સમયે ચુકવણી કરવા વિનંતી. આભાર!`,
+      transactions: [],
+    });
     try {
       const data = await api.getUdharLedger(cust.id);
       setSelectedLedger(data);
     } catch (err) {
       setError(err.message);
+    } finally {
+      setLedgerLoading(false);
     }
   };
 
@@ -50,10 +59,10 @@ export default function UdharView({ customers, onRefresh, onOpenPro }) {
         amount: Number(payAmt),
         note: payNote,
       });
-      await onRefresh();
       const refreshed = await api.getUdharLedger(selectedLedger.customer.id);
       setSelectedLedger(refreshed);
       setPayAmt('');
+      onRefresh();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -69,7 +78,7 @@ export default function UdharView({ customers, onRefresh, onOpenPro }) {
       await api.createCustomer(custForm);
       setShowAddCust(false);
       setCustForm({ name: '', phone: '', customer_type: 'new' });
-      await onRefresh();
+      onRefresh();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -329,7 +338,9 @@ export default function UdharView({ customers, onRefresh, onOpenPro }) {
               {/* Transaction History */}
               <div className="space-y-2">
                 <div className="text-xs font-bold text-[#1B3138]">Khata History</div>
-                {selectedLedger.transactions.length === 0 ? (
+                {ledgerLoading ? (
+                  <div className="text-xs text-[#647880] py-3">Loading history...</div>
+                ) : selectedLedger.transactions.length === 0 ? (
                   <div className="text-xs text-[#647880] py-3">No transactions yet.</div>
                 ) : (
                   <div className="space-y-1.5">

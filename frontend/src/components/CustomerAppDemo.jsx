@@ -70,7 +70,7 @@ export default function CustomerAppDemo({ shop, products, customers, onOrderPlac
       });
       setCart([]);
       setPlacedOrder(ord);
-      await onOrderPlaced();
+      onOrderPlaced();
     } catch (err) {
       setError(err.message);
     } finally {

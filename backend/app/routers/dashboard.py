@@ -1,69 +1,67 @@
 from datetime import datetime, timezone
-from decimal import Decimal
 from fastapi import APIRouter, Depends
 from sqlalchemy import func
 from sqlalchemy.orm import Session
-from ..database import get_db
+from ..database import IS_SQLITE, get_db
 from ..models import Customer, CustomerOrder, Product, Sale, SaleItem, ShopProfile
 
-router = APIRouter(prefix="/api/dashboard", tags=["Dashboard"])
+router = APIRouter(prefix="/api", tags=["Dashboard & Bootstrap"])
 
 
-@router.get("")
-def get_dashboard(db: Session = Depends(get_db)):
+def _compute_dashboard_and_analytics(
+    shop: ShopProfile | None,
+    products: list[Product],
+    customers: list[Customer],
+    orders: list[CustomerOrder],
+    month_sales_rows: list[Sale],
+    sale_stats,
+):
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     start_of_today = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    start_of_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
-    shop = db.query(ShopProfile).first()
     fixed_expense = float(shop.monthly_fixed_expense) if shop else 0.0
+    today_sales = 0.0
+    m_sales = 0.0
+    m_cogs = 0.0
+    pay_map: dict[str, dict] = {}
 
-    today_sales = (
-        db.query(func.coalesce(func.sum(Sale.total_amount), 0))
-        .filter(Sale.created_at >= start_of_today)
-        .scalar()
-    )
-    month_sales = (
-        db.query(func.coalesce(func.sum(Sale.total_amount), 0))
-        .filter(Sale.created_at >= start_of_month)
-        .scalar()
-    )
-    month_cogs = (
-        db.query(func.coalesce(func.sum(Sale.cost_total), 0))
-        .filter(Sale.created_at >= start_of_month)
-        .scalar()
-    )
-    month_bills_count = (
-        db.query(func.count(Sale.id))
-        .filter(Sale.created_at >= start_of_month)
-        .scalar()
-    )
+    for s in month_sales_rows:
+        amt = float(s.total_amount or 0)
+        cst = float(s.cost_total or 0)
+        m_sales += amt
+        m_cogs += cst
+        if s.created_at and s.created_at >= start_of_today:
+            today_sales += amt
+        pm = s.payment_method or "cash"
+        if pm not in pay_map:
+            pay_map[pm] = {"method": pm, "count": 0, "amount": 0.0}
+        pay_map[pm]["count"] += 1
+        pay_map[pm]["amount"] = round(pay_map[pm]["amount"] + amt, 2)
 
-    m_sales = float(month_sales or 0)
-    m_cogs = float(month_cogs or 0)
     gross_profit = round(m_sales - m_cogs, 2)
     net_profit = round(gross_profit - fixed_expense, 2)
     profit_margin_pct = round((net_profit / m_sales * 100), 1) if m_sales > 0 else 0.0
 
-    # Customer counts
-    old_count = db.query(func.count(Customer.id)).filter(Customer.customer_type == "old").scalar() or 0
-    regular_count = db.query(func.count(Customer.id)).filter(Customer.customer_type == "regular").scalar() or 0
-    new_count = db.query(func.count(Customer.id)).filter(Customer.customer_type == "new").scalar() or 0
-    total_customers = old_count + regular_count + new_count
+    old_count = 0
+    regular_count = 0
+    new_count = 0
+    total_udhar = 0.0
+    udhar_customers_count = 0
 
-    total_udhar = float(db.query(func.coalesce(func.sum(Customer.udhar_balance), 0)).scalar() or 0)
-    udhar_customers_count = (
-        db.query(func.count(Customer.id)).filter(Customer.udhar_balance > 0).scalar() or 0
-    )
+    for c in customers:
+        if c.customer_type == "old":
+            old_count += 1
+        elif c.customer_type == "regular":
+            regular_count += 1
+        else:
+            new_count += 1
+        ub = float(c.udhar_balance or 0)
+        if ub > 0:
+            total_udhar += ub
+            udhar_customers_count += 1
 
-    pending_orders_count = (
-        db.query(func.count(CustomerOrder.id))
-        .filter(CustomerOrder.status.in_(["new", "accepted", "packing"]))
-        .scalar()
-        or 0
-    )
+    pending_orders_count = sum(1 for o in orders if o.status in ("new", "accepted", "packing"))
 
-    products = db.query(Product).all()
     low_stock_items = []
     out_of_stock_items = []
     for p in products:
@@ -83,24 +81,17 @@ def get_dashboard(db: Session = Depends(get_db)):
         elif qty <= min_a:
             low_stock_items.append(item_info)
 
-    recent_orders = (
-        db.query(CustomerOrder)
-        .order_by(CustomerOrder.created_at.desc())
-        .limit(4)
-        .all()
-    )
-
-    return {
-        "today_sales": round(float(today_sales or 0), 2),
+    dashboard_data = {
+        "today_sales": round(today_sales, 2),
         "month_sales": round(m_sales, 2),
         "month_cogs": round(m_cogs, 2),
         "fixed_expense": round(fixed_expense, 2),
         "gross_profit": gross_profit,
         "net_profit": net_profit,
         "profit_margin_pct": profit_margin_pct,
-        "month_bills_count": month_bills_count or 0,
+        "month_bills_count": len(month_sales_rows),
         "customers": {
-            "total": total_customers,
+            "total": len(customers),
             "old": old_count,
             "regular": regular_count,
             "new": new_count,
@@ -128,27 +119,11 @@ def get_dashboard(db: Session = Depends(get_db)):
                 "items_count": len(o.items or []),
                 "created_at": o.created_at.isoformat(),
             }
-            for o in recent_orders
+            for o in orders[:4]
         ],
     }
 
-
-@router.get("/analytics")
-def get_analytics(db: Session = Depends(get_db)):
-    products = db.query(Product).all()
-    sale_stats = (
-        db.query(
-            SaleItem.product_id,
-            func.coalesce(func.sum(SaleItem.base_qty), 0).label("sold_qty"),
-            func.coalesce(func.sum(SaleItem.line_total), 0).label("revenue"),
-            func.coalesce(func.sum(SaleItem.line_cost), 0).label("cost"),
-            func.count(SaleItem.id).label("order_hits"),
-        )
-        .group_by(SaleItem.product_id)
-        .all()
-    )
     stats_map = {row.product_id: row for row in sale_stats}
-
     items_perf = []
     for p in products:
         st = stats_map.get(p.id)
@@ -158,7 +133,6 @@ def get_analytics(db: Session = Depends(get_db)):
         hits = int(st.order_hits) if st else 0
         stock_qty = float(p.stock_qty)
         min_a = float(p.min_stock_alert)
-
         demand_score = hits * 10 + (15 if stock_qty <= min_a else 0)
         items_perf.append(
             {
@@ -178,28 +152,141 @@ def get_analytics(db: Session = Depends(get_db)):
             }
         )
 
-    top_selling = sorted(items_perf, key=lambda x: x["revenue"], reverse=True)[:6]
-    least_selling = sorted(items_perf, key=lambda x: (x["revenue"], x["sold_qty"]))[:6]
-    high_demand = sorted(items_perf, key=lambda x: x["demand_score"], reverse=True)[:6]
+    analytics_data = {
+        "top_selling": sorted(items_perf, key=lambda x: x["revenue"], reverse=True)[:6],
+        "least_selling": sorted(items_perf, key=lambda x: (x["revenue"], x["sold_qty"]))[:6],
+        "high_demand": sorted(items_perf, key=lambda x: x["demand_score"], reverse=True)[:6],
+        "payment_split": list(pay_map.values()),
+    }
 
-    # Payment method split
-    pay_rows = (
+    return dashboard_data, analytics_data
+
+
+@router.get("/bootstrap")
+def get_bootstrap(db: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    start_of_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+    shop = db.query(ShopProfile).first()
+    products = db.query(Product).order_by(Product.id.desc()).all()
+    customers = db.query(Customer).order_by(Customer.id.desc()).all()
+    orders = db.query(CustomerOrder).order_by(CustomerOrder.created_at.desc()).all()
+    month_sales_rows = db.query(Sale).filter(Sale.created_at >= start_of_month).all()
+    sale_stats = (
         db.query(
-            Sale.payment_method,
-            func.count(Sale.id).label("cnt"),
-            func.coalesce(func.sum(Sale.total_amount), 0).label("amt"),
+            SaleItem.product_id,
+            func.coalesce(func.sum(SaleItem.base_qty), 0).label("sold_qty"),
+            func.coalesce(func.sum(SaleItem.line_total), 0).label("revenue"),
+            func.coalesce(func.sum(SaleItem.line_cost), 0).label("cost"),
+            func.count(SaleItem.id).label("order_hits"),
         )
-        .group_by(Sale.payment_method)
+        .group_by(SaleItem.product_id)
         .all()
     )
-    payment_split = [
-        {"method": r.payment_method, "count": int(r.cnt), "amount": round(float(r.amt), 2)}
-        for r in pay_rows
-    ]
+
+    dashboard_data, analytics_data = _compute_dashboard_and_analytics(
+        shop, products, customers, orders, month_sales_rows, sale_stats
+    )
 
     return {
-        "top_selling": top_selling,
-        "least_selling": least_selling,
-        "high_demand": high_demand,
-        "payment_split": payment_split,
+        "health": {"status": "ok", "database_engine": "sqlite" if IS_SQLITE else "tidb_mysql"},
+        "shop": {
+            "id": shop.id,
+            "shop_name_gu": shop.shop_name_gu,
+            "shop_name_en": shop.shop_name_en,
+            "owner_name": shop.owner_name,
+            "phone": shop.phone,
+            "address": shop.address,
+            "upi_id": shop.upi_id,
+            "monthly_fixed_expense": float(shop.monthly_fixed_expense),
+        }
+        if shop
+        else None,
+        "dashboard": dashboard_data,
+        "analytics": analytics_data,
+        "products": [
+            {
+                "id": p.id,
+                "name_gu": p.name_gu,
+                "name_en": p.name_en,
+                "category": p.category,
+                "base_unit": p.base_unit,
+                "selling_price": float(p.selling_price),
+                "purchase_price": float(p.purchase_price),
+                "stock_qty": float(p.stock_qty),
+                "min_stock_alert": float(p.min_stock_alert),
+                "emoji": p.emoji,
+            }
+            for p in products
+        ],
+        "customers": [
+            {
+                "id": c.id,
+                "name": c.name,
+                "phone": c.phone,
+                "customer_type": c.customer_type,
+                "avatar_url": c.avatar_url,
+                "udhar_balance": float(c.udhar_balance),
+                "total_spent": float(c.total_spent),
+                "visit_count": c.visit_count,
+                "created_at": c.created_at.isoformat(),
+            }
+            for c in customers
+        ],
+        "orders": [
+            {
+                "id": o.id,
+                "order_number": o.order_number,
+                "customer_id": o.customer_id,
+                "customer_name": o.customer_name,
+                "customer_phone": o.customer_phone,
+                "customer_photo": o.customer_photo,
+                "items": o.items or [],
+                "total_amount": float(o.total_amount),
+                "status": o.status,
+                "pickup_note": o.pickup_note,
+                "stock_deducted": bool(o.stock_deducted),
+                "created_at": o.created_at.isoformat(),
+            }
+            for o in orders
+        ],
     }
+
+
+@router.get("/dashboard")
+def get_dashboard(db: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    start_of_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    shop = db.query(ShopProfile).first()
+    products = db.query(Product).all()
+    customers = db.query(Customer).all()
+    orders = db.query(CustomerOrder).order_by(CustomerOrder.created_at.desc()).all()
+    month_sales_rows = db.query(Sale).filter(Sale.created_at >= start_of_month).all()
+    dashboard_data, _ = _compute_dashboard_and_analytics(
+        shop, products, customers, orders, month_sales_rows, []
+    )
+    return dashboard_data
+
+
+@router.get("/dashboard/analytics")
+def get_analytics(db: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    start_of_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    shop = db.query(ShopProfile).first()
+    products = db.query(Product).all()
+    month_sales_rows = db.query(Sale).filter(Sale.created_at >= start_of_month).all()
+    sale_stats = (
+        db.query(
+            SaleItem.product_id,
+            func.coalesce(func.sum(SaleItem.base_qty), 0).label("sold_qty"),
+            func.coalesce(func.sum(SaleItem.line_total), 0).label("revenue"),
+            func.coalesce(func.sum(SaleItem.line_cost), 0).label("cost"),
+            func.count(SaleItem.id).label("order_hits"),
+        )
+        .group_by(SaleItem.product_id)
+        .all()
+    )
+    _, analytics_data = _compute_dashboard_and_analytics(
+        shop, products, [], [], month_sales_rows, sale_stats
+    )
+    return analytics_data
