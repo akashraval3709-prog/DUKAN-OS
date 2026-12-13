@@ -100,7 +100,7 @@ export async function generateBillImage(sale) {
 
   ctx.fillStyle = '#D5E2E6';
   ctx.font = '600 16px "Plus Jakarta Sans", sans-serif';
-  const shopSub = `${sale.shop_name_en || 'Patel Kirana Store'}${sale.shop_phone ? '  ·  📞 ' + sale.shop_phone : ''}`;
+  const shopSub = `${sale.shop_name_en || 'Patel Kirana Store'}${sale.shop_phone ? '  ·  Ph: ' + sale.shop_phone : ''}`;
   ctx.fillText(shopSub, pad + 28, pad + 118);
 
   // Meta bar
