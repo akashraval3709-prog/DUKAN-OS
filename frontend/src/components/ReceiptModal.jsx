@@ -20,6 +20,7 @@ export default function ReceiptModal({ sale, onClose, onOpenPro }) {
   useEffect(() => {
     let active = true;
     setBillImg(null);
+    setViewMode('image');
     if (sale) {
       generateBillImage(sale).then((res) => {
         if (active) setBillImg(res);

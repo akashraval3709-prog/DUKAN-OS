@@ -35,18 +35,30 @@ const NAV_ITEMS = [
   { id: 'profile', label: 'Shop Profile', labelGu: 'પ્રોફાઇલ', icon: Store },
 ];
 
+const CACHE_KEY = 'dukanos_bootstrap_cache_v1';
+
+function readCachedBootstrap() {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function App() {
+  const cached = readCachedBootstrap();
   const [tab, setTab] = useState('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const [shop, setShop] = useState(null);
-  const [health, setHealth] = useState(null);
-  const [dashboard, setDashboard] = useState(null);
-  const [analytics, setAnalytics] = useState(null);
-  const [products, setProducts] = useState([]);
-  const [customers, setCustomers] = useState([]);
-  const [orders, setOrders] = useState([]);
-  const [initialLoading, setInitialLoading] = useState(true);
+  const [shop, setShop] = useState(cached?.shop || null);
+  const [health, setHealth] = useState(cached?.health || null);
+  const [dashboard, setDashboard] = useState(cached?.dashboard || null);
+  const [analytics, setAnalytics] = useState(cached?.analytics || null);
+  const [products, setProducts] = useState(cached?.products || []);
+  const [customers, setCustomers] = useState(cached?.customers || []);
+  const [orders, setOrders] = useState(cached?.orders || []);
+  const [initialLoading, setInitialLoading] = useState(!cached);
   const [syncing, setSyncing] = useState(false);
   const [apiError, setApiError] = useState('');
 
@@ -65,6 +77,11 @@ export default function App() {
       setProducts(data.products || []);
       setCustomers(data.customers || []);
       setOrders(data.orders || []);
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+      } catch {
+        // ignore quota errors
+      }
     } catch (err) {
       setApiError(err.message || 'Cannot connect to DukaanOS Backend API.');
     } finally {
@@ -246,18 +263,8 @@ export default function App() {
       {/* Main Content Area */}
       <main className="flex-1 lg:pl-64 pb-20 lg:pb-8">
         <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-4">
-          {initialLoading && (
-            <div className="bg-[#315762] text-white rounded-2xl px-4 py-3 text-xs flex items-center justify-between shadow-sm">
-              <div className="flex items-center gap-2.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#E9631A] animate-ping" />
-                <span>
-                  <strong>Connecting to DukaanOS Server...</strong> (Free Render server પહેલી વાર 15–30 sec લઈ શકે છે)
-                </span>
-              </div>
-            </div>
-          )}
-          {!initialLoading && syncing && (
-            <div className="fixed top-3 right-4 z-40 bg-[#315762] text-white text-[11px] font-semibold px-3 py-1.5 rounded-full shadow-md flex items-center gap-1.5">
+          {syncing && !initialLoading && (
+            <div className="fixed bottom-16 lg:bottom-4 right-4 z-40 bg-[#315762] text-white text-[11px] font-semibold px-3 py-1.5 rounded-full shadow-md flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-[#E9631A] animate-pulse" />
               <span>Syncing...</span>
             </div>

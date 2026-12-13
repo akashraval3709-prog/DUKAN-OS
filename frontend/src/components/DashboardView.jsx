@@ -16,10 +16,19 @@ import { formatINR, formatStock } from '../utils/units';
 export default function DashboardView({ data, onNavigate, onOpenPro }) {
   if (!data) {
     return (
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 animate-pulse">
-        {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-28 bg-white rounded-2xl border border-[#E2E6E8]" />
-        ))}
+      <div className="bg-white rounded-2xl border border-[#E2E6E8] p-8 sm:p-12 text-center shadow-2xs space-y-3">
+        <div className="w-12 h-12 mx-auto rounded-2xl bg-[#E9631A] text-white flex items-center justify-center font-extrabold text-xl shadow-md animate-pulse">
+          D
+        </div>
+        <div className="text-sm font-extrabold text-[#1B3138]">
+          DukaanOS તૈયાર થઈ રહ્યું છે...
+        </div>
+        <p className="text-xs text-[#647880] max-w-xs mx-auto">
+          Loading shop dashboard, live stock & udhar khata. Please wait a moment.
+        </p>
+        <div className="w-40 h-1.5 mx-auto rounded-full bg-[#EFEFEF] overflow-hidden">
+          <div className="h-full w-1/2 rounded-full bg-[#E9631A] animate-pulse" />
+        </div>
       </div>
     );
   }
