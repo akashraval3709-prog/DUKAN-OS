@@ -129,15 +129,21 @@ export default function AnalyticsView({ analytics, onOpenPro }) {
         <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E2E6E8] p-5 space-y-3">
           <h2 className="text-sm font-bold text-[#1B3138]">Payment Methods Split</h2>
           <div className="space-y-2.5">
-            {analytics.payment_split.map((p) => (
-              <div key={p.method} className="p-3 rounded-xl bg-[#EFEFEF]/60 flex items-center justify-between text-xs">
-                <div>
-                  <span className="uppercase font-extrabold text-[#315762]">{p.method}</span>
-                  <span className="text-[#647880] ml-2">({p.count} bills)</span>
-                </div>
-                <span className="font-extrabold text-[#1B3138] tabular-nums">{formatINR(p.amount)}</span>
+            {analytics.payment_split.length === 0 ? (
+              <div className="p-5 rounded-xl bg-[#EFEFEF]/60 text-center text-xs text-[#647880]">
+                No bills recorded yet. Create a bill in POS to see payment split!
               </div>
-            ))}
+            ) : (
+              analytics.payment_split.map((p) => (
+                <div key={p.method} className="p-3 rounded-xl bg-[#EFEFEF]/60 flex items-center justify-between text-xs">
+                  <div>
+                    <span className="uppercase font-extrabold text-[#315762]">{p.method}</span>
+                    <span className="text-[#647880] ml-2">({p.count} bills)</span>
+                  </div>
+                  <span className="font-extrabold text-[#1B3138] tabular-nums">{formatINR(p.amount)}</span>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>

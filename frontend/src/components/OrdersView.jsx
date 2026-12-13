@@ -106,6 +106,11 @@ export default function OrdersView({
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {orders.length === 0 ? (
+          <div className="lg:col-span-2 bg-white rounded-2xl border border-[#E2E6E8] p-8 text-center text-xs text-[#647880]">
+            No home orders yet. Click <strong>"Place Test Customer Order"</strong> above to place a live customer order!
+          </div>
+        ) : null}
         {orders.map((ord) => (
           <div key={ord.id} className="bg-white rounded-2xl border border-[#E2E6E8] p-4 shadow-2xs space-y-3">
             {/* Customer Photo + Identity Header */}

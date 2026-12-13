@@ -289,8 +289,9 @@ export default function ProductsView({ products, onRefresh }) {
                     <option>Grains & Dal</option>
                     <option>Oil & Ghee</option>
                     <option>Spices & Staples</option>
+                    <option>Dry Fruits</option>
+                    <option>Sweets & Snacks</option>
                     <option>Dairy & Daily</option>
-                    <option>Snacks & Tea</option>
                   </select>
                 </div>
                 <div>
