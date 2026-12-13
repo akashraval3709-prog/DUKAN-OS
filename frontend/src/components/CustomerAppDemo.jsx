@@ -1,0 +1,302 @@
+import React, { useMemo, useState } from 'react';
+import { ArrowLeft, CheckCircle2, Plus, ShoppingBag, Smartphone, Trash2 } from 'lucide-react';
+import { api } from '../api';
+import { UNIT_OPTIONS, calcLineTotal, formatINR } from '../utils/units';
+
+export default function CustomerAppDemo({ shop, products, customers, onOrderPlaced, onBackToOwner }) {
+  const [selectedCustId, setSelectedCustId] = useState(customers[0]?.id ? String(customers[0].id) : '');
+  const [customName, setCustomName] = useState('');
+  const [customPhone, setCustomPhone] = useState('');
+  const [pickupNote, setPickupNote] = useState('સાંજે 6 વાગ્યે આવીને લઈ જઈશ (Pickup at 6 PM)');
+  const [cart, setCart] = useState([]);
+  const [search, setSearch] = useState('');
+  const [placing, setPlacing] = useState(false);
+  const [placedOrder, setPlacedOrder] = useState(null);
+  const [error, setError] = useState('');
+
+  const selectedCustomer = customers.find((c) => String(c.id) === selectedCustId);
+
+  const filteredProducts = useMemo(() => {
+    return products.filter((p) => {
+      if (Number(p.stock_qty) <= 0) return false;
+      if (!search.trim()) return true;
+      const q = search.toLowerCase();
+      return p.name_en.toLowerCase().includes(q) || p.name_gu.toLowerCase().includes(q);
+    });
+  }, [products, search]);
+
+  const addToCart = (prod) => {
+    setPlacedOrder(null);
+    setCart((prev) => {
+      const idx = prev.findIndex((c) => c.product.id === prod.id);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = { ...copy[idx], qty_input: Number(copy[idx].qty_input) + 1 };
+        return copy;
+      }
+      return [...prev, { product: prod, qty_input: 1, unit_input: prod.base_unit }];
+    });
+  };
+
+  const total = useMemo(
+    () => cart.reduce((s, it) => s + calcLineTotal(it.qty_input, it.unit_input, it.product), 0),
+    [cart]
+  );
+
+  const handlePlaceOrder = async (e) => {
+    e.preventDefault();
+    if (cart.length === 0) return;
+    const cName = selectedCustomer ? selectedCustomer.name : customName.trim();
+    const cPhone = selectedCustomer ? selectedCustomer.phone : customPhone.trim();
+    if (!cName || !cPhone) {
+      setError('Please select a customer or enter name & mobile number');
+      return;
+    }
+
+    setError('');
+    setPlacing(true);
+    try {
+      const ord = await api.createOrder({
+        customer_id: selectedCustomer ? selectedCustomer.id : null,
+        customer_name: cName,
+        customer_phone: cPhone,
+        customer_photo: selectedCustomer?.avatar_url || null,
+        pickup_note: pickupNote,
+        items: cart.map((c) => ({
+          product_id: c.product.id,
+          qty_input: Number(c.qty_input),
+          unit_input: c.unit_input,
+        })),
+      });
+      setCart([]);
+      setPlacedOrder(ord);
+      await onOrderPlaced();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPlacing(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-extrabold text-[#1B3138] flex items-center gap-2">
+            <Smartphone className="w-5 h-5 text-[#E9631A]" />
+            <span>Customer Mobile App (Demo Preview)</span>
+          </h1>
+          <p className="text-xs text-[#647880]">
+            ઘરે બેઠા ગ્રાહક કેવી રીતે ઓર્ડર આપશે — અહીંથી Order Place કરો અને Owner ના Order List માં photo સાથે જુઓ!
+          </p>
+        </div>
+
+        <button
+          onClick={onBackToOwner}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#315762] text-white text-xs font-bold"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" /> Back to Owner Panel
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left: Phone Mockup Storefront */}
+        <div className="lg:col-span-7 flex justify-center">
+          <div className="w-full max-w-md bg-white rounded-[2rem] border-[6px] border-[#315762] shadow-xl overflow-hidden">
+            {/* Phone Header */}
+            <div className="bg-[#315762] text-white px-4 py-3.5 space-y-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-sm font-extrabold">{shop?.shop_name_gu || 'પટેલ કિરાણા સ્ટોર'}</div>
+                  <div className="text-[11px] text-white/75">{shop?.shop_name_en || 'Patel Kirana Store'} · Home Order</div>
+                </div>
+                {selectedCustomer && (
+                  <img
+                    src={selectedCustomer.avatar_url}
+                    alt={selectedCustomer.name}
+                    className="w-9 h-9 rounded-full ring-2 ring-[#E9631A] bg-white"
+                  />
+                )}
+              </div>
+
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search groceries (ચોખા, દાળ, તેલ)..."
+                className="w-full text-xs text-[#1B3138] rounded-xl px-3 py-2 bg-white focus:outline-none"
+              />
+            </div>
+
+            {/* Store Items */}
+            <div className="p-3.5 bg-[#EFEFEF]/65 max-h-[470px] overflow-y-auto grid grid-cols-2 gap-2.5">
+              {filteredProducts.map((p) => (
+                <div
+                  key={p.id}
+                  className="bg-white rounded-2xl p-3 border border-[#E2E6E8] flex flex-col justify-between gap-2"
+                >
+                  <div>
+                    <div className="text-2xl">{p.emoji}</div>
+                    <div className="text-xs font-bold text-[#1B3138] mt-1">{p.name_gu}</div>
+                    <div className="text-[11px] text-[#647880] truncate">{p.name_en}</div>
+                  </div>
+                  <div className="flex items-center justify-between pt-1.5 border-t border-[#EFEFEF]">
+                    <span className="text-xs font-extrabold text-[#315762]">
+                      {formatINR(p.selling_price)}/{p.base_unit}
+                    </span>
+                    <button
+                      onClick={() => addToCart(p)}
+                      className="px-2.5 py-1 rounded-lg bg-[#E9631A] text-white text-[11px] font-bold inline-flex items-center gap-0.5"
+                    >
+                      <Plus className="w-3 h-3" /> Add
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Customer Profile & Order Checkout */}
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E2E6E8] p-5 space-y-4">
+          <div className="flex items-center gap-2 border-b border-[#EFEFEF] pb-3">
+            <ShoppingBag className="w-4 h-4 text-[#E9631A]" />
+            <h2 className="text-sm font-bold text-[#1B3138]">Your Home Order Cart ({cart.length} items)</h2>
+          </div>
+
+          {placedOrder && (
+            <div className="bg-[#ECFDF5] border border-[#15803D]/30 rounded-xl p-3.5 text-xs text-[#15803D] space-y-1.5">
+              <div className="font-bold flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4" /> Order {placedOrder.order_number} Sent to Shop Owner!
+              </div>
+              <p className="text-[#1B3138]">
+                Owner ને તારો <strong>Profile Photo</strong> અને આખો સામાન Order List માં દેખાઈ ગયો હશે.
+              </p>
+              <button onClick={onBackToOwner} className="font-bold text-[#E9631A] underline">
+                Open Owner Order List →
+              </button>
+            </div>
+          )}
+
+          {error && <div className="p-2.5 rounded-xl bg-[#FEF2F2] text-[#DC2626] text-xs font-semibold">{error}</div>}
+
+          <form onSubmit={handlePlaceOrder} className="space-y-3 text-xs">
+            <div>
+              <label className="font-semibold text-[#647880]">Demo Customer Profile (with Photo)</label>
+              <select
+                value={selectedCustId}
+                onChange={(e) => setSelectedCustId(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2 bg-white"
+              >
+                {customers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.phone})
+                  </option>
+                ))}
+                <option value="">+ New Customer</option>
+              </select>
+            </div>
+
+            {!selectedCustId && (
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  required
+                  placeholder="Your Name"
+                  value={customName}
+                  onChange={(e) => setCustomName(e.target.value)}
+                  className="rounded-xl border border-[#E2E6E8] px-3 py-2"
+                />
+                <input
+                  required
+                  placeholder="Mobile Number"
+                  value={customPhone}
+                  onChange={(e) => setCustomPhone(e.target.value)}
+                  className="rounded-xl border border-[#E2E6E8] px-3 py-2"
+                />
+              </div>
+            )}
+
+            {cart.length === 0 ? (
+              <div className="py-6 text-center text-[#647880] border border-dashed border-[#E2E6E8] rounded-xl">
+                Phone screen પરથી items "+ Add" કરો.
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-56 overflow-y-auto">
+                {cart.map((it, idx) => (
+                  <div key={it.product.id} className="p-2.5 rounded-xl bg-[#EFEFEF]/60 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold truncate">{it.product.name_gu}</div>
+                      <div className="flex items-center gap-1.5 mt-1">
+                        <input
+                          type="number"
+                          min="0.1"
+                          step="any"
+                          value={it.qty_input}
+                          onChange={(e) =>
+                            setCart((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, qty_input: e.target.value } : row))
+                            )
+                          }
+                          className="w-16 rounded-lg border border-[#E2E6E8] bg-white px-2 py-1 text-xs font-bold"
+                        />
+                        <select
+                          value={it.unit_input}
+                          onChange={(e) =>
+                            setCart((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, unit_input: e.target.value } : row))
+                            )
+                          }
+                          className="rounded-lg border border-[#E2E6E8] bg-white px-2 py-1 text-xs"
+                        >
+                          {(UNIT_OPTIONS[it.product.base_unit] || []).map((u) => (
+                            <option key={u.value} value={u.value}>
+                              {u.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-extrabold tabular-nums">
+                        {formatINR(calcLineTotal(it.qty_input, it.unit_input, it.product))}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setCart((prev) => prev.filter((_, i) => i !== idx))}
+                        className="text-[#647880] hover:text-[#DC2626]"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div>
+              <label className="font-semibold text-[#647880]">Pickup / Delivery Note</label>
+              <input
+                value={pickupNote}
+                onChange={(e) => setPickupNote(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2"
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-2 border-t border-[#EFEFEF]">
+              <span className="font-semibold text-[#647880]">Estimated Total</span>
+              <span className="text-lg font-extrabold text-[#1B3138] tabular-nums">{formatINR(total)}</span>
+            </div>
+
+            <button
+              type="submit"
+              disabled={cart.length === 0 || placing}
+              className="w-full py-3 rounded-xl bg-[#E9631A] hover:bg-[#D35412] disabled:bg-[#E2E6E8] disabled:text-[#647880] text-white font-bold transition"
+            >
+              {placing ? 'Sending Order...' : 'Place Home Order'}
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}

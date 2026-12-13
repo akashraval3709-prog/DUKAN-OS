@@ -1,0 +1,17 @@
+# Dependencies & Build artifacts
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+
+# Local secrets & SQLite database
+.env
+backend/.env
+frontend/.env
+*.db
+*.sqlite3
+
+# OS / Editor
+.DS_Store
+Thumbs.db

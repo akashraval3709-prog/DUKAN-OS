@@ -1,0 +1,66 @@
+const BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
+async function request(path, options = {}) {
+  const res = await fetch(`${BASE_URL}${path}`, {
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+    ...options,
+  });
+
+  if (!res.ok) {
+    let message = `Request failed (${res.status})`;
+    try {
+      const data = await res.json();
+      if (data?.detail) {
+        message = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
+      }
+    } catch {
+      // ignore non-JSON error body
+    }
+    throw new Error(message);
+  }
+  return res.json();
+}
+
+export const api = {
+  getHealth: () => request('/api/shop/health'),
+  getShop: () => request('/api/shop'),
+  updateShop: (body) => request('/api/shop', { method: 'PUT', body: JSON.stringify(body) }),
+  resetDemo: () => request('/api/shop/demo-reset', { method: 'POST' }),
+
+  getDashboard: () => request('/api/dashboard'),
+  getAnalytics: () => request('/api/dashboard/analytics'),
+
+  getProducts: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.search) qs.set('search', params.search);
+    if (params.category && params.category !== 'All') qs.set('category', params.category);
+    if (params.stock_filter) qs.set('stock_filter', params.stock_filter);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request(`/api/products${suffix}`);
+  },
+  createProduct: (body) => request('/api/products', { method: 'POST', body: JSON.stringify(body) }),
+  updateProduct: (id, body) => request(`/api/products/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  stockIn: (id, body) => request(`/api/products/${id}/stock-in`, { method: 'POST', body: JSON.stringify(body) }),
+
+  getSales: () => request('/api/sales'),
+  createSale: (body) => request('/api/sales', { method: 'POST', body: JSON.stringify(body) }),
+
+  getCustomers: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.search) qs.set('search', params.search);
+    if (params.udhar_only) qs.set('udhar_only', 'true');
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request(`/api/customers${suffix}`);
+  },
+  createCustomer: (body) => request('/api/customers', { method: 'POST', body: JSON.stringify(body) }),
+  getUdharLedger: (id) => request(`/api/customers/${id}/udhar-ledger`),
+  payUdhar: (id, body) => request(`/api/customers/${id}/udhar-pay`, { method: 'POST', body: JSON.stringify(body) }),
+
+  getOrders: () => request('/api/orders'),
+  createOrder: (body) => request('/api/orders', { method: 'POST', body: JSON.stringify(body) }),
+  updateOrderStatus: (id, status) =>
+    request(`/api/orders/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+};

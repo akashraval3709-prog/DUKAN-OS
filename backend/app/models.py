@@ -1,0 +1,145 @@
+from datetime import datetime, timezone
+from sqlalchemy import (
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    JSON,
+)
+from sqlalchemy.orm import relationship
+from .database import Base
+
+
+def utcnow():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+class ShopProfile(Base):
+    __tablename__ = "shop_profiles"
+
+    id = Column(Integer, primary_key=True, index=True)
+    shop_name_gu = Column(String(160), nullable=False)
+    shop_name_en = Column(String(160), nullable=False)
+    owner_name = Column(String(120), nullable=False)
+    phone = Column(String(32), nullable=False)
+    address = Column(String(300), nullable=False)
+    upi_id = Column(String(120), nullable=False)
+    monthly_fixed_expense = Column(Numeric(12, 2), nullable=False, default=12000)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class Product(Base):
+    __tablename__ = "products"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name_gu = Column(String(160), nullable=False)
+    name_en = Column(String(160), nullable=False)
+    category = Column(String(80), nullable=False, index=True)
+    base_unit = Column(String(24), nullable=False)  # kg, litre, piece, packet
+    selling_price = Column(Numeric(12, 2), nullable=False)
+    purchase_price = Column(Numeric(12, 2), nullable=False)
+    stock_qty = Column(Numeric(12, 3), nullable=False, default=0)
+    min_stock_alert = Column(Numeric(12, 3), nullable=False, default=5)
+    emoji = Column(String(16), nullable=False, default="🛒")
+    created_at = Column(DateTime, default=utcnow)
+
+    movements = relationship("StockMovement", back_populates="product", cascade="all, delete-orphan")
+
+
+class StockMovement(Base):
+    __tablename__ = "stock_movements"
+
+    id = Column(Integer, primary_key=True, index=True)
+    product_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    movement_type = Column(String(32), nullable=False)  # stock_in, sale_out, order_out, order_restore
+    qty_delta = Column(Numeric(12, 3), nullable=False)
+    unit_cost = Column(Numeric(12, 2), nullable=True)
+    note = Column(String(255), nullable=True)
+    created_at = Column(DateTime, default=utcnow)
+
+    product = relationship("Product", back_populates="movements")
+
+
+class Customer(Base):
+    __tablename__ = "customers"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(120), nullable=False)
+    phone = Column(String(32), nullable=False, unique=True, index=True)
+    customer_type = Column(String(24), nullable=False, default="new")  # old, regular, new
+    avatar_url = Column(Text, nullable=True)
+    udhar_balance = Column(Numeric(12, 2), nullable=False, default=0)
+    total_spent = Column(Numeric(12, 2), nullable=False, default=0)
+    visit_count = Column(Integer, nullable=False, default=1)
+    created_at = Column(DateTime, default=utcnow)
+
+    udhar_transactions = relationship("UdharTransaction", back_populates="customer", cascade="all, delete-orphan")
+
+
+class Sale(Base):
+    __tablename__ = "sales"
+
+    id = Column(Integer, primary_key=True, index=True)
+    bill_number = Column(String(40), nullable=False, unique=True, index=True)
+    customer_id = Column(Integer, ForeignKey("customers.id", ondelete="SET NULL"), nullable=True, index=True)
+    customer_name = Column(String(120), nullable=True)
+    customer_phone = Column(String(32), nullable=True)
+    total_amount = Column(Numeric(12, 2), nullable=False)
+    cost_total = Column(Numeric(12, 2), nullable=False, default=0)
+    payment_method = Column(String(24), nullable=False)  # cash, upi, card, udhar
+    payment_details = Column(JSON, nullable=True)
+    created_at = Column(DateTime, default=utcnow, index=True)
+
+    items = relationship("SaleItem", back_populates="sale", cascade="all, delete-orphan")
+
+
+class SaleItem(Base):
+    __tablename__ = "sale_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    sale_id = Column(Integer, ForeignKey("sales.id", ondelete="CASCADE"), nullable=False, index=True)
+    product_id = Column(Integer, ForeignKey("products.id", ondelete="SET NULL"), nullable=True)
+    product_name_gu = Column(String(160), nullable=False)
+    product_name_en = Column(String(160), nullable=False)
+    qty_input = Column(Numeric(12, 3), nullable=False)
+    unit_input = Column(String(24), nullable=False)
+    base_qty = Column(Numeric(12, 3), nullable=False)
+    rate_per_base = Column(Numeric(12, 2), nullable=False)
+    line_total = Column(Numeric(12, 2), nullable=False)
+    line_cost = Column(Numeric(12, 2), nullable=False, default=0)
+
+    sale = relationship("Sale", back_populates="items")
+
+
+class UdharTransaction(Base):
+    __tablename__ = "udhar_transactions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    customer_id = Column(Integer, ForeignKey("customers.id", ondelete="CASCADE"), nullable=False, index=True)
+    sale_id = Column(Integer, ForeignKey("sales.id", ondelete="SET NULL"), nullable=True)
+    tx_type = Column(String(24), nullable=False)  # debit (udhar taken), credit (paid back)
+    amount = Column(Numeric(12, 2), nullable=False)
+    note = Column(String(255), nullable=True)
+    created_at = Column(DateTime, default=utcnow)
+
+    customer = relationship("Customer", back_populates="udhar_transactions")
+
+
+class CustomerOrder(Base):
+    __tablename__ = "customer_orders"
+
+    id = Column(Integer, primary_key=True, index=True)
+    order_number = Column(String(40), nullable=False, unique=True, index=True)
+    customer_id = Column(Integer, ForeignKey("customers.id", ondelete="SET NULL"), nullable=True)
+    customer_name = Column(String(120), nullable=False)
+    customer_phone = Column(String(32), nullable=False)
+    customer_photo = Column(Text, nullable=True)
+    items = Column(JSON, nullable=False)  # list of {product_id, name_gu, name_en, qty_input, unit_input, base_qty, line_total}
+    total_amount = Column(Numeric(12, 2), nullable=False)
+    status = Column(String(32), nullable=False, default="new")  # new, accepted, packing, ready, completed, cancelled
+    pickup_note = Column(String(255), nullable=True)
+    stock_deducted = Column(Integer, nullable=False, default=0)  # 0 or 1
+    created_at = Column(DateTime, default=utcnow, index=True)

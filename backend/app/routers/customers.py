@@ -1,0 +1,131 @@
+from decimal import Decimal
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+from ..database import get_db
+from ..models import Customer, ShopProfile, UdharTransaction
+from ..schemas import CustomerCreate, CustomerOut, UdharPaymentRequest
+from ..seed import make_avatar_svg
+
+router = APIRouter(prefix="/api/customers", tags=["Customers & Udhar"])
+
+
+@router.get("", response_model=list[CustomerOut])
+def list_customers(
+    search: Optional[str] = Query(default=None),
+    udhar_only: bool = Query(default=False),
+    db: Session = Depends(get_db),
+):
+    query = db.query(Customer)
+    if udhar_only:
+        query = query.filter(Customer.udhar_balance > 0)
+    if search:
+        term = f"%{search.strip()}%"
+        query = query.filter((Customer.name.ilike(term)) | (Customer.phone.ilike(term)))
+
+    if udhar_only:
+        return query.order_by(Customer.udhar_balance.desc()).all()
+    return query.order_by(Customer.id.desc()).all()
+
+
+@router.post("", response_model=CustomerOut)
+def create_customer(payload: CustomerCreate, db: Session = Depends(get_db)):
+    clean_phone = payload.phone.strip()
+    existing = db.query(Customer).filter(Customer.phone == clean_phone).first()
+    if existing:
+        raise HTTPException(status_code=400, detail="Customer with this mobile number already exists")
+
+    initials = "".join([w[0].upper() for w in payload.name.strip().split()[:2]]) or "CU"
+    avatar = payload.avatar_url or make_avatar_svg(initials, "#E3ECEF", "#315762", "#E9631A")
+
+    cust = Customer(
+        name=payload.name.strip(),
+        phone=clean_phone,
+        customer_type=payload.customer_type,
+        avatar_url=avatar,
+        udhar_balance=Decimal("0.00"),
+        total_spent=Decimal("0.00"),
+        visit_count=1,
+    )
+    db.add(cust)
+    db.commit()
+    db.refresh(cust)
+    return cust
+
+
+@router.get("/{customer_id}/udhar-ledger")
+def get_udhar_ledger(customer_id: int, db: Session = Depends(get_db)):
+    cust = db.query(Customer).filter(Customer.id == customer_id).first()
+    if not cust:
+        raise HTTPException(status_code=404, detail="Customer not found")
+
+    shop = db.query(ShopProfile).first()
+    txs = (
+        db.query(UdharTransaction)
+        .filter(UdharTransaction.customer_id == customer_id)
+        .order_by(UdharTransaction.created_at.desc())
+        .all()
+    )
+
+    reminder_text = (
+        f"નમસ્તે {cust.name} જી 🙏,\n"
+        f"{shop.shop_name_gu if shop else 'અમારી દુકાન'} ({shop.shop_name_en if shop else ''}) તરફથી નમ્ર યાદી: "
+        f"તમારા ખાતામાં હાલમાં ₹{float(cust.udhar_balance):.2f} બાકી છે. "
+        f"તમને અનુકૂળ સમયે ચુકવણી કરવા વિનંતી. આભાર!"
+    )
+
+    return {
+        "customer": {
+            "id": cust.id,
+            "name": cust.name,
+            "phone": cust.phone,
+            "customer_type": cust.customer_type,
+            "avatar_url": cust.avatar_url,
+            "udhar_balance": float(cust.udhar_balance),
+            "total_spent": float(cust.total_spent),
+        },
+        "reminder_text": reminder_text,
+        "transactions": [
+            {
+                "id": t.id,
+                "tx_type": t.tx_type,
+                "amount": float(t.amount),
+                "note": t.note,
+                "created_at": t.created_at.isoformat(),
+            }
+            for t in txs
+        ],
+    }
+
+
+@router.post("/{customer_id}/udhar-pay")
+def record_udhar_payment(customer_id: int, payload: UdharPaymentRequest, db: Session = Depends(get_db)):
+    cust = db.query(Customer).filter(Customer.id == customer_id).first()
+    if not cust:
+        raise HTTPException(status_code=404, detail="Customer not found")
+
+    amt = Decimal(str(payload.amount))
+    current = Decimal(str(cust.udhar_balance))
+    if amt > current:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Payment amount ₹{amt} exceeds pending udhar ₹{current}",
+        )
+
+    cust.udhar_balance = current - amt
+    db.add(
+        UdharTransaction(
+            customer_id=cust.id,
+            tx_type="credit",
+            amount=amt,
+            note=payload.note or "Udhar payment collected",
+        )
+    )
+    db.commit()
+    db.refresh(cust)
+
+    return {
+        "customer_id": cust.id,
+        "new_udhar_balance": float(cust.udhar_balance),
+        "paid_amount": float(amt),
+    }

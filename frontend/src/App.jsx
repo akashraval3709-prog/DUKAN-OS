@@ -1,0 +1,325 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  BarChart3,
+  ClipboardList,
+  LayoutDashboard,
+  Lock,
+  Menu,
+  Package,
+  ShoppingBag,
+  Smartphone,
+  Store,
+  Wallet,
+  X,
+} from 'lucide-react';
+import { api } from './api';
+import AnalyticsView from './components/AnalyticsView';
+import CustomerAppDemo from './components/CustomerAppDemo';
+import DashboardView from './components/DashboardView';
+import OrdersView from './components/OrdersView';
+import PosView from './components/PosView';
+import ProductsView from './components/ProductsView';
+import ProfileView from './components/ProfileView';
+import ProTeaserModal from './components/ProTeaserModal';
+import ReceiptModal from './components/ReceiptModal';
+import UdharView from './components/UdharView';
+
+const NAV_ITEMS = [
+  { id: 'dashboard', label: 'Dashboard', labelGu: 'ડેશબોર્ડ', icon: LayoutDashboard },
+  { id: 'pos', label: 'New Bill (POS)', labelGu: 'બિલિંગ', icon: ShoppingBag },
+  { id: 'products', label: 'Products & Stock', labelGu: 'વસ્તુઓ / સ્ટોક', icon: Package },
+  { id: 'udhar', label: 'Udhar List', labelGu: 'ઉધાર લિસ્ટ', icon: Wallet },
+  { id: 'orders', label: 'Order List', labelGu: 'ઓર્ડર લિસ્ટ', icon: ClipboardList },
+  { id: 'analytics', label: 'Demand & Sales', labelGu: 'વેચાણ / માંગ', icon: BarChart3 },
+  { id: 'profile', label: 'Shop Profile', labelGu: 'પ્રોફાઇલ', icon: Store },
+];
+
+export default function App() {
+  const [tab, setTab] = useState('dashboard');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const [shop, setShop] = useState(null);
+  const [health, setHealth] = useState(null);
+  const [dashboard, setDashboard] = useState(null);
+  const [analytics, setAnalytics] = useState(null);
+  const [products, setProducts] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [apiError, setApiError] = useState('');
+
+  const [latestSale, setLatestSale] = useState(null);
+  const [proFeature, setProFeature] = useState(null);
+
+  const refreshAll = useCallback(async () => {
+    try {
+      setApiError('');
+      const [shopRes, healthRes, dashRes, anaRes, prodRes, custRes, ordRes] = await Promise.all([
+        api.getShop(),
+        api.getHealth(),
+        api.getDashboard(),
+        api.getAnalytics(),
+        api.getProducts(),
+        api.getCustomers(),
+        api.getOrders(),
+      ]);
+      setShop(shopRes);
+      setHealth(healthRes);
+      setDashboard(dashRes);
+      setAnalytics(anaRes);
+      setProducts(prodRes);
+      setCustomers(custRes);
+      setOrders(ordRes);
+    } catch (err) {
+      setApiError(err.message || 'Cannot connect to DukaanOS Backend API.');
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshAll();
+  }, [refreshAll]);
+
+  const handleSaleCompleted = async (sale) => {
+    setLatestSale(sale);
+    await refreshAll();
+  };
+
+  const navigate = (nextTab) => {
+    setTab(nextTab);
+    setMobileMenuOpen(false);
+  };
+
+  const pendingOrdersCount = orders.filter((o) => ['new', 'accepted', 'packing'].includes(o.status)).length;
+
+  return (
+    <div className="min-h-screen flex flex-col lg:flex-row bg-[#EFEFEF] text-[#1B3138]">
+      {/* Desktop Sidebar (#315762 Dark Slate) */}
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-[#315762] text-white justify-between p-4 shadow-xl z-30">
+        <div className="space-y-5">
+          {/* Brand Header */}
+          <div className="flex items-center gap-3 pb-4 border-b border-white/15">
+            <div className="w-10 h-10 rounded-xl bg-[#E9631A] flex items-center justify-center font-extrabold text-lg shadow-md">
+              D
+            </div>
+            <div className="min-w-0">
+              <div className="font-extrabold text-sm tracking-tight truncate">
+                DukaanOS <span className="text-[#FDBA74] text-[10px] font-bold">DEMO</span>
+              </div>
+              <div className="text-[11px] text-white/75 truncate">
+                {shop?.shop_name_gu || 'પટેલ કિરાણા સ્ટોર'}
+              </div>
+            </div>
+          </div>
+
+          {/* Nav Links */}
+          <nav className="space-y-1">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => navigate(item.id)}
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
+                    active
+                      ? 'bg-[#E9631A] text-white shadow-sm'
+                      : 'text-white/80 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </span>
+                  {item.id === 'orders' && pendingOrdersCount > 0 ? (
+                    <span
+                      className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${
+                        active ? 'bg-white text-[#E9631A]' : 'bg-[#E9631A] text-white'
+                      }`}
+                    >
+                      {pendingOrdersCount}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] text-white/55">{item.labelGu}</span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Customer App Switcher */}
+          <div className="pt-2 border-t border-white/15">
+            <button
+              onClick={() => navigate('customer-demo')}
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold border transition ${
+                tab === 'customer-demo'
+                  ? 'bg-white text-[#315762] border-white'
+                  : 'bg-[#24424B] text-[#FDBA74] border-white/10 hover:bg-white/10'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <Smartphone className="w-4 h-4" />
+                <span>Customer App (Demo)</span>
+              </span>
+              <span>→</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Bottom Pro Upgrade Teaser Card */}
+        <button
+          onClick={() =>
+            setProFeature({
+              title: 'Unlock Full DukaanOS Suite',
+              description:
+                'આ Demo વર્ઝન છે. Full Version માં Auto WhatsApp Bill Image, Voice Billing, Live UPI Bank Sync અને Customer Android App મળશે.',
+            })
+          }
+          className="text-left bg-[#24424B] hover:bg-[#1d363e] rounded-2xl p-3.5 border border-white/10 space-y-1 transition"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-[#FDBA74] flex items-center gap-1">
+              <Lock className="w-3 h-3" /> Pro Features Locked
+            </span>
+            <span className="text-[10px] bg-[#E9631A] px-2 py-0.5 rounded-full font-bold">View</span>
+          </div>
+          <p className="text-[11px] text-white/75 leading-snug">
+            Auto WhatsApp, Voice Bill, Barcode & Offline Sync available in Full Build.
+          </p>
+        </button>
+      </aside>
+
+      {/* Mobile Top Bar */}
+      <header className="lg:hidden bg-[#315762] text-white px-4 py-3 flex items-center justify-between sticky top-0 z-30 shadow-md">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-[#E9631A] flex items-center justify-center font-extrabold text-sm">
+            D
+          </div>
+          <div>
+            <div className="text-sm font-extrabold leading-tight">DukaanOS</div>
+            <div className="text-[10px] text-white/75">{shop?.shop_name_gu || 'Patel Kirana'}</div>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => navigate('customer-demo')}
+            className="px-2.5 py-1.5 rounded-lg bg-[#E9631A] text-white text-[11px] font-bold flex items-center gap-1"
+          >
+            <Smartphone className="w-3.5 h-3.5" /> Customer View
+          </button>
+          <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="p-1.5 rounded-lg bg-white/10">
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
+      </header>
+
+      {/* Mobile Dropdown Drawer */}
+      {mobileMenuOpen && (
+        <div className="lg:hidden bg-[#24424B] text-white px-4 py-3 space-y-1 border-b border-white/10 z-20">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                onClick={() => navigate(item.id)}
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold ${
+                  tab === item.id ? 'bg-[#E9631A] text-white' : 'text-white/85'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Icon className="w-4 h-4" />
+                  <span>{item.label}</span>
+                </span>
+                <span className="text-[10px] opacity-75">{item.labelGu}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      <main className="flex-1 lg:pl-64 pb-20 lg:pb-8">
+        <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-4">
+          {apiError && (
+            <div className="bg-[#FEF2F2] border border-[#DC2626]/30 text-[#DC2626] rounded-2xl p-4 text-xs flex flex-wrap items-center justify-between gap-2">
+              <span>
+                <strong>Backend Connection Issue:</strong> {apiError}
+              </span>
+              <button
+                onClick={refreshAll}
+                className="px-3 py-1.5 rounded-lg bg-[#DC2626] text-white font-bold"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          {tab === 'dashboard' && (
+            <DashboardView data={dashboard} onNavigate={navigate} onOpenPro={setProFeature} />
+          )}
+          {tab === 'pos' && (
+            <PosView
+              products={products}
+              customers={customers}
+              shop={shop}
+              onSaleCompleted={handleSaleCompleted}
+              onOpenPro={setProFeature}
+            />
+          )}
+          {tab === 'products' && <ProductsView products={products} onRefresh={refreshAll} />}
+          {tab === 'udhar' && (
+            <UdharView customers={customers} onRefresh={refreshAll} onOpenPro={setProFeature} />
+          )}
+          {tab === 'orders' && (
+            <OrdersView
+              orders={orders}
+              onRefresh={refreshAll}
+              onOpenCustomerDemo={() => navigate('customer-demo')}
+            />
+          )}
+          {tab === 'analytics' && <AnalyticsView analytics={analytics} onOpenPro={setProFeature} />}
+          {tab === 'customer-demo' && (
+            <CustomerAppDemo
+              shop={shop}
+              products={products}
+              customers={customers}
+              onOrderPlaced={refreshAll}
+              onBackToOwner={() => navigate('orders')}
+            />
+          )}
+          {tab === 'profile' && (
+            <ProfileView shop={shop} health={health} onRefresh={refreshAll} onOpenPro={setProFeature} />
+          )}
+        </div>
+      </main>
+
+      {/* Mobile Bottom Quick Bar */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-[#E2E6E8] flex items-center justify-around py-2 px-1 z-30">
+        {[
+          { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
+          { id: 'pos', label: 'POS', icon: ShoppingBag },
+          { id: 'udhar', label: 'Udhar', icon: Wallet },
+          { id: 'orders', label: 'Orders', icon: ClipboardList },
+          { id: 'products', label: 'Stock', icon: Package },
+        ].map((m) => {
+          const Icon = m.icon;
+          const active = tab === m.id;
+          return (
+            <button
+              key={m.id}
+              onClick={() => navigate(m.id)}
+              className={`flex flex-col items-center gap-0.5 text-[10px] font-bold px-2 py-1 rounded-lg ${
+                active ? 'text-[#E9631A]' : 'text-[#647880]'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{m.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Modals */}
+      <ReceiptModal sale={latestSale} onClose={() => setLatestSale(null)} onOpenPro={setProFeature} />
+      <ProTeaserModal feature={proFeature} onClose={() => setProFeature(null)} />
+    </div>
+  );
+}
