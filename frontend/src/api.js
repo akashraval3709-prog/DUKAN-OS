@@ -64,4 +64,6 @@ export const api = {
   createOrder: (body) => request('/api/orders', { method: 'POST', body: JSON.stringify(body) }),
   updateOrderStatus: (id, status) =>
     request(`/api/orders/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  completeOrder: (id, body) =>
+    request(`/api/orders/${id}/complete`, { method: 'POST', body: JSON.stringify(body) }),
 };

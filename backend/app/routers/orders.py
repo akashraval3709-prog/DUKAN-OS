@@ -3,10 +3,20 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from ..database import get_db
-from ..models import Customer, CustomerOrder, Product, StockMovement
-from ..schemas import OrderCreate, OrderStatusUpdate
+from ..models import (
+    Customer,
+    CustomerOrder,
+    Product,
+    Sale,
+    SaleItem,
+    ShopProfile,
+    StockMovement,
+    UdharTransaction,
+)
+from ..schemas import OrderCompletePaymentRequest, OrderCreate, OrderStatusUpdate
 from ..seed import make_avatar_svg
 from ..units import convert_to_base_qty, round_money
+from .sales import _format_sale
 
 router = APIRouter(prefix="/api/orders", tags=["Customer Home Orders"])
 
@@ -26,6 +36,36 @@ def _format_order(o: CustomerOrder) -> dict:
         "stock_deducted": bool(o.stock_deducted),
         "created_at": o.created_at.isoformat(),
     }
+
+
+def _load_products_map(db: Session, product_ids: list[int]) -> dict[int, Product]:
+    if not product_ids:
+        return {}
+    rows = db.query(Product).filter(Product.id.in_(list(set(product_ids)))).all()
+    return {p.id: p for p in rows}
+
+
+def _deduct_order_stock(db: Session, order: CustomerOrder, prods_map: dict[int, Product]):
+    for line in order.items or []:
+        prod = prods_map.get(line["product_id"])
+        if prod:
+            b_qty = Decimal(str(line["base_qty"]))
+            if Decimal(str(prod.stock_qty)) < b_qty:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Insufficient stock for {prod.name_en} while packing",
+                )
+            prod.stock_qty = Decimal(str(prod.stock_qty)) - b_qty
+            db.add(
+                StockMovement(
+                    product_id=prod.id,
+                    movement_type="order_out",
+                    qty_delta=-b_qty,
+                    unit_cost=prod.purchase_price,
+                    note=f"{order.order_number} packed",
+                )
+            )
+    order.stock_deducted = 1
 
 
 @router.get("")
@@ -58,11 +98,12 @@ def create_order(payload: OrderCreate, db: Session = Depends(get_db)):
         db.add(customer)
         db.flush()
 
+    prods_map = _load_products_map(db, [item_in.product_id for item_in in payload.items])
     order_items = []
     total_amount = Decimal("0.00")
 
     for item_in in payload.items:
-        prod = db.query(Product).filter(Product.id == item_in.product_id).first()
+        prod = prods_map.get(item_in.product_id)
         if not prod:
             raise HTTPException(status_code=404, detail=f"Product #{item_in.product_id} not found")
 
@@ -120,34 +161,15 @@ def update_order_status(order_id: int, payload: OrderStatusUpdate, db: Session =
         raise HTTPException(status_code=404, detail="Order not found")
 
     new_status = payload.status
+    prod_ids = [line["product_id"] for line in (order.items or []) if line.get("product_id")]
+    prods_map = _load_products_map(db, prod_ids)
 
-    # Deduct stock when owner starts packing or marks ready/completed
     if new_status in ("packing", "ready", "completed") and not order.stock_deducted:
-        for line in order.items or []:
-            prod = db.query(Product).filter(Product.id == line["product_id"]).first()
-            if prod:
-                b_qty = Decimal(str(line["base_qty"]))
-                if Decimal(str(prod.stock_qty)) < b_qty:
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"Insufficient stock for {prod.name_en} while packing",
-                    )
-                prod.stock_qty = Decimal(str(prod.stock_qty)) - b_qty
-                db.add(
-                    StockMovement(
-                        product_id=prod.id,
-                        movement_type="order_out",
-                        qty_delta=-b_qty,
-                        unit_cost=prod.purchase_price,
-                        note=f"{order.order_number} packed",
-                    )
-                )
-        order.stock_deducted = 1
+        _deduct_order_stock(db, order, prods_map)
 
-    # Restore stock if cancelled after deduction
     if new_status == "cancelled" and order.stock_deducted:
         for line in order.items or []:
-            prod = db.query(Product).filter(Product.id == line["product_id"]).first()
+            prod = prods_map.get(line["product_id"])
             if prod:
                 b_qty = Decimal(str(line["base_qty"]))
                 prod.stock_qty = Decimal(str(prod.stock_qty)) + b_qty
@@ -166,3 +188,120 @@ def update_order_status(order_id: int, payload: OrderStatusUpdate, db: Session =
     db.commit()
     db.refresh(order)
     return _format_order(order)
+
+
+@router.post("/{order_id}/complete")
+def complete_order_with_payment(
+    order_id: int,
+    payload: OrderCompletePaymentRequest,
+    db: Session = Depends(get_db),
+):
+    order = db.query(CustomerOrder).filter(CustomerOrder.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    if order.status == "completed":
+        raise HTTPException(status_code=400, detail="Order is already completed and billed")
+
+    shop = db.query(ShopProfile).first()
+    prod_ids = [line["product_id"] for line in (order.items or []) if line.get("product_id")]
+    prods_map = _load_products_map(db, prod_ids)
+
+    if not order.stock_deducted:
+        _deduct_order_stock(db, order, prods_map)
+
+    # Resolve customer
+    customer = None
+    if order.customer_id:
+        customer = db.query(Customer).filter(Customer.id == order.customer_id).first()
+    if not customer and order.customer_phone:
+        customer = db.query(Customer).filter(Customer.phone == order.customer_phone).first()
+
+    if payload.payment_method == "udhar" and not customer:
+        initials = "".join([w[0].upper() for w in order.customer_name.split()[:2]]) or "CU"
+        customer = Customer(
+            name=order.customer_name,
+            phone=order.customer_phone,
+            customer_type="new",
+            avatar_url=order.customer_photo or make_avatar_svg(initials, "#E3ECEF", "#315762", "#E9631A"),
+            udhar_balance=Decimal("0.00"),
+            total_spent=Decimal("0.00"),
+            visit_count=0,
+        )
+        db.add(customer)
+        db.flush()
+
+    total_amount = Decimal("0.00")
+    cost_total = Decimal("0.00")
+    sale_items = []
+
+    for line in order.items or []:
+        prod = prods_map.get(line["product_id"])
+        b_qty = Decimal(str(line["base_qty"]))
+        rate = Decimal(str(line.get("rate_per_base") or (prod.selling_price if prod else 0)))
+        line_total = round_money(Decimal(str(line.get("line_total") or (rate * b_qty))))
+        line_cost = round_money((Decimal(str(prod.purchase_price)) if prod else Decimal("0")) * b_qty)
+        total_amount += line_total
+        cost_total += line_cost
+        sale_items.append(
+            SaleItem(
+                product_id=prod.id if prod else None,
+                product_name_gu=line["name_gu"],
+                product_name_en=line["name_en"],
+                qty_input=Decimal(str(line["qty_input"])),
+                unit_input=str(line["unit_input"]).lower(),
+                base_qty=b_qty,
+                rate_per_base=rate,
+                line_total=line_total,
+                line_cost=line_cost,
+            )
+        )
+
+    max_id = db.query(func.coalesce(func.max(Sale.id), 0)).scalar() or 0
+    bill_number = f"BILL-{1001 + int(max_id)}"
+
+    sale = Sale(
+        bill_number=bill_number,
+        customer_id=customer.id if customer else None,
+        customer_name=customer.name if customer else order.customer_name,
+        customer_phone=customer.phone if customer else order.customer_phone,
+        total_amount=round_money(total_amount),
+        cost_total=round_money(cost_total),
+        payment_method=payload.payment_method,
+        payment_details={**(payload.payment_details or {}), "order_number": order.order_number},
+    )
+    sale.items = sale_items
+    db.add(sale)
+    db.flush()
+
+    if customer:
+        customer.total_spent = Decimal(str(customer.total_spent)) + sale.total_amount
+        customer.visit_count = int(customer.visit_count or 0) + 1
+        if customer.visit_count >= 5 and customer.customer_type == "new":
+            customer.customer_type = "regular"
+
+        if payload.payment_method == "udhar":
+            customer.udhar_balance = Decimal(str(customer.udhar_balance)) + sale.total_amount
+            db.add(
+                UdharTransaction(
+                    customer_id=customer.id,
+                    sale_id=sale.id,
+                    tx_type="debit",
+                    amount=sale.total_amount,
+                    note=f"Home Order {order.order_number} ({bill_number})",
+                )
+            )
+
+    order.status = "completed"
+    db.commit()
+    db.refresh(order)
+    db.refresh(sale)
+
+    sale_payload = _format_sale(sale, shop)
+    if payload.payment_method == "udhar" and customer:
+        sale_payload["soft_reminder_text"] = (
+            f"નમસ્તે {customer.name} જી, તમારા Home Order ({order.order_number}) ના "
+            f"₹{float(sale.total_amount):.2f} તમારા ઉધાર ખાતામાં ઉમેરાયા છે. "
+            f"તમારા ખાતામાં કુલ ₹{float(customer.udhar_balance):.2f} બાકી છે. સમય મળે ત્યારે યાદ કરીને ચુકવવા વિનંતી. આભાર!"
+        )
+
+    return {"order": _format_order(order), "sale": sale_payload}

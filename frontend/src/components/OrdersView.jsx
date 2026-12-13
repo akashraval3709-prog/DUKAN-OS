@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Check, CheckCircle2, Image as ImageIcon, Package, Phone, Smartphone, XCircle } from 'lucide-react';
 import { api } from '../api';
 import { formatINR } from '../utils/units';
+import PaymentModal from './PaymentModal';
 
 const STATUS_BADGE = {
   new: 'bg-[#FDF0E8] text-[#E9631A] border-[#E9631A]/30',
@@ -12,23 +13,68 @@ const STATUS_BADGE = {
   cancelled: 'bg-[#FEF2F2] text-[#DC2626] border-[#DC2626]/25',
 };
 
-export default function OrdersView({ orders, onOrderUpdated, onOpenCustomerDemo, onOpenOrderBill }) {
-  const [updatingId, setUpdatingId] = useState(null);
+export default function OrdersView({
+  orders,
+  shop,
+  onOptimisticOrderUpdate,
+  onOrderSynced,
+  onOrderCompletedWithSale,
+  onOpenCustomerDemo,
+  onOpenOrderBill,
+  onOpenPro,
+}) {
   const [error, setError] = useState('');
+  const [completingOrder, setCompletingOrder] = useState(null);
+  const [completingBusy, setCompletingBusy] = useState(false);
 
-  const handleStatusChange = async (orderId, nextStatus) => {
+  // Per-order Promise queue so rapid 0ms optimistic clicks never race on the backend
+  const orderQueueRef = useRef({});
+
+  const handleStatusChange = (ord, nextStatus) => {
     setError('');
-    setUpdatingId(orderId);
+    const prevOrder = { ...ord };
+    const optimisticOrder = {
+      ...ord,
+      status: nextStatus,
+      stock_deducted: nextStatus === 'packing' || nextStatus === 'ready' ? true : nextStatus === 'cancelled' ? false : ord.stock_deducted,
+    };
+
+    // Instant 0ms UI update
+    onOptimisticOrderUpdate?.(optimisticOrder);
+
+    const prevPromise = orderQueueRef.current[ord.id] || Promise.resolve();
+    const nextPromise = prevPromise
+      .catch(() => {})
+      .then(async () => {
+        const updated = await api.updateOrderStatus(ord.id, nextStatus);
+        onOrderSynced?.(updated);
+      })
+      .catch((err) => {
+        setError(err.message || 'Could not update order status');
+        onOptimisticOrderUpdate?.(prevOrder);
+      });
+
+    orderQueueRef.current[ord.id] = nextPromise;
+  };
+
+  const handleCompletePayment = async ({ payment_method, payment_details }) => {
+    if (!completingOrder) return;
+    setError('');
+    setCompletingBusy(true);
     try {
-      const updated = await api.updateOrderStatus(orderId, nextStatus);
-      if (onOrderUpdated) onOrderUpdated(updated);
-      if (nextStatus === 'completed' && onOpenOrderBill) {
-        onOpenOrderBill(updated);
-      }
+      // Wait for any in-flight status transition on this order first
+      await (orderQueueRef.current[completingOrder.id] || Promise.resolve()).catch(() => {});
+      const res = await api.completeOrder(completingOrder.id, {
+        payment_method,
+        payment_details,
+      });
+      setCompletingOrder(null);
+      if (res.order) onOrderSynced?.(res.order);
+      if (res.sale) onOrderCompletedWithSale?.(res.sale);
     } catch (err) {
       setError(err.message);
     } finally {
-      setUpdatingId(null);
+      setCompletingBusy(false);
     }
   };
 
@@ -40,7 +86,7 @@ export default function OrdersView({ orders, onOrderUpdated, onOpenCustomerDemo,
             Home Orders List <span className="text-sm font-medium text-[#647880]">· ઘરેથી આવેલા ઓર્ડર</span>
           </h1>
           <p className="text-xs text-[#647880]">
-            See customer profile photo, pack KG/Gram items in advance, and mark Ready for Pickup.
+            See customer profile photo, pack KG/Gram items in advance, and collect payment when handing over.
           </p>
         </div>
 
@@ -53,7 +99,7 @@ export default function OrdersView({ orders, onOrderUpdated, onOpenCustomerDemo,
         </button>
       </div>
 
-      {error && (
+      {error && !completingOrder && (
         <div className="bg-[#FEF2F2] border border-[#DC2626]/30 text-[#DC2626] text-xs font-semibold px-4 py-2.5 rounded-xl">
           {error}
         </div>
@@ -125,39 +171,38 @@ export default function OrdersView({ orders, onOrderUpdated, onOpenCustomerDemo,
                 {ord.status === 'new' && (
                   <>
                     <button
-                      disabled={updatingId === ord.id}
-                      onClick={() => handleStatusChange(ord.id, 'cancelled')}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#FEF2F2] text-[#DC2626] text-xs font-bold"
+                      onClick={() => handleStatusChange(ord, 'cancelled')}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#FEF2F2] text-[#DC2626] text-xs font-bold active:scale-95 transition"
                     >
                       <XCircle className="w-3.5 h-3.5" /> Cancel
                     </button>
                     <button
-                      disabled={updatingId === ord.id}
-                      onClick={() => handleStatusChange(ord.id, 'packing')}
-                      className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#E9631A] hover:bg-[#D35412] disabled:opacity-60 text-white text-xs font-bold"
+                      onClick={() => handleStatusChange(ord, 'packing')}
+                      className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#E9631A] hover:bg-[#D35412] text-white text-xs font-bold active:scale-95 transition"
                     >
-                      <Package className="w-3.5 h-3.5" /> {updatingId === ord.id ? 'Packing...' : 'Accept & Pack'}
+                      <Package className="w-3.5 h-3.5" /> Accept & Pack
                     </button>
                   </>
                 )}
 
                 {(ord.status === 'accepted' || ord.status === 'packing') && (
                   <button
-                    disabled={updatingId === ord.id}
-                    onClick={() => handleStatusChange(ord.id, 'ready')}
-                    className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#15803D] disabled:opacity-60 text-white text-xs font-bold"
+                    onClick={() => handleStatusChange(ord, 'ready')}
+                    className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-bold active:scale-95 transition"
                   >
-                    <Check className="w-3.5 h-3.5" /> {updatingId === ord.id ? 'Updating...' : 'Mark Ready for Pickup'}
+                    <Check className="w-3.5 h-3.5" /> Mark Ready for Pickup
                   </button>
                 )}
 
                 {ord.status === 'ready' && (
                   <button
-                    disabled={updatingId === ord.id}
-                    onClick={() => handleStatusChange(ord.id, 'completed')}
-                    className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#315762] disabled:opacity-60 text-white text-xs font-bold"
+                    onClick={() => {
+                      setError('');
+                      setCompletingOrder(ord);
+                    }}
+                    className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#315762] hover:bg-[#24424B] text-white text-xs font-bold active:scale-95 transition"
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5" /> {updatingId === ord.id ? 'Completing...' : 'Complete & Bill Image'}
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Collect Payment & Complete
                   </button>
                 )}
 
@@ -174,6 +219,23 @@ export default function OrdersView({ orders, onOrderUpdated, onOpenCustomerDemo,
           </div>
         ))}
       </div>
+
+      {/* Payment Modal when completing a Home Order */}
+      <PaymentModal
+        isOpen={Boolean(completingOrder)}
+        title={completingOrder ? `Complete ${completingOrder.order_number} · Select Payment` : ''}
+        totalAmount={completingOrder ? Number(completingOrder.total_amount) : 0}
+        customerSummary={completingOrder ? `${completingOrder.customer_name} (${completingOrder.customer_phone})` : ''}
+        shop={shop}
+        allowQuickCustomer={false}
+        hasSelectedCustomer={true}
+        submitting={completingBusy}
+        error={error}
+        onClearError={() => setError('')}
+        onClose={() => setCompletingOrder(null)}
+        onConfirm={handleCompletePayment}
+        onOpenPro={onOpenPro}
+      />
     </div>
   );
 }

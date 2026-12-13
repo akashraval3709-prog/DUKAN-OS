@@ -122,3 +122,8 @@ class OrderCreate(BaseModel):
 
 class OrderStatusUpdate(BaseModel):
     status: str = Field(pattern="^(new|accepted|packing|ready|completed|cancelled)$")
+
+
+class OrderCompletePaymentRequest(BaseModel):
+    payment_method: str = Field(pattern="^(cash|upi|card|udhar)$")
+    payment_details: Optional[Dict[str, Any]] = None

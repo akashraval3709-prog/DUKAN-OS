@@ -181,13 +181,20 @@ export async function generateBillImage(sale) {
   ctx.stroke();
 
   const payLabel = String(sale.payment_method || 'PAID').toUpperCase();
+  const badgeText =
+    payLabel === 'UDHAR'
+      ? 'UDHAR KHATA'
+      : payLabel === 'ORDER COMPLETED' || payLabel === 'COMPLETED'
+      ? 'PAID · COMPLETED'
+      : `PAID · ${payLabel}`;
+  ctx.font = 'bold 14px "Plus Jakarta Sans", sans-serif';
+  const badgeW = Math.max(136, Math.ceil(ctx.measureText(badgeText).width) + 36);
   ctx.fillStyle = payLabel === 'UDHAR' ? '#D97706' : '#15803D';
-  roundRect(ctx, pad + 44, y + 22, 160, 34, 17);
+  roundRect(ctx, pad + 44, y + 22, badgeW, 34, 17);
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = 'bold 14px "Plus Jakarta Sans", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(payLabel === 'UDHAR' ? 'UDHAR KHATA' : `PAID · ${payLabel.slice(0, 12)}`, pad + 124, y + 44);
+  ctx.fillText(badgeText, pad + 44 + badgeW / 2, y + 44);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#647880';

@@ -97,8 +97,13 @@ def create_sale(payload: SaleCreate, db: Session = Depends(get_db)):
     sale_items = []
     stock_deductions = []
 
+    prod_ids = list({item_in.product_id for item_in in payload.items})
+    prods_map = {
+        p.id: p for p in db.query(Product).filter(Product.id.in_(prod_ids)).all()
+    } if prod_ids else {}
+
     for item_in in payload.items:
-        prod = db.query(Product).filter(Product.id == item_in.product_id).first()
+        prod = prods_map.get(item_in.product_id)
         if not prod:
             raise HTTPException(status_code=404, detail=f"Product #{item_in.product_id} not found")
 

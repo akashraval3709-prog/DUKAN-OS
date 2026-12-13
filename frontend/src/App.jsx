@@ -82,7 +82,11 @@ export default function App() {
     refreshAll();
   };
 
-  const handleOrderUpdated = (updatedOrder) => {
+  const handleOptimisticOrderUpdate = (updatedOrder) => {
+    setOrders((prev) => prev.map((o) => (o.id === updatedOrder.id ? updatedOrder : o)));
+  };
+
+  const handleOrderSynced = (updatedOrder) => {
     setOrders((prev) => prev.map((o) => (o.id === updatedOrder.id ? updatedOrder : o)));
     refreshAll();
   };
@@ -291,9 +295,13 @@ export default function App() {
           {tab === 'orders' && (
             <OrdersView
               orders={orders}
-              onOrderUpdated={handleOrderUpdated}
+              shop={shop}
+              onOptimisticOrderUpdate={handleOptimisticOrderUpdate}
+              onOrderSynced={handleOrderSynced}
+              onOrderCompletedWithSale={handleSaleCompleted}
               onOpenCustomerDemo={() => navigate('customer-demo')}
               onOpenOrderBill={(ord) => setLatestSale(orderToSaleReceipt(ord, shop))}
+              onOpenPro={setProFeature}
             />
           )}
           {tab === 'analytics' && <AnalyticsView analytics={analytics} onOpenPro={setProFeature} />}
