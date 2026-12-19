@@ -106,18 +106,45 @@ export default function ReceiptModal({ sale, onClose }) {
     handleDownloadImage();
   };
 
+  const handleOpenDirectCustomerChat = async () => {
+    const waDirect = window.Capacitor?.Plugins?.WhatsAppDirect;
+    if (waDirect?.openDirectChatWithBill && waDigits) {
+      try {
+        const res = await waDirect.openDirectChatWithBill({
+          phone: targetPhone.trim(),
+          base64Png: billImg?.dataUrl || '',
+          text: receiptMsg,
+        });
+        setStatusMsg(
+          res?.imageCopied
+            ? `Direct chat opened (+${waDigits})! Bill Text ready to send & PNG copied to keyboard clipboard.`
+            : `Direct chat opened (+${waDigits}) — tap Send in WhatsApp!`
+        );
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
+    if (waDirect?.sendTextDirect) {
+      try {
+        await waDirect.sendTextDirect({ phone: targetPhone.trim(), text: receiptMsg });
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
+    window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+  };
+
   const handleShareImage = async () => {
     const waDirect = window.Capacitor?.Plugins?.WhatsAppDirect;
     if (waDirect?.sendImageAndText && billImg?.dataUrl) {
       try {
-        const res = await waDirect.sendImageAndText({
+        await waDirect.sendImageAndText({
           phone: targetPhone.trim(),
           base64Png: billImg.dataUrl,
           caption: receiptMsg,
         });
-        if (res?.directChat) {
-          setStatusMsg(`Opening customer's WhatsApp chat (+${waDigits}) with bill image — tap Send!`);
-        }
         return;
       } catch {
         // Fallback below if native launch fails
@@ -277,10 +304,10 @@ export default function ReceiptModal({ sale, onClose }) {
           )}
 
           {/* Direct Customer WhatsApp Target */}
-          <div className="bg-[#EFEFEF]/75 border border-[#E2E6E8] rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs">
-            <div className="min-w-0 shrink-0">
+          <div className="bg-[#EFEFEF]/75 border border-[#E2E6E8] rounded-xl p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div className="min-w-0">
               <div className="text-[10px] font-bold text-[#647880] uppercase">WhatsApp Customer Number</div>
-              <div className="text-[11px] font-semibold text-[#315762]">
+              <div className="text-[11px] font-semibold text-[#315762] truncate">
                 {waDigits ? `Direct Chat → +${waDigits}` : 'Enter 10-digit number for direct chat'}
               </div>
             </div>
@@ -290,11 +317,22 @@ export default function ReceiptModal({ sale, onClose }) {
               value={targetPhone}
               onChange={(e) => setTargetPhone(e.target.value)}
               placeholder="e.g. 9879511223"
-              className="w-36 bg-white rounded-lg border border-[#E2E6E8] px-2.5 py-1.5 text-xs font-bold text-[#1B3138] focus:outline-none focus:border-[#E9631A]"
+              className="w-full sm:w-40 shrink-0 bg-white rounded-lg border border-[#E2E6E8] px-2.5 py-1.5 text-xs font-bold text-[#1B3138] focus:outline-none focus:border-[#E9631A]"
             />
           </div>
 
-          {/* Active Image Send / Copy / Download / Print */}
+          {/* Primary Action: Opens exact customer's WhatsApp chat directly (no contact picker) */}
+          {waDigits ? (
+            <button
+              onClick={handleOpenDirectCustomerChat}
+              className="w-full flex items-center justify-center gap-2 bg-[#15803D] hover:bg-[#166534] text-white text-xs font-bold py-3 rounded-xl shadow-xs transition"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>Open {targetPhone.trim()} Chat (Direct Bill · No Contact Pick)</span>
+            </button>
+          ) : null}
+
+          {/* Share PNG Attachment */}
           <button
             onClick={handleShareImage}
             disabled={!billImg}
@@ -303,7 +341,7 @@ export default function ReceiptModal({ sale, onClose }) {
             <Share2 className="w-4 h-4" />
             <span>
               {waDigits
-                ? `Send Bill Image to ${targetPhone.trim()} (Direct Chat)`
+                ? 'Share PNG File (WhatsApp Contact Picker)'
                 : 'Send Bill Image (WhatsApp / Share)'}
             </span>
           </button>
@@ -341,10 +379,10 @@ export default function ReceiptModal({ sale, onClose }) {
               target="_blank"
               rel="noopener noreferrer"
               onClick={handleOpenWhatsAppText}
-              className="flex items-center justify-center gap-1.5 bg-[#15803D] hover:bg-[#166534] text-white text-xs font-bold py-2 rounded-xl transition"
+              className="flex items-center justify-center gap-1.5 bg-[#315762] hover:bg-[#24424B] text-white text-xs font-bold py-2 rounded-xl transition"
             >
               <MessageCircle className="w-3.5 h-3.5" />
-              <span>{waDigits ? 'WhatsApp Text (Direct)' : 'WhatsApp Text'}</span>
+              <span>{waDigits ? 'Text Only (Direct)' : 'WhatsApp Text'}</span>
             </a>
             <button
               onClick={handleCopyText}

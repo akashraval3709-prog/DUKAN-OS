@@ -34,15 +34,15 @@ def make_avatar_svg(initials: str, bg: str, ring: str, shirt: str) -> str:
     return "data:image/svg+xml;utf8," + urllib.parse.quote(svg)
 
 
-CURRENT_APK_VERSION_CODE = 5
-CURRENT_APK_VERSION_NAME = "2.3.0"
+CURRENT_APK_VERSION_CODE = 6
+CURRENT_APK_VERSION_NAME = "2.4.0"
 
 
 def ensure_app_version_current(db: Session):
     cfg = db.query(AppVersionConfig).first()
     notes = (
-        "Direct Customer WhatsApp Chat (PNG Bill Image + Text directly to customer's number), "
-        "In-App APK Updater & Full Security Hardening."
+        "Direct customer WhatsApp chat without contact picker (+clipboard PNG), "
+        "fixed number box layout, In-App Updater & Full Security Hardening."
     )
     if not cfg:
         cfg = AppVersionConfig(

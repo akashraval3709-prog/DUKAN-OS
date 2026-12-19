@@ -408,7 +408,21 @@ export default function UdharView({ customers, shop, onRefresh }) {
                           selectedLedger.reminder_text
                         )}`}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
+                        onClick={async (e) => {
+                          const waDirect = window.Capacitor?.Plugins?.WhatsAppDirect;
+                          if (waDirect?.sendTextDirect) {
+                            e.preventDefault();
+                            try {
+                              await waDirect.sendTextDirect({
+                                phone: selectedLedger.customer.phone,
+                                text: selectedLedger.reminder_text,
+                              });
+                            } catch {
+                              // Fallback handled by href
+                            }
+                          }
+                        }}
                         className="flex items-center justify-center gap-1.5 py-2 rounded-lg bg-[#15803D] text-white font-bold"
                       >
                         <MessageCircle className="w-3.5 h-3.5" /> Send WhatsApp
