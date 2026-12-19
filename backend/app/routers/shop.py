@@ -2,11 +2,62 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from ..database import get_db, IS_SQLITE
-from ..models import ShopProfile
-from ..schemas import ShopProfileOut, ShopProfileUpdate
+from ..models import AppVersionConfig, ShopProfile
+from ..schemas import AppVersionOut, AppVersionUpdate, ShopProfileOut, ShopProfileUpdate
 from ..seed import seed_database
 
 router = APIRouter(prefix="/api/shop", tags=["Shop & Demo"])
+
+
+def get_or_init_app_version(db: Session) -> AppVersionConfig:
+    cfg = db.query(AppVersionConfig).first()
+    if not cfg:
+        cfg = AppVersionConfig(
+            latest_version_code=2,
+            min_supported_version_code=2,
+            latest_version_name="2.0.0",
+            force_update=1,
+            download_url="https://dukan-os.pages.dev/DukaanOS.apk",
+            release_notes="Multi-item Voice Billing, Premium DukaanOS Logo & Forced Update Support",
+        )
+        db.add(cfg)
+        db.commit()
+        db.refresh(cfg)
+    return cfg
+
+
+@router.get("/app-version", response_model=AppVersionOut)
+def get_app_version(db: Session = Depends(get_db)):
+    cfg = get_or_init_app_version(db)
+    return {
+        "latest_version_code": cfg.latest_version_code,
+        "min_supported_version_code": cfg.min_supported_version_code,
+        "latest_version_name": cfg.latest_version_name,
+        "force_update": bool(cfg.force_update),
+        "download_url": cfg.download_url,
+        "release_notes": cfg.release_notes,
+    }
+
+
+@router.put("/app-version", response_model=AppVersionOut)
+def update_app_version(payload: AppVersionUpdate, db: Session = Depends(get_db)):
+    cfg = get_or_init_app_version(db)
+    cfg.latest_version_code = payload.latest_version_code
+    cfg.min_supported_version_code = payload.min_supported_version_code
+    cfg.latest_version_name = payload.latest_version_name.strip()
+    cfg.force_update = 1 if payload.force_update else 0
+    cfg.download_url = payload.download_url.strip()
+    cfg.release_notes = payload.release_notes.strip()
+    db.commit()
+    db.refresh(cfg)
+    return {
+        "latest_version_code": cfg.latest_version_code,
+        "min_supported_version_code": cfg.min_supported_version_code,
+        "latest_version_name": cfg.latest_version_name,
+        "force_update": bool(cfg.force_update),
+        "download_url": cfg.download_url,
+        "release_notes": cfg.release_notes,
+    }
 
 
 @router.get("", response_model=ShopProfileOut)

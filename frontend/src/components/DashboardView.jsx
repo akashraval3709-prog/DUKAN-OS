@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Bell,
+  Download,
   PackagePlus,
   Receipt,
   ShoppingBag,
@@ -55,6 +56,15 @@ export default function DashboardView({ data, onNavigate, onOpenExpenses }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {!window.Capacitor?.isNativePlatform?.() && (
+            <button
+              onClick={() => onNavigate('app-download')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#315762] hover:bg-[#24424B] text-white text-xs font-bold transition shadow-2xs"
+            >
+              <Download className="w-3.5 h-3.5 text-[#FDBA74]" />
+              <span>Download App (APK)</span>
+            </button>
+          )}
           <button
             onClick={() => onNavigate('customer-demo')}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#E2E6E8] hover:border-[#315762] text-xs font-semibold text-[#315762] transition shadow-2xs"

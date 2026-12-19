@@ -67,6 +67,9 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
   const [listening, setListening] = useState(false);
   const [voiceText, setVoiceText] = useState('');
   const recognitionRef = useRef(null);
+  const listeningWantedRef = useRef(false);
+  const voiceBaseRef = useRef('');
+  const latestVoiceRef = useRef('');
 
   // Barcode / Quick Scan Modal State
   const [scanOpen, setScanOpen] = useState(false);
@@ -154,45 +157,100 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
   // Voice parsing preview
   const voiceMatches = useMemo(() => parseVoiceOrder(voiceText, products), [voiceText, products]);
 
-  const toggleVoiceListening = () => {
+  const stopVoiceSession = () => {
+    listeningWantedRef.current = false;
+    setListening(false);
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore stop errors
+      }
+    }
+  };
+
+  const startVoiceRecognition = (langOverride = voiceLang) => {
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
-      setError('Live mic speech recognition requires Chrome/Edge. You can type items below (e.g. "2 kg basmati rice, 500 gram sugar").');
+      setError('Live mic speech recognition requires Chrome/Edge. You can type items below (e.g. "2 kg rice 500 gram sugar 1 litre oil").');
       return;
     }
-    if (listening && recognitionRef.current) {
-      recognitionRef.current.stop();
-      setListening(false);
-      return;
-    }
+
+    voiceBaseRef.current = latestVoiceRef.current ? latestVoiceRef.current.trim() : '';
+
     const rec = new SpeechRec();
-    rec.lang = voiceLang;
+    rec.lang = langOverride;
     rec.interimResults = true;
     rec.continuous = true;
     rec.onresult = (event) => {
-      let full = '';
+      let sessionStr = '';
       for (let i = 0; i < event.results.length; i++) {
-        full += event.results[i][0].transcript + ' ';
+        sessionStr += event.results[i][0].transcript + ' ';
       }
-      setVoiceText(full.trim());
+      const combined = [voiceBaseRef.current, sessionStr.trim()].filter(Boolean).join(' ');
+      latestVoiceRef.current = combined;
+      setVoiceText(combined);
     };
-    rec.onerror = () => setListening(false);
-    rec.onend = () => setListening(false);
+    rec.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        listeningWantedRef.current = false;
+        setListening(false);
+      }
+    };
+    rec.onend = () => {
+      if (listeningWantedRef.current) {
+        // Keep mic running continuously across natural pauses so 4-5 items can be spoken in one go
+        setTimeout(() => {
+          if (listeningWantedRef.current) {
+            startVoiceRecognition(langOverride);
+          }
+        }, 120);
+      } else {
+        setListening(false);
+      }
+    };
     recognitionRef.current = rec;
-    rec.start();
-    setListening(true);
+    try {
+      rec.start();
+      setListening(true);
+    } catch {
+      setListening(false);
+    }
+  };
+
+  const toggleVoiceListening = () => {
+    if (listening) {
+      stopVoiceSession();
+      return;
+    }
+    latestVoiceRef.current = voiceText;
+    listeningWantedRef.current = true;
+    startVoiceRecognition(voiceLang);
   };
 
   const applyVoiceItems = () => {
-    if (recognitionRef.current && listening) {
-      recognitionRef.current.stop();
-      setListening(false);
-    }
-    for (const m of voiceMatches) {
-      addToCart(m.product, m.qty_input, m.unit_input);
-    }
+    stopVoiceSession();
+    if (voiceMatches.length === 0) return;
+    setCart((prev) => {
+      const next = [...prev];
+      for (const m of voiceMatches) {
+        const idx = next.findIndex((c) => c.product.id === m.product.id);
+        if (idx >= 0) {
+          if (next[idx].unit_input === m.unit_input) {
+            next[idx] = { ...next[idx], qty_input: Number(next[idx].qty_input) + Number(m.qty_input) };
+          } else {
+            next[idx] = { product: m.product, qty_input: Number(m.qty_input), unit_input: m.unit_input };
+          }
+        } else {
+          next.push({ product: m.product, qty_input: Number(m.qty_input), unit_input: m.unit_input });
+        }
+      }
+      return next;
+    });
     setVoiceOpen(false);
     setVoiceText('');
+    latestVoiceRef.current = '';
+    voiceBaseRef.current = '';
   };
 
   // Stop camera cleanly when scan modal closes
@@ -660,8 +718,7 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
               </div>
               <button
                 onClick={() => {
-                  if (recognitionRef.current && listening) recognitionRef.current.stop();
-                  setListening(false);
+                  stopVoiceSession();
                   setVoiceOpen(false);
                 }}
               >
@@ -675,7 +732,7 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
                   onChange={(e) => setVoiceLang(e.target.value)}
                   className="rounded-xl border border-[#E2E6E8] px-3 py-2 bg-white font-semibold"
                 >
-                  <option value="en-IN">English (India)</option>
+                  <option value="en-IN">English / Hinglish</option>
                   <option value="gu-IN">ગુજરાતી (Gujarati)</option>
                 </select>
                 <button
@@ -685,27 +742,58 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
                   }`}
                 >
                   {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                  <span>{listening ? 'Stop Listening' : 'Start Mic'}</span>
+                  <span>{listening ? 'Stop Mic' : voiceText ? 'Add More (Mic)' : 'Start Mic'}</span>
                 </button>
               </div>
 
               <div>
-                <label className="font-semibold text-[#647880]">Spoken / Typed Order:</label>
+                <div className="flex items-center justify-between">
+                  <label className="font-semibold text-[#647880]">Speak 4–5 items in one go (કોમા વગર પણ ચાલશે):</label>
+                  {voiceText && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVoiceText('');
+                        latestVoiceRef.current = '';
+                        voiceBaseRef.current = '';
+                      }}
+                      className="text-[11px] font-bold text-[#DC2626] underline"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
                 <textarea
                   rows={3}
                   value={voiceText}
-                  onChange={(e) => setVoiceText(e.target.value)}
-                  placeholder='Example: "2 kg basmati rice, 500 gram sugar, 1 litre groundnut oil" અથવા "2 કિલો ચોખા, 500 ગ્રામ ખાંડ"'
+                  onChange={(e) => {
+                    setVoiceText(e.target.value);
+                    latestVoiceRef.current = e.target.value;
+                  }}
+                  placeholder='Example: "2 kg basmati rice 500 gram sugar 1 litre groundnut oil 250 gram kaju 1 piece colgate"'
                   className="mt-1 w-full rounded-xl border border-[#E2E6E8] p-3 text-xs"
                 />
               </div>
 
-              <div className="bg-[#EFEFEF]/70 rounded-xl p-3 space-y-1.5">
+              <div className="bg-[#EFEFEF]/70 rounded-xl p-3 space-y-1.5 max-h-44 overflow-y-auto">
                 <div className="font-bold text-[#315762] flex items-center gap-1">
                   <Sparkles className="w-3.5 h-3.5 text-[#E9631A]" /> Detected Items ({voiceMatches.length})
                 </div>
                 {voiceMatches.length === 0 ? (
-                  <div className="text-[#647880]">Speak or type item names separated by comma or "and".</div>
+                  <div className="text-[#647880] space-y-1">
+                    <div>બોલો: "2 kilo chokha 500 gram khand 1 litre tel 250 gram kaju"</div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const sample = '2 kg basmati rice 500 gram sugar 1 litre groundnut oil 250 gram kaju 1 piece colgate';
+                        setVoiceText(sample);
+                        latestVoiceRef.current = sample;
+                      }}
+                      className="text-[11px] font-bold text-[#E9631A] underline"
+                    >
+                      Test 5-Item Sample →
+                    </button>
+                  </div>
                 ) : (
                   voiceMatches.map((m, i) => (
                     <div key={i} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg">

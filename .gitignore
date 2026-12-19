@@ -9,6 +9,7 @@ frontend/android/build/
 frontend/android/app/build/
 frontend/android/local.properties
 *.apk
+!frontend/public/DukaanOS.apk
 
 # Local secrets & SQLite database
 .env

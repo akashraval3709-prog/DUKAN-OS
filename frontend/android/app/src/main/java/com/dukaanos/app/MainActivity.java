@@ -35,10 +35,12 @@ public class MainActivity extends BridgeActivity {
                     Uri url = request.getUrl();
                     String scheme = url != null ? url.getScheme() : "";
                     String host = url != null ? url.getHost() : "";
+                    String urlStr = url != null ? url.toString().toLowerCase() : "";
                     if ("upi".equalsIgnoreCase(scheme)
                             || "whatsapp".equalsIgnoreCase(scheme)
                             || "tel".equalsIgnoreCase(scheme)
-                            || "wa.me".equalsIgnoreCase(host)) {
+                            || "wa.me".equalsIgnoreCase(host)
+                            || urlStr.contains(".apk")) {
                         try {
                             Intent intent = new Intent(Intent.ACTION_VIEW, url);
                             startActivity(intent);

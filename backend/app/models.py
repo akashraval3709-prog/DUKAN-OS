@@ -154,3 +154,20 @@ class Expense(Base):
     amount = Column(Numeric(12, 2), nullable=False)
     note = Column(String(255), nullable=True)
     created_at = Column(DateTime, default=utcnow, index=True)
+
+
+class AppVersionConfig(Base):
+    __tablename__ = "app_version_config"
+
+    id = Column(Integer, primary_key=True, index=True)
+    latest_version_code = Column(Integer, nullable=False, default=2)
+    min_supported_version_code = Column(Integer, nullable=False, default=2)
+    latest_version_name = Column(String(32), nullable=False, default="2.0.0")
+    force_update = Column(Integer, nullable=False, default=1)
+    download_url = Column(String(500), nullable=False, default="https://dukan-os.pages.dev/DukaanOS.apk")
+    release_notes = Column(
+        String(500),
+        nullable=False,
+        default="Multi-item Voice Billing, Premium Logo, and In-App Auto Update",
+    )
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)

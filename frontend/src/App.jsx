@@ -15,9 +15,11 @@ import {
 } from 'lucide-react';
 import { api } from './api';
 import AnalyticsView from './components/AnalyticsView';
+import AppDownloadView from './components/AppDownloadView';
 import CustomerAppDemo from './components/CustomerAppDemo';
 import DashboardView from './components/DashboardView';
 import ExpensesModal from './components/ExpensesModal';
+import ForceUpdateModal from './components/ForceUpdateModal';
 import OrdersView from './components/OrdersView';
 import PosView from './components/PosView';
 import ProductsView from './components/ProductsView';
@@ -34,9 +36,11 @@ const NAV_ITEMS = [
   { id: 'udhar', label: 'Udhar List', labelGu: 'ઉધાર લિસ્ટ', icon: Wallet },
   { id: 'orders', label: 'Order List', labelGu: 'ઓર્ડર લિસ્ટ', icon: ClipboardList },
   { id: 'analytics', label: 'Demand & Sales', labelGu: 'વેચાણ / માંગ', icon: BarChart3 },
+  { id: 'app-download', label: 'Download App', labelGu: 'એપ ડાઉનલોડ', icon: Smartphone },
   { id: 'profile', label: 'Shop Profile', labelGu: 'પ્રોફાઇલ', icon: Store },
 ];
 
+const APP_VERSION_CODE = Number(import.meta.env.VITE_APP_VERSION_CODE || 2);
 const VALID_TABS = new Set([...NAV_ITEMS.map((n) => n.id), 'customer-demo']);
 const ACTIVE_TAB_KEY = 'dukanos_active_tab_v1';
 const CACHE_KEY = 'dukanos_bootstrap_cache_v2';
@@ -59,6 +63,7 @@ export default function App() {
 
   const [shop, setShop] = useState(cached?.shop || null);
   const [health, setHealth] = useState(cached?.health || null);
+  const [appVersion, setAppVersion] = useState(cached?.app_version || null);
   const [dashboard, setDashboard] = useState(cached?.dashboard || null);
   const [analytics, setAnalytics] = useState(cached?.analytics || null);
   const [products, setProducts] = useState(cached?.products || []);
@@ -79,6 +84,7 @@ export default function App() {
       const data = await api.getBootstrap();
       setShop(data.shop);
       setHealth(data.health);
+      if (data.app_version) setAppVersion(data.app_version);
       setDashboard(data.dashboard);
       setAnalytics(data.analytics);
       setProducts(data.products || []);
@@ -335,6 +341,7 @@ export default function App() {
             />
           )}
           {tab === 'analytics' && <AnalyticsView analytics={analytics} />}
+          {tab === 'app-download' && <AppDownloadView appVersion={appVersion} />}
           {tab === 'customer-demo' && (
             <CustomerAppDemo
               shop={shop}
@@ -393,6 +400,7 @@ export default function App() {
         onClose={() => setExpensesOpen(false)}
         onRefresh={refreshAll}
       />
+      <ForceUpdateModal currentVersionCode={APP_VERSION_CODE} appVersion={appVersion} />
     </div>
   );
 }

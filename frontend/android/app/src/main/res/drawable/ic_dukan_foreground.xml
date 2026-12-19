@@ -4,12 +4,20 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Orange Rounded Badge (#E9631A) -->
+    <!-- Subtle Dark Slate Shadow Ring -->
+    <path
+        android:fillColor="#24424B"
+        android:pathData="M34,25h40c5.52,0 10,4.48 10,10v40c0,5.52 -4.48,10 -10,10h-40c-5.52,0 -10,-4.48 -10,-10v-40c0,-5.52 4.48,-10 10,-10z" />
+    <!-- Primary Terracotta Orange Emblem (#E9631A) -->
     <path
         android:fillColor="#E9631A"
-        android:pathData="M36,28h36c4.42,0 8,3.58 8,8v36c0,4.42 -3.58,8 -8,8h-36c-4.42,0 -8,-3.58 -8,-8v-36c0,-4.42 3.58,-8 8,-8z" />
+        android:pathData="M34,23h40c5.52,0 10,4.48 10,10v39c0,5.52 -4.48,10 -10,10h-40c-5.52,0 -10,-4.48 -10,-10v-39c0,-5.52 4.48,-10 10,-10z" />
+    <!-- Warm Golden Awning Accent (#FDBA74) -->
+    <path
+        android:fillColor="#FDBA74"
+        android:pathData="M32,33h44l-3.5,8h-37l-3.5,-8z" />
     <!-- Bold White 'D' Monogram -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M43,39h12.5c9.66,0 16.5,6.1 16.5,15s-6.84,15 -16.5,15H43V39zM50.2,45.5v17h5.1c5.7,0 9.4,-3.3 9.4,-8.5s-3.7,-8.5 -9.4,-8.5H50.2z" />
+        android:pathData="M41.5,45h12.8c9.8,0 16.7,6.2 16.7,15.5S64.1,76 54.3,76H41.5V45zM48.8,51.6v17.8h5.3c5.6,0 9.4,-3.4 9.4,-8.9s-3.8,-8.9 -9.4,-8.9H48.8z" />
 </vector>

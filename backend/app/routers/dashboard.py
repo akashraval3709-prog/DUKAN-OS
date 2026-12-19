@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from ..database import IS_SQLITE, get_db
-from ..models import Customer, CustomerOrder, Expense, Product, Sale, SaleItem, ShopProfile
+from ..models import AppVersionConfig, Customer, CustomerOrder, Expense, Product, Sale, SaleItem, ShopProfile
 
 router = APIRouter(prefix="/api", tags=["Dashboard & Bootstrap"])
 
@@ -185,6 +185,7 @@ def get_bootstrap(db: Session = Depends(get_db)):
     start_of_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
     shop = db.query(ShopProfile).first()
+    app_ver = db.query(AppVersionConfig).first()
     products = db.query(Product).order_by(Product.id.desc()).all()
     customers = db.query(Customer).order_by(Customer.id.desc()).all()
     orders = db.query(CustomerOrder).order_by(CustomerOrder.created_at.desc()).all()
@@ -213,6 +214,16 @@ def get_bootstrap(db: Session = Depends(get_db)):
 
     return {
         "health": {"status": "ok", "database_engine": "sqlite" if IS_SQLITE else "tidb_mysql"},
+        "app_version": {
+            "latest_version_code": app_ver.latest_version_code if app_ver else 2,
+            "min_supported_version_code": app_ver.min_supported_version_code if app_ver else 2,
+            "latest_version_name": app_ver.latest_version_name if app_ver else "2.0.0",
+            "force_update": bool(app_ver.force_update) if app_ver else True,
+            "download_url": app_ver.download_url if app_ver else "https://dukan-os.pages.dev/DukaanOS.apk",
+            "release_notes": app_ver.release_notes
+            if app_ver
+            else "Multi-item Voice Billing, Premium DukaanOS Logo & Forced Update Support",
+        },
         "shop": {
             "id": shop.id,
             "shop_name_gu": shop.shop_name_gu,

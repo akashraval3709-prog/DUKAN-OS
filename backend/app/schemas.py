@@ -145,3 +145,21 @@ class ExpenseOut(BaseModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class AppVersionOut(BaseModel):
+    latest_version_code: int
+    min_supported_version_code: int
+    latest_version_name: str
+    force_update: bool
+    download_url: str
+    release_notes: str
+
+
+class AppVersionUpdate(BaseModel):
+    latest_version_code: int = Field(ge=1)
+    min_supported_version_code: int = Field(ge=1)
+    latest_version_name: str = Field(min_length=1, max_length=32)
+    force_update: bool = True
+    download_url: str = Field(min_length=5, max_length=500)
+    release_notes: str = Field(min_length=1, max_length=500)
