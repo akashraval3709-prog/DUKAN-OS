@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">DukaanOS</string>
+    <string name="title_activity_main">DukaanOS</string>
+    <string name="package_name">com.dukaanos.app</string>
+    <string name="custom_url_scheme">com.dukaanos.app</string>
+</resources>

@@ -4,6 +4,11 @@ dist/
 .venv/
 __pycache__/
 *.pyc
+frontend/android/.gradle/
+frontend/android/build/
+frontend/android/app/build/
+frontend/android/local.properties
+*.apk
 
 # Local secrets & SQLite database
 .env

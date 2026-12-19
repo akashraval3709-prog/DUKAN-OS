@@ -1,0 +1,11 @@
+{
+  "appId": "com.dukaanos.app",
+  "appName": "DukaanOS",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#315762"
+  }
+}

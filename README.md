@@ -20,6 +20,20 @@ npm install
 npm run dev
 ```
 
+### 3. Android Mobile App (`d:\DUKANOS\frontend\android`)
+Built with Capacitor wrapping the exact DukaanOS UI and synced to the same Render + TiDB API (`https://dukaanos-api.onrender.com`).
+
+```powershell
+cd d:\DUKANOS\frontend
+$env:VITE_API_URL="https://dukaanos-api.onrender.com"
+npm run build
+npx cap sync android
+cd android
+$env:JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"
+.\gradlew.bat assembleDebug
+```
+Output APK: `d:\DUKANOS\DukaanOS-App.apk` (and `frontend/android/app/build/outputs/apk/debug/app-debug.apk`).
+
 ## Production Deployment (Render + TiDB + Cloudflare Pages)
 
 1. **TiDB Cloud:** Create a Serverless cluster and database `dukanos`, copy the SQLAlchemy MySQL URL (`mysql+pymysql://...`).
