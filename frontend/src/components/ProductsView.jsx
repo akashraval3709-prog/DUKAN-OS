@@ -1,13 +1,20 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PackagePlus, Plus, Search, X } from 'lucide-react';
 import { api } from '../api';
+import { readStorage, writeStorage } from '../utils/storage';
 import { UNIT_OPTIONS, formatINR, formatStock } from '../utils/units';
 
 const EMOJIS = ['🍚', '🌾', '🧂', '🫗', '🥣', '🟡', '🥖', '🧡', '🌶️', '🍵', '🧈', '🥛', '🍪', '🧼', '🪥', '🛒'];
+const PRODUCTS_STATE_KEY = 'dukanos_products_state_v1';
 
 export default function ProductsView({ products, onRefresh }) {
-  const [search, setSearch] = useState('');
-  const [stockFilter, setStockFilter] = useState('all'); // all, low, out
+  const savedState = useRef(readStorage(PRODUCTS_STATE_KEY, null)).current;
+  const [search, setSearch] = useState(savedState?.search || '');
+  const [stockFilter, setStockFilter] = useState(savedState?.stockFilter || 'all'); // all, low, out
+
+  useEffect(() => {
+    writeStorage(PRODUCTS_STATE_KEY, { search, stockFilter });
+  }, [search, stockFilter]);
   const [showAddModal, setShowAddModal] = useState(false);
   const [stockInTarget, setStockInTarget] = useState(null);
   const [saving, setSaving] = useState(false);

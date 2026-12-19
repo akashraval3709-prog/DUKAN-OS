@@ -1,16 +1,50 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, CheckCircle2, ClipboardList, Minus, Plus, ShoppingBag, Smartphone, Trash2 } from 'lucide-react';
 import { api } from '../api';
+import { readStorage, writeStorage } from '../utils/storage';
 import { UNIT_OPTIONS, calcLineTotal, formatINR } from '../utils/units';
 
+const CUSTOMER_DRAFT_KEY = 'dukanos_customer_draft_v1';
+
 export default function CustomerAppDemo({ shop, products, customers, orders = [], onOrderPlaced, onBackToOwner }) {
-  const [phoneTab, setPhoneTab] = useState('shop'); // shop | my-orders
-  const [selectedCustId, setSelectedCustId] = useState(customers[0]?.id ? String(customers[0].id) : '');
-  const [customName, setCustomName] = useState('');
-  const [customPhone, setCustomPhone] = useState('');
-  const [pickupNote, setPickupNote] = useState('સાંજે 6 વાગ્યે આવીને લઈ જઈશ (Pickup at 6 PM)');
-  const [cart, setCart] = useState([]);
-  const [search, setSearch] = useState('');
+  const initialDraft = useRef(readStorage(CUSTOMER_DRAFT_KEY, null)).current;
+  const [phoneTab, setPhoneTab] = useState(initialDraft?.phoneTab || 'shop'); // shop | my-orders
+  const [selectedCustId, setSelectedCustId] = useState(
+    initialDraft?.selectedCustId !== undefined
+      ? initialDraft.selectedCustId
+      : customers[0]?.id
+      ? String(customers[0].id)
+      : ''
+  );
+  const [customName, setCustomName] = useState(initialDraft?.customName || '');
+  const [customPhone, setCustomPhone] = useState(initialDraft?.customPhone || '');
+  const [pickupNote, setPickupNote] = useState(
+    initialDraft?.pickupNote || 'સાંજે 6 વાગ્યે આવીને લઈ જઈશ (Pickup at 6 PM)'
+  );
+  const [cart, setCart] = useState(Array.isArray(initialDraft?.cart) ? initialDraft.cart : []);
+  const [search, setSearch] = useState(initialDraft?.search || '');
+
+  useEffect(() => {
+    writeStorage(CUSTOMER_DRAFT_KEY, {
+      phoneTab,
+      selectedCustId,
+      customName,
+      customPhone,
+      pickupNote,
+      cart,
+      search,
+    });
+  }, [phoneTab, selectedCustId, customName, customPhone, pickupNote, cart, search]);
+
+  useEffect(() => {
+    if (!products || products.length === 0) return;
+    setCart((prev) =>
+      prev.map((item) => {
+        const fresh = products.find((p) => p.id === item.product?.id);
+        return fresh ? { ...item, product: fresh } : item;
+      })
+    );
+  }, [products]);
   const [placing, setPlacing] = useState(false);
   const [placedOrder, setPlacedOrder] = useState(null);
   const [error, setError] = useState('');

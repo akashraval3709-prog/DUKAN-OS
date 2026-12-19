@@ -1,12 +1,20 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BellRing, CheckCircle2, Copy, Download, MessageCircle, Search, UserPlus, Wallet, X } from 'lucide-react';
 import { api } from '../api';
 import { downloadCsv } from '../utils/exportCsv';
+import { readStorage, writeStorage } from '../utils/storage';
 import { formatINR } from '../utils/units';
 
+const UDHAR_STATE_KEY = 'dukanos_udhar_state_v1';
+
 export default function UdharView({ customers, shop, onRefresh }) {
-  const [search, setSearch] = useState('');
-  const [filterMode, setFilterMode] = useState('udhar'); // udhar, all
+  const savedState = useRef(readStorage(UDHAR_STATE_KEY, null)).current;
+  const [search, setSearch] = useState(savedState?.search || '');
+  const [filterMode, setFilterMode] = useState(savedState?.filterMode || 'udhar'); // udhar, all
+
+  useEffect(() => {
+    writeStorage(UDHAR_STATE_KEY, { search, filterMode });
+  }, [search, filterMode]);
   const [selectedLedger, setSelectedLedger] = useState(null);
   const [ledgerLoading, setLedgerLoading] = useState(false);
   const [payAmt, setPayAmt] = useState('');

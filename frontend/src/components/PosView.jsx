@@ -16,17 +16,45 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import { QUICK_WEIGHTS, UNIT_OPTIONS, calcLineTotal, formatINR, formatStock } from '../utils/units';
+import { readStorage, writeStorage } from '../utils/storage';
 import { parseVoiceOrder } from '../utils/voiceParser';
 import PaymentModal from './PaymentModal';
 
+const POS_DRAFT_KEY = 'dukanos_pos_draft_v1';
+
 export default function PosView({ products, customers, shop, onSaleCompleted }) {
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('All');
-  const [cart, setCart] = useState([]);
-  const [selectedCustomerId, setSelectedCustomerId] = useState('');
-  const [newCustName, setNewCustName] = useState('');
-  const [newCustPhone, setNewCustPhone] = useState('');
-  const [showQuickCust, setShowQuickCust] = useState(false);
+  const initialDraft = useRef(readStorage(POS_DRAFT_KEY, null)).current;
+  const [search, setSearch] = useState(initialDraft?.search || '');
+  const [category, setCategory] = useState(initialDraft?.category || 'All');
+  const [cart, setCart] = useState(Array.isArray(initialDraft?.cart) ? initialDraft.cart : []);
+  const [selectedCustomerId, setSelectedCustomerId] = useState(initialDraft?.selectedCustomerId || '');
+  const [newCustName, setNewCustName] = useState(initialDraft?.newCustName || '');
+  const [newCustPhone, setNewCustPhone] = useState(initialDraft?.newCustPhone || '');
+  const [showQuickCust, setShowQuickCust] = useState(Boolean(initialDraft?.showQuickCust));
+
+  // Persist in-progress POS bill across refreshes
+  useEffect(() => {
+    writeStorage(POS_DRAFT_KEY, {
+      search,
+      category,
+      cart,
+      selectedCustomerId,
+      newCustName,
+      newCustPhone,
+      showQuickCust,
+    });
+  }, [search, category, cart, selectedCustomerId, newCustName, newCustPhone, showQuickCust]);
+
+  // Keep product metadata in cart synced with latest backend products
+  useEffect(() => {
+    if (!products || products.length === 0) return;
+    setCart((prev) =>
+      prev.map((item) => {
+        const fresh = products.find((p) => p.id === item.product?.id);
+        return fresh ? { ...item, product: fresh } : item;
+      })
+    );
+  }, [products]);
 
   const [payModalOpen, setPayModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);

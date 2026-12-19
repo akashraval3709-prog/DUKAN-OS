@@ -25,6 +25,7 @@ import ProfileView from './components/ProfileView';
 import ReceiptModal from './components/ReceiptModal';
 import UdharView from './components/UdharView';
 import { orderToSaleReceipt } from './utils/billImage';
+import { readStorage, writeStorage } from './utils/storage';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', labelGu: 'ડેશબોર્ડ', icon: LayoutDashboard },
@@ -36,20 +37,24 @@ const NAV_ITEMS = [
   { id: 'profile', label: 'Shop Profile', labelGu: 'પ્રોફાઇલ', icon: Store },
 ];
 
+const VALID_TABS = new Set([...NAV_ITEMS.map((n) => n.id), 'customer-demo']);
+const ACTIVE_TAB_KEY = 'dukanos_active_tab_v1';
 const CACHE_KEY = 'dukanos_bootstrap_cache_v2';
 
+function getInitialTab() {
+  const hashTab = window.location.hash.replace(/^#\/?/, '').trim();
+  if (VALID_TABS.has(hashTab)) return hashTab;
+  const saved = readStorage(ACTIVE_TAB_KEY, 'dashboard');
+  return VALID_TABS.has(saved) ? saved : 'dashboard';
+}
+
 function readCachedBootstrap() {
-  try {
-    const raw = localStorage.getItem(CACHE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
+  return readStorage(CACHE_KEY, null);
 }
 
 export default function App() {
   const cached = readCachedBootstrap();
-  const [tab, setTab] = useState('dashboard');
+  const [tab, setTab] = useState(getInitialTab);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [shop, setShop] = useState(cached?.shop || null);
@@ -111,8 +116,24 @@ export default function App() {
     refreshAll();
   };
 
+  useEffect(() => {
+    const onHashChange = () => {
+      const h = window.location.hash.replace(/^#\/?/, '').trim();
+      if (VALID_TABS.has(h)) {
+        setTab(h);
+        writeStorage(ACTIVE_TAB_KEY, h);
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
   const navigate = (nextTab) => {
     setTab(nextTab);
+    writeStorage(ACTIVE_TAB_KEY, nextTab);
+    if (window.location.hash !== `#${nextTab}`) {
+      window.location.hash = nextTab;
+    }
     setMobileMenuOpen(false);
   };
 
