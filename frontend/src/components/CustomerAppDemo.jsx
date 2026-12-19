@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowLeft, CheckCircle2, ClipboardList, Plus, ShoppingBag, Smartphone, Trash2 } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Check, CheckCircle2, ClipboardList, Minus, Plus, ShoppingBag, Smartphone, Trash2 } from 'lucide-react';
 import { api } from '../api';
 import { UNIT_OPTIONS, calcLineTotal, formatINR } from '../utils/units';
 
@@ -14,6 +14,7 @@ export default function CustomerAppDemo({ shop, products, customers, orders = []
   const [placing, setPlacing] = useState(false);
   const [placedOrder, setPlacedOrder] = useState(null);
   const [error, setError] = useState('');
+  const cartBoxRef = useRef(null);
 
   const selectedCustomer = customers.find((c) => String(c.id) === selectedCustId);
 
@@ -33,18 +34,38 @@ export default function CustomerAppDemo({ shop, products, customers, orders = []
     return matched.length > 0 ? matched : orders;
   }, [orders, selectedCustomer, customPhone]);
 
-  const addToCart = (prod) => {
+  const addToCart = (prod, qty = 1) => {
     setPlacedOrder(null);
     setCart((prev) => {
       const idx = prev.findIndex((c) => c.product.id === prod.id);
       if (idx >= 0) {
         const copy = [...prev];
-        copy[idx] = { ...copy[idx], qty_input: Number(copy[idx].qty_input) + 1 };
+        copy[idx] = { ...copy[idx], qty_input: Number(copy[idx].qty_input) + Number(qty) };
         return copy;
       }
-      return [...prev, { product: prod, qty_input: 1, unit_input: prod.base_unit }];
+      return [...prev, { product: prod, qty_input: Number(qty), unit_input: prod.base_unit }];
     });
   };
+
+  const decrementFromCart = (prodId) => {
+    setCart((prev) => {
+      const idx = prev.findIndex((c) => c.product.id === prodId);
+      if (idx < 0) return prev;
+      const item = prev[idx];
+      const step = item.unit_input === 'gram' || item.unit_input === 'ml' ? 250 : 1;
+      const nextQty = Number(item.qty_input) - step;
+      if (nextQty <= 0) return prev.filter((_, i) => i !== idx);
+      return prev.map((row, i) => (i === idx ? { ...row, qty_input: nextQty } : row));
+    });
+  };
+
+  const cartByProductId = useMemo(() => {
+    const map = {};
+    cart.forEach((item, index) => {
+      map[item.product.id] = { item, index };
+    });
+    return map;
+  }, [cart]);
 
   const total = useMemo(
     () => cart.reduce((s, it) => s + calcLineTotal(it.qty_input, it.unit_input, it.product), 0),
@@ -159,31 +180,135 @@ export default function CustomerAppDemo({ shop, products, customers, orders = []
             </div>
 
             {phoneTab === 'shop' ? (
-              <div className="p-3.5 bg-[#EFEFEF]/65 max-h-[470px] overflow-y-auto grid grid-cols-2 gap-2.5">
-                {filteredProducts.map((p) => (
-                  <div
-                    key={p.id}
-                    className="bg-white rounded-2xl p-3 border border-[#E2E6E8] flex flex-col justify-between gap-2"
-                  >
-                    <div>
-                      <div className="text-2xl">{p.emoji}</div>
-                      <div className="text-xs font-bold text-[#1B3138] mt-1">{p.name_gu}</div>
-                      <div className="text-[11px] text-[#647880] truncate">{p.name_en}</div>
-                    </div>
-                    <div className="flex items-center justify-between pt-1.5 border-t border-[#EFEFEF]">
-                      <span className="text-xs font-extrabold text-[#315762]">
-                        {formatINR(p.selling_price)}/{p.base_unit}
-                      </span>
-                      <button
-                        onClick={() => addToCart(p)}
-                        className="px-2.5 py-1 rounded-lg bg-[#E9631A] text-white text-[11px] font-bold inline-flex items-center gap-0.5"
+              <>
+                <div className="p-3.5 bg-[#EFEFEF]/65 max-h-[450px] overflow-y-auto grid grid-cols-2 gap-2.5">
+                  {filteredProducts.map((p) => {
+                    const inCart = cartByProductId[p.id];
+                    const isSelected = Boolean(inCart);
+                    const cartEntry = inCart?.item;
+                    const cartIdx = inCart?.index;
+                    const unitOpts = UNIT_OPTIONS[p.base_unit] || [];
+
+                    return (
+                      <div
+                        key={p.id}
+                        onClick={() => addToCart(p, cartEntry && (cartEntry.unit_input === 'gram' || cartEntry.unit_input === 'ml') ? 250 : 1)}
+                        className={`rounded-2xl p-3 border transition flex flex-col justify-between gap-2 cursor-pointer select-none ${
+                          isSelected
+                            ? 'bg-[#FDF0E8] border-2 border-[#E9631A] shadow-sm'
+                            : 'bg-white border-[#E2E6E8] hover:border-[#E9631A]'
+                        }`}
                       >
-                        <Plus className="w-3 h-3" /> Add
-                      </button>
+                        <div>
+                          <div className="flex items-start justify-between gap-1">
+                            <span className="text-2xl">{p.emoji}</span>
+                            {isSelected && (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#E9631A] text-white tabular-nums">
+                                <Check className="w-2.5 h-2.5 stroke-[3]" />
+                                {cartEntry.qty_input} {String(cartEntry.unit_input).toUpperCase()}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs font-bold text-[#1B3138] mt-1">{p.name_gu}</div>
+                          <div className="text-[11px] text-[#647880] truncate">{p.name_en}</div>
+                        </div>
+
+                        {isSelected ? (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="pt-1.5 border-t border-[#E9631A]/25 flex items-center justify-between gap-1"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => decrementFromCart(p.id)}
+                              className="w-7 h-7 rounded-lg bg-white border border-[#E9631A]/40 text-[#E9631A] flex items-center justify-center font-bold"
+                            >
+                              <Minus className="w-3 h-3" />
+                            </button>
+                            <div className="flex items-center gap-1 min-w-0">
+                              <span className="text-xs font-extrabold text-[#1B3138] tabular-nums">
+                                {cartEntry.qty_input}
+                              </span>
+                              {unitOpts.length > 1 ? (
+                                <select
+                                  value={cartEntry.unit_input}
+                                  onChange={(e) => {
+                                    const nextUnit = e.target.value;
+                                    const nextQty =
+                                      (nextUnit === 'gram' || nextUnit === 'ml') && Number(cartEntry.qty_input) <= 5
+                                        ? 500
+                                        : (nextUnit === 'kg' || nextUnit === 'litre') && Number(cartEntry.qty_input) >= 100
+                                        ? Number(cartEntry.qty_input) / 1000
+                                        : cartEntry.qty_input;
+                                    setCart((prev) =>
+                                      prev.map((row, i) =>
+                                        i === cartIdx ? { ...row, unit_input: nextUnit, qty_input: nextQty } : row
+                                      )
+                                    );
+                                  }}
+                                  className="text-[10px] font-bold bg-white border border-[#E9631A]/40 rounded-md px-1 py-0.5 text-[#315762]"
+                                >
+                                  {unitOpts.map((u) => (
+                                    <option key={u.value} value={u.value}>
+                                      {u.label}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : (
+                                <span className="text-[10px] font-bold text-[#315762] uppercase">
+                                  {cartEntry.unit_input}
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                addToCart(
+                                  p,
+                                  cartEntry.unit_input === 'gram' || cartEntry.unit_input === 'ml' ? 250 : 1
+                                )
+                              }
+                              className="w-7 h-7 rounded-lg bg-[#E9631A] text-white flex items-center justify-center font-bold"
+                            >
+                              <Plus className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center justify-between pt-1.5 border-t border-[#EFEFEF]">
+                            <span className="text-xs font-extrabold text-[#315762]">
+                              {formatINR(p.selling_price)}/{p.base_unit}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                addToCart(p);
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-[#E9631A] text-white text-[11px] font-bold inline-flex items-center gap-0.5"
+                            >
+                              <Plus className="w-3 h-3" /> Add
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                {cart.length > 0 && (
+                  <div className="bg-[#315762] text-white px-4 py-2.5 flex items-center justify-between gap-2">
+                    <div className="text-xs font-bold tabular-nums">
+                      🛒 {cart.length} {cart.length === 1 ? 'Item' : 'Items'} · {formatINR(total)}
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => cartBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                      className="px-3 py-1.5 rounded-lg bg-[#E9631A] text-white text-[11px] font-bold"
+                    >
+                      Go to Cart →
+                    </button>
                   </div>
-                ))}
-              </div>
+                )}
+              </>
             ) : (
               <div className="p-3.5 bg-[#EFEFEF]/65 max-h-[510px] overflow-y-auto space-y-2.5">
                 {customerOrders.length === 0 ? (
@@ -228,7 +353,7 @@ export default function CustomerAppDemo({ shop, products, customers, orders = []
         </div>
 
         {/* Right: Customer Profile & Order Checkout */}
-        <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E2E6E8] p-5 space-y-4">
+        <div ref={cartBoxRef} className="lg:col-span-5 bg-white rounded-2xl border border-[#E2E6E8] p-5 space-y-4">
           <div className="flex items-center gap-2 border-b border-[#EFEFEF] pb-3">
             <ShoppingBag className="w-4 h-4 text-[#E9631A]" />
             <h2 className="text-sm font-bold text-[#1B3138]">Your Home Order Cart ({cart.length} items)</h2>

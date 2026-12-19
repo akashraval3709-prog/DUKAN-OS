@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
+  Check,
   Mic,
   MicOff,
+  Minus,
   Plus,
   ScanBarcode,
   Search,
@@ -29,6 +31,7 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
   const [payModalOpen, setPayModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const cartSectionRef = useRef(null);
 
   // Voice Billing Modal State
   const [voiceOpen, setVoiceOpen] = useState(false);
@@ -93,6 +96,28 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
   const removeCartItem = (idx) => {
     setCart((prev) => prev.filter((_, i) => i !== idx));
   };
+
+  const decrementProduct = (prodId) => {
+    setCart((prev) => {
+      const idx = prev.findIndex((c) => c.product.id === prodId);
+      if (idx < 0) return prev;
+      const item = prev[idx];
+      const step = item.unit_input === 'gram' || item.unit_input === 'ml' ? 250 : 1;
+      const nextQty = Number(item.qty_input) - step;
+      if (nextQty <= 0) {
+        return prev.filter((_, i) => i !== idx);
+      }
+      return prev.map((c, i) => (i === idx ? { ...c, qty_input: nextQty } : c));
+    });
+  };
+
+  const cartByProductId = useMemo(() => {
+    const map = {};
+    cart.forEach((item, index) => {
+      map[item.product.id] = { item, index };
+    });
+    return map;
+  }, [cart]);
 
   const grandTotal = useMemo(() => {
     return cart.reduce((sum, item) => sum + calcLineTotal(item.qty_input, item.unit_input, item.product), 0);
@@ -307,51 +332,137 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {filteredProducts.map((p) => {
               const out = Number(p.stock_qty) <= 0;
+              const inCart = cartByProductId[p.id];
+              const isSelected = Boolean(inCart);
+              const cartEntry = inCart?.item;
+              const cartIdx = inCart?.index;
+              const unitOpts = UNIT_OPTIONS[p.base_unit] || [];
+
               return (
-                <button
+                <div
                   key={p.id}
-                  onClick={() => addToCart(p)}
-                  disabled={out}
-                  className={`text-left bg-white rounded-2xl p-3.5 border transition flex flex-col justify-between gap-2 ${
+                  onClick={() =>
+                    !out &&
+                    addToCart(p, cartEntry && (cartEntry.unit_input === 'gram' || cartEntry.unit_input === 'ml') ? 250 : 1)
+                  }
+                  role="button"
+                  tabIndex={out ? -1 : 0}
+                  onKeyDown={(e) => {
+                    if (!out && (e.key === 'Enter' || e.key === ' ')) {
+                      e.preventDefault();
+                      addToCart(p, cartEntry && (cartEntry.unit_input === 'gram' || cartEntry.unit_input === 'ml') ? 250 : 1);
+                    }
+                  }}
+                  className={`text-left rounded-2xl p-3.5 border transition flex flex-col justify-between gap-2 select-none ${
                     out
-                      ? 'opacity-55 border-[#E2E6E8] cursor-not-allowed'
-                      : 'border-[#E2E6E8] hover:border-[#E9631A] hover:shadow-sm active:scale-[0.99]'
+                      ? 'bg-white opacity-55 border-[#E2E6E8] cursor-not-allowed'
+                      : isSelected
+                      ? 'bg-[#FDF0E8] border-2 border-[#E9631A] shadow-sm cursor-pointer'
+                      : 'bg-white border-[#E2E6E8] hover:border-[#E9631A] hover:shadow-sm active:scale-[0.98] cursor-pointer'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start justify-between gap-1.5">
                     <span className="text-2xl">{p.emoji}</span>
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                        out
-                          ? 'bg-[#FEF2F2] text-[#DC2626]'
-                          : Number(p.stock_qty) <= Number(p.min_stock_alert)
-                          ? 'bg-[#FFFBEB] text-[#D97706]'
-                          : 'bg-[#ECFDF5] text-[#15803D]'
-                      }`}
-                    >
-                      {out ? 'Out' : formatStock(p.stock_qty, p.base_unit)}
-                    </span>
+                    {isSelected ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#E9631A] text-white shadow-2xs tabular-nums">
+                        <Check className="w-3 h-3 stroke-[3]" />
+                        {cartEntry.qty_input} {String(cartEntry.unit_input).toUpperCase()}
+                      </span>
+                    ) : (
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          out
+                            ? 'bg-[#FEF2F2] text-[#DC2626]'
+                            : Number(p.stock_qty) <= Number(p.min_stock_alert)
+                            ? 'bg-[#FFFBEB] text-[#D97706]'
+                            : 'bg-[#ECFDF5] text-[#15803D]'
+                        }`}
+                      >
+                        {out ? 'Out' : formatStock(p.stock_qty, p.base_unit)}
+                      </span>
+                    )}
                   </div>
                   <div>
                     <div className="text-xs font-bold text-[#1B3138] leading-snug">{p.name_gu}</div>
                     <div className="text-[11px] text-[#647880] truncate">{p.name_en}</div>
                   </div>
-                  <div className="flex items-center justify-between pt-1 border-t border-[#EFEFEF]">
-                    <span className="text-xs font-extrabold text-[#315762] tabular-nums">
-                      {formatINR(p.selling_price)} / {p.base_unit.toUpperCase()}
-                    </span>
-                    <span className="w-6 h-6 rounded-lg bg-[#FDF0E8] text-[#E9631A] flex items-center justify-center">
-                      <Plus className="w-3.5 h-3.5" />
-                    </span>
-                  </div>
-                </button>
+                  {isSelected ? (
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="pt-1.5 border-t border-[#E9631A]/25 flex items-center justify-between gap-1"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => decrementProduct(p.id)}
+                        className="w-7 h-7 rounded-lg bg-white border border-[#E9631A]/40 text-[#E9631A] flex items-center justify-center font-bold active:scale-95"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <div className="flex items-center gap-1 min-w-0">
+                        <span className="text-xs font-extrabold text-[#1B3138] tabular-nums">
+                          {cartEntry.qty_input}
+                        </span>
+                        {unitOpts.length > 1 ? (
+                          <select
+                            value={cartEntry.unit_input}
+                            onChange={(e) => {
+                              const nextUnit = e.target.value;
+                              const nextQty =
+                                (nextUnit === 'gram' || nextUnit === 'ml') && Number(cartEntry.qty_input) <= 5
+                                  ? 500
+                                  : (nextUnit === 'kg' || nextUnit === 'litre') && Number(cartEntry.qty_input) >= 100
+                                  ? Number(cartEntry.qty_input) / 1000
+                                  : cartEntry.qty_input;
+                              updateCartItem(cartIdx, { unit_input: nextUnit, qty_input: nextQty });
+                            }}
+                            className="text-[10px] font-bold bg-white border border-[#E9631A]/40 rounded-md px-1 py-0.5 text-[#315762]"
+                          >
+                            {unitOpts.map((u) => (
+                              <option key={u.value} value={u.value}>
+                                {u.label}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span className="text-[10px] font-bold text-[#315762] uppercase">
+                            {cartEntry.unit_input}
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          addToCart(
+                            p,
+                            cartEntry.unit_input === 'gram' || cartEntry.unit_input === 'ml' ? 250 : 1
+                          )
+                        }
+                        className="w-7 h-7 rounded-lg bg-[#E9631A] text-white flex items-center justify-center font-bold active:scale-95"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between pt-1 border-t border-[#EFEFEF]">
+                      <span className="text-xs font-extrabold text-[#315762] tabular-nums">
+                        {formatINR(p.selling_price)} / {p.base_unit.toUpperCase()}
+                      </span>
+                      <span className="w-6 h-6 rounded-lg bg-[#FDF0E8] text-[#E9631A] flex items-center justify-center">
+                        <Plus className="w-3.5 h-3.5" />
+                      </span>
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
         </div>
 
         {/* Right: Active Bill Cart */}
-        <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E2E6E8] shadow-sm overflow-hidden sticky top-4">
+        <div
+          ref={cartSectionRef}
+          className="lg:col-span-5 bg-white rounded-2xl border border-[#E2E6E8] shadow-sm overflow-hidden sticky top-4"
+        >
           <div className="bg-[#315762] text-white px-4 py-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <ShoppingCart className="w-4 h-4 text-[#FDBA74]" />
@@ -680,6 +791,27 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
         onClose={() => setPayModalOpen(false)}
         onConfirm={handleConfirmPayment}
       />
+
+      {/* Sticky Mobile Cart Summary Bar */}
+      {cart.length > 0 && !payModalOpen && (
+        <div className="lg:hidden fixed bottom-14 inset-x-3 z-25 bg-[#315762] text-white rounded-2xl px-4 py-2.5 shadow-xl border border-white/15 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-xs font-extrabold tabular-nums">
+              {cart.length} {cart.length === 1 ? 'Item' : 'Items'} · {formatINR(grandTotal)}
+            </div>
+            <div className="text-[10px] text-white/80 truncate">
+              {cart.map((c) => `${c.product.name_gu} (${c.qty_input} ${c.unit_input})`).join(', ')}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => cartSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className="px-3.5 py-2 rounded-xl bg-[#E9631A] text-white text-xs font-bold shrink-0 shadow-sm"
+          >
+            View Bill →
+          </button>
+        </div>
+      )}
     </div>
   );
 }
