@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
-import { Banknote, CreditCard, Lock, QrCode, Wallet, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import QRCode from 'qrcode';
+import { Banknote, CheckCircle2, CreditCard, QrCode, Wallet, X } from 'lucide-react';
 import { formatINR } from '../utils/units';
 
 const NOTES = [500, 200, 100, 50, 20, 10];
@@ -21,12 +22,40 @@ export default function PaymentModal({
   onClearError,
   onClose,
   onConfirm,
-  onOpenPro,
 }) {
   const [payMethod, setPayMethod] = useState('cash');
   const [noteCounts, setNoteCounts] = useState({ 500: 0, 200: 0, 100: 0, 50: 0, 20: 0, 10: 0 });
   const [cardLast4, setCardLast4] = useState('4821');
+  const [upiRef, setUpiRef] = useState('');
+  const [qrDataUrl, setQrDataUrl] = useState('');
   const [localError, setLocalError] = useState('');
+
+  const upiId = shop?.upi_id || 'patelkirana@okaxis';
+  const shopName = shop?.shop_name_en || 'DukaanOS Store';
+
+  const upiUri = useMemo(() => {
+    const amt = Number(totalAmount || 0).toFixed(2);
+    return `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(shopName)}&am=${amt}&cu=INR&tn=${encodeURIComponent(
+      'DukaanOS Grocery Bill'
+    )}`;
+  }, [upiId, shopName, totalAmount]);
+
+  useEffect(() => {
+    if (!isOpen || payMethod !== 'upi') return;
+    let active = true;
+    QRCode.toDataURL(upiUri, {
+      width: 220,
+      margin: 1,
+      color: { dark: '#1B3138', light: '#FFFFFF' },
+    })
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isOpen, payMethod, upiUri]);
 
   const cashReceived = useMemo(() => {
     return Object.entries(noteCounts).reduce((sum, [val, cnt]) => sum + Number(val) * Number(cnt), 0);
@@ -67,7 +96,11 @@ export default function PaymentModal({
         change_returned: Math.max(0, Math.round((effectiveCash - totalAmount) * 100) / 100),
       };
     } else if (payMethod === 'upi') {
-      paymentDetails = { upi_id: shop?.upi_id || 'patelkirana@okaxis', verified_demo: true };
+      paymentDetails = {
+        upi_id: upiId,
+        upi_ref: upiRef.trim() || `UPI${Date.now().toString().slice(-6)}`,
+        verified: true,
+      };
     } else if (payMethod === 'card') {
       paymentDetails = { card_last4: cardLast4 || '0000', pos_status: 'approved' };
     } else if (payMethod === 'udhar') {
@@ -208,41 +241,42 @@ export default function PaymentModal({
             </div>
           )}
 
-          {/* Tab 2: Online UPI QR */}
+          {/* Tab 2: Real Scannable Dynamic UPI QR */}
           {payMethod === 'upi' && (
             <div className="bg-[#EFEFEF]/60 rounded-xl p-4 text-center space-y-3 border border-[#E2E6E8]">
               <div className="text-xs font-bold text-[#1B3138]">
-                Scan UPI QR to Pay <span className="text-[#E9631A]">{formatINR(totalAmount)}</span>
+                Scan in GPay / PhonePe / Paytm to Pay <span className="text-[#E9631A]">{formatINR(totalAmount)}</span>
               </div>
-              <div className="w-36 h-36 mx-auto bg-white p-2.5 rounded-xl border border-[#E2E6E8] shadow-xs flex items-center justify-center">
-                <svg viewBox="0 0 100 100" className="w-full h-full">
-                  <rect x="6" y="6" width="26" height="26" rx="3" fill="none" stroke="#315762" strokeWidth="5" />
-                  <rect x="14" y="14" width="10" height="10" fill="#E9631A" />
-                  <rect x="68" y="6" width="26" height="26" rx="3" fill="none" stroke="#315762" strokeWidth="5" />
-                  <rect x="76" y="14" width="10" height="10" fill="#315762" />
-                  <rect x="6" y="68" width="26" height="26" rx="3" fill="none" stroke="#315762" strokeWidth="5" />
-                  <rect x="14" y="76" width="10" height="10" fill="#315762" />
-                  <path
-                    d="M42 10h8v8h-8zM54 14h6v12h-6zM40 30h16v6H40zM10 42h12v8H10zM30 42h10v16H30zM46 44h16v8H46zM68 42h24v10H68zM44 60h12v14H44zM64 60h10v10H64zM80 62h12v12H80zM44 82h20v10H44zM72 80h18v12H72z"
-                    fill="#1B3138"
-                  />
-                </svg>
+              <div className="w-44 h-44 mx-auto bg-white p-2.5 rounded-xl border border-[#E2E6E8] shadow-xs flex items-center justify-center">
+                {qrDataUrl ? (
+                  <img src={qrDataUrl} alt="Live UPI QR" className="w-full h-full object-contain" />
+                ) : (
+                  <span className="text-xs text-[#647880]">Generating QR...</span>
+                )}
               </div>
-              <div className="text-[11px] font-mono text-[#315762] bg-white inline-block px-3 py-1 rounded-full border border-[#E2E6E8]">
-                UPI: {shop?.upi_id || 'patelkirana@okaxis'}
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <span className="text-[11px] font-mono text-[#315762] bg-white px-3 py-1 rounded-full border border-[#E2E6E8]">
+                  UPI: {upiId}
+                </span>
+                <a
+                  href={upiUri}
+                  className="text-[11px] font-bold px-3 py-1 rounded-full bg-[#15803D] text-white hover:bg-[#166534]"
+                >
+                  Open UPI App
+                </a>
               </div>
-              <button
-                onClick={() =>
-                  onOpenPro({
-                    title: 'Live UPI Soundbox & Auto Bank Verification',
-                    description:
-                      'Demo માં owner "Confirm Payment" button દબાવીને bill પૂરું કરશે. Full Version માં bank webhook થી payment આવતાં જ bill auto-verify થઈ જશે!',
-                  })
-                }
-                className="w-full text-[11px] font-semibold text-[#E9631A] flex items-center justify-center gap-1 hover:underline"
-              >
-                <Lock className="w-3 h-3" /> Auto Bank Payment Verification (Full Version)
-              </button>
+              <div className="text-left">
+                <label className="text-[11px] font-semibold text-[#647880] flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#15803D]" /> UTR / UPI Ref No. (Optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. 432198765432"
+                  value={upiRef}
+                  onChange={(e) => setUpiRef(e.target.value)}
+                  className="mt-1 w-full text-xs font-mono rounded-lg border border-[#E2E6E8] bg-white px-3 py-2"
+                />
+              </div>
             </div>
           )}
 

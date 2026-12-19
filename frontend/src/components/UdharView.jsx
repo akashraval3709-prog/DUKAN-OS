@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Copy, Lock, MessageCircle, Search, UserPlus, Wallet, X } from 'lucide-react';
+import { BellRing, CheckCircle2, Copy, Download, MessageCircle, Search, UserPlus, Wallet, X } from 'lucide-react';
 import { api } from '../api';
+import { downloadCsv } from '../utils/exportCsv';
 import { formatINR } from '../utils/units';
 
-export default function UdharView({ customers, onRefresh, onOpenPro }) {
+export default function UdharView({ customers, shop, onRefresh }) {
   const [search, setSearch] = useState('');
   const [filterMode, setFilterMode] = useState('udhar'); // udhar, all
   const [selectedLedger, setSelectedLedger] = useState(null);
@@ -12,6 +13,8 @@ export default function UdharView({ customers, onRefresh, onOpenPro }) {
   const [payNote, setPayNote] = useState('Cash received');
   const [copied, setCopied] = useState(false);
   const [showAddCust, setShowAddCust] = useState(false);
+  const [showBulkReminder, setShowBulkReminder] = useState(false);
+  const [sentIds, setSentIds] = useState({});
   const [custForm, setCustForm] = useState({ name: '', phone: '', customer_type: 'new' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -25,10 +28,20 @@ export default function UdharView({ customers, onRefresh, onOpenPro }) {
     });
   }, [customers, filterMode, search]);
 
+  const pendingCustomers = useMemo(
+    () => customers.filter((c) => Number(c.udhar_balance) > 0),
+    [customers]
+  );
+
   const totalPending = useMemo(
     () => customers.reduce((sum, c) => sum + Number(c.udhar_balance || 0), 0),
     [customers]
   );
+
+  const buildReminderMsg = (cust) =>
+    `નમસ્તે ${cust.name} જી 🙏,\n` +
+    `${shop?.shop_name_gu || 'અમારી દુકાન'} (${shop?.shop_name_en || ''}) તરફથી નમ્ર યાદી: ` +
+    `તમારા ખાતામાં હાલમાં ${formatINR(cust.udhar_balance)} બાકી છે. તમને અનુકૂળ સમયે ચુકવણી કરવા વિનંતી. આભાર!`;
 
   const openLedger = async (cust) => {
     setError('');
@@ -36,7 +49,7 @@ export default function UdharView({ customers, onRefresh, onOpenPro }) {
     setLedgerLoading(true);
     setSelectedLedger({
       customer: cust,
-      reminder_text: `નમસ્તે ${cust.name} જી 🙏,\nતમારા ખાતામાં હાલમાં ₹${Number(cust.udhar_balance).toFixed(2)} બાકી છે. તમને અનુકૂળ સમયે ચુકવણી કરવા વિનંતી. આભાર!`,
+      reminder_text: buildReminderMsg(cust),
       transactions: [],
     });
     try {
@@ -93,6 +106,14 @@ export default function UdharView({ customers, onRefresh, onOpenPro }) {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleExportUdharCsv = () => {
+    downloadCsv(
+      'DukaanOS-Udhar-Khata.csv',
+      ['Customer Name', 'Phone', 'Type', 'Pending Udhar (INR)', 'Total Spent (INR)'],
+      customers.map((c) => [c.name, c.phone, c.customer_type, c.udhar_balance, c.total_spent])
+    );
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -101,23 +122,24 @@ export default function UdharView({ customers, onRefresh, onOpenPro }) {
             Udhar Khata & Customers <span className="text-sm font-medium text-[#647880]">· ઉધાર ખાતાવહી</span>
           </h1>
           <p className="text-xs text-[#647880]">
-            Track pending credit by mobile number, collect payments, and send polite Gujarati soft reminders.
+            Track pending credit by mobile number, collect payments, and send bulk polite Gujarati reminders.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
-            onClick={() =>
-              onOpenPro({
-                title: 'Auto Scheduled WhatsApp Udhar Reminders',
-                description:
-                  'Demo માં તમે 1 click થી WhatsApp reminder મોકલી શકો છો. Full Version માં દર રવિવારે કે નિયત તારીખે system જાતે જ નમ્ર reminder મોકલી દેશે!',
-              })
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#E2E6E8] hover:border-[#E9631A] text-xs font-semibold text-[#315762]"
+            onClick={handleExportUdharCsv}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#E2E6E8] hover:border-[#315762] text-xs font-semibold text-[#315762]"
           >
-            <Lock className="w-3.5 h-3.5 text-[#E9631A]" />
-            <span>Auto Reminder Bot</span>
+            <Download className="w-3.5 h-3.5" />
+            <span>Export CSV</span>
+          </button>
+          <button
+            onClick={() => setShowBulkReminder(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FDF0E8] border border-[#E9631A]/35 hover:bg-[#fbe3d5] text-xs font-bold text-[#E9631A]"
+          >
+            <BellRing className="w-3.5 h-3.5" />
+            <span>Bulk Reminders ({pendingCustomers.length})</span>
           </button>
           <button
             onClick={() => {
@@ -150,7 +172,7 @@ export default function UdharView({ customers, onRefresh, onOpenPro }) {
               filterMode === 'udhar' ? 'bg-[#E9631A] text-white' : 'bg-white/10 text-white/80 hover:bg-white/20'
             }`}
           >
-            Pending Udhar ({customers.filter((c) => Number(c.udhar_balance) > 0).length})
+            Pending Udhar ({pendingCustomers.length})
           </button>
           <button
             onClick={() => setFilterMode('all')}
@@ -181,7 +203,8 @@ export default function UdharView({ customers, onRefresh, onOpenPro }) {
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {filtered.length === 0 ? (
           <div className="md:col-span-2 xl:col-span-3 bg-white rounded-2xl border border-[#E2E6E8] p-8 text-center text-xs text-[#647880]">
-            No {filterMode === 'udhar' ? 'pending udhar accounts' : 'customers'} yet. Create a bill on Udhar or click <strong>"Add Customer"</strong>!
+            No {filterMode === 'udhar' ? 'pending udhar accounts' : 'customers'} yet. Create a bill on Udhar or click{' '}
+            <strong>"Add Customer"</strong>!
           </div>
         ) : null}
         {filtered.map((c) => {
@@ -239,6 +262,63 @@ export default function UdharView({ customers, onRefresh, onOpenPro }) {
         })}
       </div>
 
+      {/* Bulk Reminder Center Modal */}
+      {showBulkReminder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full border border-[#E2E6E8] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="bg-[#315762] text-white px-5 py-3.5 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <BellRing className="w-4 h-4 text-[#FDBA74]" />
+                <div>
+                  <div className="text-sm font-bold">Bulk Udhar Soft Reminder Center</div>
+                  <div className="text-[11px] text-white/75">{pendingCustomers.length} pending customers</div>
+                </div>
+              </div>
+              <button onClick={() => setShowBulkReminder(false)}>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 overflow-y-auto space-y-3 text-xs">
+              {pendingCustomers.length === 0 ? (
+                <div className="p-6 text-center text-[#647880] bg-[#EFEFEF]/60 rounded-xl">
+                  All customer accounts are clear! No pending udhar right now.
+                </div>
+              ) : (
+                pendingCustomers.map((cust) => {
+                  const msg = buildReminderMsg(cust);
+                  const waLink = `https://wa.me/91${cust.phone.replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(msg)}`;
+                  const isSent = Boolean(sentIds[cust.id]);
+                  return (
+                    <div
+                      key={cust.id}
+                      className="p-3 rounded-xl bg-[#EFEFEF]/60 border border-[#E2E6E8] flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold text-[#1B3138] truncate">{cust.name}</div>
+                        <div className="text-[11px] text-[#647880] font-mono">{cust.phone}</div>
+                        <div className="text-xs font-extrabold text-[#D97706] mt-0.5">{formatINR(cust.udhar_balance)}</div>
+                      </div>
+                      <a
+                        href={waLink}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={() => setSentIds((prev) => ({ ...prev, [cust.id]: true }))}
+                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold shrink-0 ${
+                          isSent ? 'bg-[#315762] text-white' : 'bg-[#15803D] hover:bg-[#166534] text-white'
+                        }`}
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        <span>{isSent ? 'Sent ✓' : 'Send WhatsApp'}</span>
+                      </a>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Ledger & Soft Reminder Modal */}
       {selectedLedger && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4">
@@ -263,7 +343,6 @@ export default function UdharView({ customers, onRefresh, onOpenPro }) {
             <div className="p-5 overflow-y-auto space-y-4">
               {error && <div className="p-2.5 rounded-lg bg-[#FEF2F2] text-[#DC2626] text-xs font-semibold">{error}</div>}
 
-              {/* Pending Balance Box */}
               <div className="bg-[#FFFBEB] border border-[#D97706]/30 rounded-xl p-4 flex items-center justify-between">
                 <div>
                   <div className="text-xs font-semibold text-[#92400E]">Remaining Udhar Balance</div>
@@ -278,7 +357,6 @@ export default function UdharView({ customers, onRefresh, onOpenPro }) {
                 )}
               </div>
 
-              {/* Collect Udhar Form */}
               {Number(selectedLedger.customer.udhar_balance) > 0 && (
                 <>
                   <form onSubmit={handleRecordPayment} className="bg-[#EFEFEF]/60 rounded-xl p-3.5 space-y-2.5 text-xs">
@@ -311,7 +389,6 @@ export default function UdharView({ customers, onRefresh, onOpenPro }) {
                     </button>
                   </form>
 
-                  {/* Soft Reminder Box */}
                   <div className="bg-[#FDF0E8]/70 border border-[#E9631A]/25 rounded-xl p-3.5 space-y-2.5 text-xs">
                     <div className="font-bold text-[#E9631A]">🙏 Soft Reminder Message (નમ્ર યાદી મેસેજ)</div>
                     <p className="text-[#1B3138] whitespace-pre-line leading-relaxed bg-white p-2.5 rounded-lg border border-[#E2E6E8]">
@@ -340,7 +417,6 @@ export default function UdharView({ customers, onRefresh, onOpenPro }) {
                 </>
               )}
 
-              {/* Transaction History */}
               <div className="space-y-2">
                 <div className="text-xs font-bold text-[#1B3138]">Khata History</div>
                 {ledgerLoading ? (
@@ -426,11 +502,7 @@ export default function UdharView({ customers, onRefresh, onOpenPro }) {
                   <option value="old">Old Customer</option>
                 </select>
               </div>
-              <button
-                type="submit"
-                disabled={busy}
-                className="w-full py-2.5 rounded-xl bg-[#E9631A] text-white font-bold"
-              >
+              <button type="submit" disabled={busy} className="w-full py-2.5 rounded-xl bg-[#E9631A] text-white font-bold">
                 {busy ? 'Saving...' : 'Save Customer'}
               </button>
             </div>

@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from ..database import IS_SQLITE, get_db
-from ..models import Customer, CustomerOrder, Product, Sale, SaleItem, ShopProfile
+from ..models import Customer, CustomerOrder, Expense, Product, Sale, SaleItem, ShopProfile
 
 router = APIRouter(prefix="/api", tags=["Dashboard & Bootstrap"])
 
@@ -15,11 +15,14 @@ def _compute_dashboard_and_analytics(
     orders: list[CustomerOrder],
     month_sales_rows: list[Sale],
     sale_stats,
+    month_expenses_rows: list[Expense] | None = None,
 ):
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     start_of_today = now.replace(hour=0, minute=0, second=0, microsecond=0)
 
     fixed_expense = float(shop.monthly_fixed_expense) if shop else 0.0
+    daily_expenses_total = sum(float(e.amount or 0) for e in (month_expenses_rows or []))
+    total_operating_expense = round(fixed_expense + daily_expenses_total, 2)
     today_sales = 0.0
     m_sales = 0.0
     m_cogs = 0.0
@@ -39,7 +42,7 @@ def _compute_dashboard_and_analytics(
         pay_map[pm]["amount"] = round(pay_map[pm]["amount"] + amt, 2)
 
     gross_profit = round(m_sales - m_cogs, 2)
-    net_profit = round(gross_profit - fixed_expense, 2)
+    net_profit = round(gross_profit - total_operating_expense, 2)
     profit_margin_pct = round((net_profit / m_sales * 100), 1) if m_sales > 0 else 0.0
 
     old_count = 0
@@ -86,6 +89,8 @@ def _compute_dashboard_and_analytics(
         "month_sales": round(m_sales, 2),
         "month_cogs": round(m_cogs, 2),
         "fixed_expense": round(fixed_expense, 2),
+        "daily_expenses": round(daily_expenses_total, 2),
+        "total_expenses": total_operating_expense,
         "gross_profit": gross_profit,
         "net_profit": net_profit,
         "profit_margin_pct": profit_margin_pct,
@@ -133,6 +138,11 @@ def _compute_dashboard_and_analytics(
         hits = int(st.order_hits) if st else 0
         stock_qty = float(p.stock_qty)
         min_a = float(p.min_stock_alert)
+        sell_p = float(p.selling_price)
+        buy_p = float(p.purchase_price)
+        margin_pct = round(((sell_p - buy_p) / sell_p * 100), 1) if sell_p > 0 else 0.0
+        target_stock = max(min_a * 2.5, 10.0)
+        suggested_reorder = round(max(0.0, target_stock - stock_qty), 2) if stock_qty <= min_a else 0.0
         demand_score = hits * 10 + (15 if stock_qty <= min_a else 0)
         items_perf.append(
             {
@@ -144,6 +154,11 @@ def _compute_dashboard_and_analytics(
                 "emoji": p.emoji,
                 "stock_qty": stock_qty,
                 "min_stock_alert": min_a,
+                "selling_price": sell_p,
+                "purchase_price": buy_p,
+                "margin_pct": margin_pct,
+                "suggested_reorder": suggested_reorder,
+                "reorder_cost": round(suggested_reorder * buy_p, 2),
                 "sold_qty": round(sold_qty, 3),
                 "revenue": round(revenue, 2),
                 "profit": round(revenue - cost, 2),
@@ -156,6 +171,8 @@ def _compute_dashboard_and_analytics(
         "top_selling": sorted(items_perf, key=lambda x: x["revenue"], reverse=True)[:6],
         "least_selling": sorted(items_perf, key=lambda x: (x["revenue"], x["sold_qty"]))[:6],
         "high_demand": sorted(items_perf, key=lambda x: x["demand_score"], reverse=True)[:6],
+        "reorder_plan": [x for x in sorted(items_perf, key=lambda x: x["suggested_reorder"], reverse=True) if x["suggested_reorder"] > 0][:10],
+        "all_margins": sorted(items_perf, key=lambda x: x["margin_pct"], reverse=True),
         "payment_split": list(pay_map.values()),
     }
 
@@ -172,6 +189,12 @@ def get_bootstrap(db: Session = Depends(get_db)):
     customers = db.query(Customer).order_by(Customer.id.desc()).all()
     orders = db.query(CustomerOrder).order_by(CustomerOrder.created_at.desc()).all()
     month_sales_rows = db.query(Sale).filter(Sale.created_at >= start_of_month).all()
+    month_expenses_rows = (
+        db.query(Expense)
+        .filter(Expense.created_at >= start_of_month)
+        .order_by(Expense.created_at.desc())
+        .all()
+    )
     sale_stats = (
         db.query(
             SaleItem.product_id,
@@ -185,7 +208,7 @@ def get_bootstrap(db: Session = Depends(get_db)):
     )
 
     dashboard_data, analytics_data = _compute_dashboard_and_analytics(
-        shop, products, customers, orders, month_sales_rows, sale_stats
+        shop, products, customers, orders, month_sales_rows, sale_stats, month_expenses_rows
     )
 
     return {
@@ -250,6 +273,17 @@ def get_bootstrap(db: Session = Depends(get_db)):
             }
             for o in orders
         ],
+        "expenses": [
+            {
+                "id": e.id,
+                "title": e.title,
+                "category": e.category,
+                "amount": float(e.amount),
+                "note": e.note,
+                "created_at": e.created_at.isoformat(),
+            }
+            for e in month_expenses_rows
+        ],
     }
 
 
@@ -262,8 +296,9 @@ def get_dashboard(db: Session = Depends(get_db)):
     customers = db.query(Customer).all()
     orders = db.query(CustomerOrder).order_by(CustomerOrder.created_at.desc()).all()
     month_sales_rows = db.query(Sale).filter(Sale.created_at >= start_of_month).all()
+    month_expenses_rows = db.query(Expense).filter(Expense.created_at >= start_of_month).all()
     dashboard_data, _ = _compute_dashboard_and_analytics(
-        shop, products, customers, orders, month_sales_rows, []
+        shop, products, customers, orders, month_sales_rows, [], month_expenses_rows
     )
     return dashboard_data
 

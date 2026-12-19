@@ -1,13 +1,38 @@
-import React from 'react';
-import { Flame, Lock, TrendingDown, TrendingUp } from 'lucide-react';
+import React, { useState } from 'react';
+import { Download, Flame, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
+import { downloadCsv } from '../utils/exportCsv';
 import { formatINR, formatStock } from '../utils/units';
 
-export default function AnalyticsView({ analytics, onOpenPro }) {
+export default function AnalyticsView({ analytics }) {
+  const [showPlanner, setShowPlanner] = useState(false);
+
   if (!analytics) {
     return <div className="bg-white rounded-2xl p-8 text-center text-xs text-[#647880]">Loading analytics...</div>;
   }
 
   const maxRev = Math.max(...(analytics.top_selling || []).map((x) => x.revenue), 1);
+  const margins = analytics.all_margins || [];
+  const reorderList = analytics.reorder_plan || [];
+
+  const handleExportPurchasePlan = () => {
+    const rows = (reorderList.length > 0 ? reorderList : margins.slice(0, 10)).map((item) => [
+      item.name_gu,
+      item.name_en,
+      item.category,
+      item.stock_qty,
+      item.base_unit,
+      item.purchase_price,
+      item.selling_price,
+      `${item.margin_pct}%`,
+      item.suggested_reorder || 0,
+      item.reorder_cost || 0,
+    ]);
+    downloadCsv(
+      'DukaanOS-Purchase-Reorder-Margins.csv',
+      ['Gujarati Name', 'English Name', 'Category', 'Current Stock', 'Unit', 'Buy Rate', 'Sell Rate', 'Margin %', 'Suggested Reorder', 'Est. Purchase Cost'],
+      rows
+    );
+  };
 
   return (
     <div className="space-y-5">
@@ -17,23 +42,79 @@ export default function AnalyticsView({ analytics, onOpenPro }) {
             Sales & Demand Analytics <span className="text-sm font-medium text-[#647880]">· વેચાણ અને માંગ</span>
           </h1>
           <p className="text-xs text-[#647880]">
-            Know which items sell the fastest, which sit on shelves, and what needs reordering.
+            Know which items sell the fastest, profit margins, and smart purchase reorder suggestions.
           </p>
         </div>
 
         <button
-          onClick={() =>
-            onOpenPro({
-              title: 'AI Reorder Forecasting & Margin Optimizer',
-              description:
-                'Full Version માં તહેવાર, સિઝન અને છેલ્લા 90 દિવસના વેચાણ મુજબ કયો સામાન કેટલા KG મંગાવવો તેનું automatic suggestion મળશે.',
-            })
-          }
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FDF0E8] border border-[#E9631A]/30 text-xs font-bold text-[#E9631A]"
+          onClick={() => setShowPlanner(!showPlanner)}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#E9631A] hover:bg-[#D35412] text-xs font-bold text-white shadow-sm transition"
         >
-          <Lock className="w-3.5 h-3.5" /> AI Purchase Forecasting (Pro)
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>{showPlanner ? 'Hide Reorder & Margins' : 'Reorder & Margin Planner'}</span>
         </button>
       </div>
+
+      {/* Live Reorder & Margin Planner */}
+      {showPlanner && (
+        <div className="bg-white rounded-2xl border border-[#E9631A]/35 p-5 space-y-3.5 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-[#1B3138]">Smart Purchase Reorder & Profit Margins</h2>
+              <p className="text-[11px] text-[#647880]">
+                કઈ વસ્તુમાં કેટલો નફો (%) મળે છે અને કયો સામાન કેટલો મંગાવવો તેનો હિસાબ
+              </p>
+            </div>
+            <button
+              onClick={handleExportPurchasePlan}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#315762] text-white text-xs font-bold"
+            >
+              <Download className="w-3.5 h-3.5" /> Export Purchase Plan (CSV)
+            </button>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-[#EFEFEF]/75 border-b border-[#E2E6E8] text-[11px] text-[#647880] uppercase">
+                  <th className="py-2.5 px-3">Item</th>
+                  <th className="py-2.5 px-3">Buy → Sell</th>
+                  <th className="py-2.5 px-3">Margin %</th>
+                  <th className="py-2.5 px-3">Current Stock</th>
+                  <th className="py-2.5 px-3">Suggested Order</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EFEFEF]">
+                {margins.slice(0, 12).map((m) => (
+                  <tr key={m.id}>
+                    <td className="py-2.5 px-3 font-bold text-[#1B3138]">
+                      {m.emoji} {m.name_gu} <span className="font-normal text-[#647880]">({m.name_en})</span>
+                    </td>
+                    <td className="py-2.5 px-3 tabular-nums text-[#647880]">
+                      {formatINR(m.purchase_price)} → <strong className="text-[#1B3138]">{formatINR(m.selling_price)}</strong>
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <span className="px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#15803D] font-bold">
+                        {m.margin_pct}%
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 tabular-nums">{formatStock(m.stock_qty, m.base_unit)}</td>
+                    <td className="py-2.5 px-3">
+                      {m.suggested_reorder > 0 ? (
+                        <span className="px-2 py-0.5 rounded-full bg-[#FDF0E8] text-[#E9631A] font-bold">
+                          +{formatStock(m.suggested_reorder, m.base_unit)} ({formatINR(m.reorder_cost)})
+                        </span>
+                      ) : (
+                        <span className="text-[#15803D] font-semibold">Stock Sufficient</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Top Selling */}

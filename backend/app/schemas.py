@@ -127,3 +127,21 @@ class OrderStatusUpdate(BaseModel):
 class OrderCompletePaymentRequest(BaseModel):
     payment_method: str = Field(pattern="^(cash|upi|card|udhar)$")
     payment_details: Optional[Dict[str, Any]] = None
+
+
+class ExpenseCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    category: str = Field(default="Other", max_length=64)
+    amount: float = Field(gt=0)
+    note: Optional[str] = None
+
+
+class ExpenseOut(BaseModel):
+    id: int
+    title: str
+    category: str
+    amount: float
+    note: Optional[str] = None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}

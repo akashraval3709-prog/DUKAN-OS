@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Lock, RotateCcw, Store } from 'lucide-react';
+import { CheckCircle2, Download, Receipt, RotateCcw, Sparkles, Store } from 'lucide-react';
 import { api } from '../api';
+import { downloadCsv } from '../utils/exportCsv';
 
-export default function ProfileView({ shop, health, onRefresh, onOpenPro }) {
+export default function ProfileView({ shop, health, products = [], customers = [], onRefresh, onOpenExpenses }) {
   const [form, setForm] = useState(
     shop || {
       shop_name_gu: '',
@@ -11,7 +12,7 @@ export default function ProfileView({ shop, health, onRefresh, onOpenPro }) {
       phone: '',
       address: '',
       upi_id: '',
-      monthly_fixed_expense: 8500,
+      monthly_fixed_expense: 0,
     }
   );
   const [saving, setSaving] = useState(false);
@@ -43,11 +44,54 @@ export default function ProfileView({ shop, health, onRefresh, onOpenPro }) {
     try {
       await api.resetDemo();
       await onRefresh();
-      setSavedMsg('Demo data reset to fresh sample state!');
+      setSavedMsg('All accounts & sales reset to 0 with 36 grocery items!');
       setTimeout(() => setSavedMsg(''), 3000);
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleExportInventory = () => {
+    downloadCsv(
+      'DukaanOS-Inventory.csv',
+      ['ID', 'Gujarati Name', 'English Name', 'Category', 'Unit', 'Buy Price', 'Sell Price', 'Stock Qty', 'Min Alert'],
+      products.map((p) => [
+        p.id,
+        p.name_gu,
+        p.name_en,
+        p.category,
+        p.base_unit,
+        p.purchase_price,
+        p.selling_price,
+        p.stock_qty,
+        p.min_stock_alert,
+      ])
+    );
+  };
+
+  const handleExportSales = async () => {
+    const sales = await api.getSales();
+    downloadCsv(
+      'DukaanOS-Sales-Bills.csv',
+      ['Bill No', 'Customer', 'Phone', 'Payment Method', 'Total Amount', 'Goods Cost', 'Date'],
+      sales.map((s) => [
+        s.bill_number,
+        s.customer_name,
+        s.customer_phone || '',
+        s.payment_method,
+        s.total_amount,
+        s.cost_total,
+        new Date(s.created_at).toLocaleString('en-IN'),
+      ])
+    );
+  };
+
+  const handleExportCustomers = () => {
+    downloadCsv(
+      'DukaanOS-Customers-Udhar.csv',
+      ['Name', 'Phone', 'Type', 'Udhar Balance', 'Total Spent', 'Visits'],
+      customers.map((c) => [c.name, c.phone, c.customer_type, c.udhar_balance, c.total_spent, c.visit_count])
+    );
   };
 
   return (
@@ -55,10 +99,10 @@ export default function ProfileView({ shop, health, onRefresh, onOpenPro }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-extrabold text-[#1B3138]">
-            Shop Profile & Demo Controls <span className="text-sm font-medium text-[#647880]">· દુકાન પ્રોફાઇલ</span>
+            Shop Profile & Exports <span className="text-sm font-medium text-[#647880]">· દુકાન પ્રોફાઇલ</span>
           </h1>
           <p className="text-xs text-[#647880]">
-            Update your Kirana store info, UPI ID, or reset sample data before showing a new demo.
+            Update Kirana store info, UPI ID, manage daily expenses, or export Excel/CSV backups anytime.
           </p>
         </div>
 
@@ -68,7 +112,7 @@ export default function ProfileView({ shop, health, onRefresh, onOpenPro }) {
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#E2E6E8] hover:border-[#E9631A] text-xs font-bold text-[#315762]"
         >
           <RotateCcw className="w-3.5 h-3.5 text-[#E9631A]" />
-          <span>Reset Demo Data</span>
+          <span>Reset Store Data (Keep 36 Items)</span>
         </button>
       </div>
 
@@ -136,7 +180,7 @@ export default function ProfileView({ shop, health, onRefresh, onOpenPro }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="font-semibold text-[#647880]">Shop UPI ID (for QR)</label>
+              <label className="font-semibold text-[#647880]">Shop UPI ID (for Live QR)</label>
               <input
                 required
                 value={form.upi_id}
@@ -174,38 +218,46 @@ export default function ProfileView({ shop, health, onRefresh, onOpenPro }) {
           </button>
         </form>
 
-        {/* Full Version Roadmap Teaser Panel */}
+        {/* Active Full-Suite Backup & Expense Controls */}
         <div className="lg:col-span-5 bg-[#315762] text-white rounded-2xl p-5 space-y-3">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#E9631A] text-white">
-            <Lock className="w-3 h-3" /> Full Version Upgrade Roadmap
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#15803D] text-white">
+            <Sparkles className="w-3 h-3" /> All Features Active
           </div>
-          <h2 className="text-base font-extrabold">દુકાનદારને Demo માં બતાવવાના Pro Features</h2>
+          <h2 className="text-base font-extrabold">Backup, Excel/CSV Exports & Expenses</h2>
           <p className="text-xs text-white/80 leading-relaxed">
-            આ બધી સુવિધાઓ Demo માં "Locked" રાખી છે જેથી દુકાનદારને app ની તાકાત દેખાય અને full product માટે interest જાગે:
+            બધા features હવે ચાલુ છે — નીચેથી એક જ click માં દુકાનનો બધો ડેટા Excel/CSV માં ડાઉનલોડ કરી શકો છો:
           </p>
           <div className="space-y-2 text-xs">
-            {[
-              'Auto WhatsApp Receipt Image API',
-              'Voice Billing (બોલીને બિલ બનાવો)',
-              'Live UPI Soundbox & Card Machine Sync',
-              'Customer Android App (Play Store)',
-              'Barcode Scanner + Offline Billing Sync',
-              'Multi-Staff Access & Supplier Khata',
-            ].map((feat) => (
-              <button
-                key={feat}
-                onClick={() =>
-                  onOpenPro({
-                    title: feat,
-                    description: `${feat} is part of the DukaanOS Full Production Suite.`,
-                  })
-                }
-                className="w-full text-left px-3 py-2 rounded-xl bg-[#24424B] hover:bg-white/10 flex items-center justify-between transition"
-              >
-                <span>{feat}</span>
-                <Lock className="w-3.5 h-3.5 text-[#FDBA74]" />
-              </button>
-            ))}
+            <button
+              onClick={onOpenExpenses}
+              className="w-full text-left px-3.5 py-2.5 rounded-xl bg-[#E9631A] hover:bg-[#D35412] flex items-center justify-between font-bold transition"
+            >
+              <span className="flex items-center gap-2">
+                <Receipt className="w-4 h-4" /> Manage Daily Shop Expenses
+              </span>
+              <span>Open →</span>
+            </button>
+            <button
+              onClick={handleExportSales}
+              className="w-full text-left px-3.5 py-2.5 rounded-xl bg-[#24424B] hover:bg-white/10 flex items-center justify-between transition"
+            >
+              <span>Download Sales & Bills (CSV)</span>
+              <Download className="w-4 h-4 text-[#FDBA74]" />
+            </button>
+            <button
+              onClick={handleExportInventory}
+              className="w-full text-left px-3.5 py-2.5 rounded-xl bg-[#24424B] hover:bg-white/10 flex items-center justify-between transition"
+            >
+              <span>Download Inventory & Rates (CSV)</span>
+              <Download className="w-4 h-4 text-[#FDBA74]" />
+            </button>
+            <button
+              onClick={handleExportCustomers}
+              className="w-full text-left px-3.5 py-2.5 rounded-xl bg-[#24424B] hover:bg-white/10 flex items-center justify-between transition"
+            >
+              <span>Download Customers & Udhar (CSV)</span>
+              <Download className="w-4 h-4 text-[#FDBA74]" />
+            </button>
           </div>
         </div>
       </div>

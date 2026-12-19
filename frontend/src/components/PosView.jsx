@@ -1,20 +1,23 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Lock,
+  Camera,
   Mic,
+  MicOff,
   Plus,
   ScanBarcode,
   Search,
   ShoppingCart,
+  Sparkles,
   Trash2,
   UserPlus,
   X,
 } from 'lucide-react';
 import { api } from '../api';
 import { QUICK_WEIGHTS, UNIT_OPTIONS, calcLineTotal, formatINR, formatStock } from '../utils/units';
+import { parseVoiceOrder } from '../utils/voiceParser';
 import PaymentModal from './PaymentModal';
 
-export default function PosView({ products, customers, shop, onSaleCompleted, onOpenPro }) {
+export default function PosView({ products, customers, shop, onSaleCompleted }) {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
   const [cart, setCart] = useState([]);
@@ -27,6 +30,21 @@ export default function PosView({ products, customers, shop, onSaleCompleted, on
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
+  // Voice Billing Modal State
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [voiceLang, setVoiceLang] = useState('en-IN');
+  const [listening, setListening] = useState(false);
+  const [voiceText, setVoiceText] = useState('');
+  const recognitionRef = useRef(null);
+
+  // Barcode / Quick Scan Modal State
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanCode, setScanCode] = useState('');
+  const [cameraActive, setCameraActive] = useState(false);
+  const [scanFeedback, setScanFeedback] = useState('');
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+
   const categories = useMemo(() => {
     const cats = Array.from(new Set(products.map((p) => p.category)));
     return ['All', ...cats];
@@ -37,11 +55,11 @@ export default function PosView({ products, customers, shop, onSaleCompleted, on
       if (category !== 'All' && p.category !== category) return false;
       if (!search.trim()) return true;
       const q = search.toLowerCase();
-      return p.name_en.toLowerCase().includes(q) || p.name_gu.toLowerCase().includes(q);
+      return p.name_en.toLowerCase().includes(q) || p.name_gu.toLowerCase().includes(q) || String(p.id) === q;
     });
   }, [products, category, search]);
 
-  const addToCart = (prod) => {
+  const addToCart = (prod, qty = 1, unit = null) => {
     if (Number(prod.stock_qty) <= 0) {
       setError(`${prod.name_en} is out of stock!`);
       return;
@@ -49,11 +67,11 @@ export default function PosView({ products, customers, shop, onSaleCompleted, on
     setError('');
     setCart((prev) => {
       const existingIdx = prev.findIndex((c) => c.product.id === prod.id);
-      if (existingIdx >= 0) {
+      if (existingIdx >= 0 && !unit) {
         const updated = [...prev];
         updated[existingIdx] = {
           ...updated[existingIdx],
-          qty_input: Number(updated[existingIdx].qty_input) + 1,
+          qty_input: Number(updated[existingIdx].qty_input) + Number(qty),
         };
         return updated;
       }
@@ -61,8 +79,8 @@ export default function PosView({ products, customers, shop, onSaleCompleted, on
         ...prev,
         {
           product: prod,
-          qty_input: 1,
-          unit_input: prod.base_unit,
+          qty_input: Number(qty),
+          unit_input: unit || prod.base_unit,
         },
       ];
     });
@@ -79,6 +97,106 @@ export default function PosView({ products, customers, shop, onSaleCompleted, on
   const grandTotal = useMemo(() => {
     return cart.reduce((sum, item) => sum + calcLineTotal(item.qty_input, item.unit_input, item.product), 0);
   }, [cart]);
+
+  // Voice parsing preview
+  const voiceMatches = useMemo(() => parseVoiceOrder(voiceText, products), [voiceText, products]);
+
+  const toggleVoiceListening = () => {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setError('Live mic speech recognition requires Chrome/Edge. You can type items below (e.g. "2 kg basmati rice, 500 gram sugar").');
+      return;
+    }
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setListening(false);
+      return;
+    }
+    const rec = new SpeechRec();
+    rec.lang = voiceLang;
+    rec.interimResults = true;
+    rec.continuous = true;
+    rec.onresult = (event) => {
+      let full = '';
+      for (let i = 0; i < event.results.length; i++) {
+        full += event.results[i][0].transcript + ' ';
+      }
+      setVoiceText(full.trim());
+    };
+    rec.onerror = () => setListening(false);
+    rec.onend = () => setListening(false);
+    recognitionRef.current = rec;
+    rec.start();
+    setListening(true);
+  };
+
+  const applyVoiceItems = () => {
+    if (recognitionRef.current && listening) {
+      recognitionRef.current.stop();
+      setListening(false);
+    }
+    for (const m of voiceMatches) {
+      addToCart(m.product, m.qty_input, m.unit_input);
+    }
+    setVoiceOpen(false);
+    setVoiceText('');
+  };
+
+  // Stop camera cleanly when scan modal closes
+  useEffect(() => {
+    if (!scanOpen && streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+      setCameraActive(false);
+    }
+  }, [scanOpen]);
+
+  const handleStartCameraScan = async () => {
+    setScanFeedback('');
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setScanFeedback('Camera API unavailable here. Enter product ID/name below.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      streamRef.current = stream;
+      setCameraActive(true);
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+      if ('BarcodeDetector' in window) {
+        const detector = new window.BarcodeDetector();
+        const interval = setInterval(async () => {
+          if (!videoRef.current || !streamRef.current) {
+            clearInterval(interval);
+            return;
+          }
+          try {
+            const codes = await detector.detect(videoRef.current);
+            if (codes.length > 0) {
+              const raw = codes[0].rawValue;
+              setScanCode(raw);
+              setScanFeedback(`Scanned code: ${raw}`);
+            }
+          } catch {
+            // ignore frame detection miss
+          }
+        }, 500);
+      } else {
+        setScanFeedback('Camera preview active! Enter item ID or name below to add.');
+      }
+    } catch {
+      setScanFeedback('Camera permission denied. Type item ID (e.g. 1, 2) or name below.');
+    }
+  };
+
+  const scanMatches = useMemo(() => {
+    const q = scanCode.trim().toLowerCase().replace(/^#/, '');
+    if (!q) return products.slice(0, 6);
+    return products.filter(
+      (p) => String(p.id) === q || p.name_en.toLowerCase().includes(q) || p.name_gu.toLowerCase().includes(q)
+    );
+  }, [scanCode, products]);
 
   const handleConfirmPayment = async ({ payment_method, payment_details }) => {
     setError('');
@@ -119,37 +237,30 @@ export default function PosView({ products, customers, shop, onSaleCompleted, on
             Smart Billing / POS <span className="text-sm font-medium text-[#647880]">· ઝડપી બિલિંગ</span>
           </h1>
           <p className="text-xs text-[#647880]">
-            Click items, pick KG / Gram / Litre from dropdown, and collect via Cash Notes, UPI QR, Card, or Udhar.
+            Click items, use Voice Bill or Barcode Scan, pick KG / Gram / Litre, and collect Cash / UPI QR / Card / Udhar.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={() =>
-              onOpenPro({
-                title: 'Voice Billing (બોલીને બિલ બનાવો)',
-                description:
-                  'દુકાનદાર માઈક પર બોલે "2 કિલો ચોખા, 500 ગ્રામ ખાંડ અને 1 લીટર તેલ" — એટલે system આપમેળે cart માં બધું add કરી દે!',
-              })
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#E2E6E8] hover:border-[#E9631A] text-xs font-semibold text-[#315762] transition"
+            onClick={() => {
+              setError('');
+              setVoiceOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FDF0E8] border border-[#E9631A]/40 hover:bg-[#fbe3d5] text-xs font-bold text-[#E9631A] transition"
           >
-            <Mic className="w-3.5 h-3.5 text-[#E9631A]" />
+            <Mic className="w-3.5 h-3.5" />
             <span>Voice Bill</span>
-            <Lock className="w-3 h-3 text-[#E9631A]" />
           </button>
           <button
-            onClick={() =>
-              onOpenPro({
-                title: 'Barcode Scanner POS',
-                description:
-                  'Packet વાળી items (બિસ્કિટ, સાબુ, તેલ) પર camera/USB scanner ફેરવો એટલે 1 second માં bill માં add થઈ જાય.',
-              })
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#E2E6E8] hover:border-[#E9631A] text-xs font-semibold text-[#315762] transition"
+            onClick={() => {
+              setScanCode('');
+              setScanFeedback('');
+              setScanOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#315762] hover:bg-[#24424B] text-xs font-bold text-white transition"
           >
-            <ScanBarcode className="w-3.5 h-3.5 text-[#E9631A]" />
-            <span>Barcode</span>
-            <Lock className="w-3 h-3 text-[#E9631A]" />
+            <ScanBarcode className="w-3.5 h-3.5 text-[#FDBA74]" />
+            <span>Barcode / Quick Scan</span>
           </button>
         </div>
       </div>
@@ -173,7 +284,7 @@ export default function PosView({ products, customers, shop, onSaleCompleted, on
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search item in English or Gujarati (e.g. ચોખા, Rice, Oil, Sugar)..."
+                placeholder="Search item in English, Gujarati, or ID (e.g. ચોખા, Kaju, Oil, Sugar)..."
                 className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-[#EFEFEF]/70 border border-[#E2E6E8] focus:outline-none focus:border-[#E9631A]"
               />
             </div>
@@ -305,7 +416,7 @@ export default function PosView({ products, customers, shop, onSaleCompleted, on
 
             {cart.length === 0 ? (
               <div className="py-10 text-center text-xs text-[#647880] border border-dashed border-[#E2E6E8] rounded-xl">
-                ડાબી બાજુથી વસ્તુઓ પર click કરો — પછી અહીં KG / Gram select કરો.
+                ડાબી બાજુથી વસ્તુઓ પર click કરો અથવા Voice Bill વાપરો.
               </div>
             ) : (
               <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
@@ -399,6 +510,159 @@ export default function PosView({ products, customers, shop, onSaleCompleted, on
         </div>
       </div>
 
+      {/* Voice Billing Modal */}
+      {voiceOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full border border-[#E2E6E8] shadow-2xl overflow-hidden">
+            <div className="bg-[#315762] text-white px-5 py-3.5 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Mic className="w-4 h-4 text-[#FDBA74]" />
+                <h3 className="text-sm font-bold">Voice Billing (બોલીને બિલ બનાવો)</h3>
+              </div>
+              <button
+                onClick={() => {
+                  if (recognitionRef.current && listening) recognitionRef.current.stop();
+                  setListening(false);
+                  setVoiceOpen(false);
+                }}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <select
+                  value={voiceLang}
+                  onChange={(e) => setVoiceLang(e.target.value)}
+                  className="rounded-xl border border-[#E2E6E8] px-3 py-2 bg-white font-semibold"
+                >
+                  <option value="en-IN">English (India)</option>
+                  <option value="gu-IN">ગુજરાતી (Gujarati)</option>
+                </select>
+                <button
+                  onClick={toggleVoiceListening}
+                  className={`flex-1 py-2 px-4 rounded-xl font-bold inline-flex items-center justify-center gap-2 text-white transition ${
+                    listening ? 'bg-[#DC2626] animate-pulse' : 'bg-[#E9631A] hover:bg-[#D35412]'
+                  }`}
+                >
+                  {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                  <span>{listening ? 'Stop Listening' : 'Start Mic'}</span>
+                </button>
+              </div>
+
+              <div>
+                <label className="font-semibold text-[#647880]">Spoken / Typed Order:</label>
+                <textarea
+                  rows={3}
+                  value={voiceText}
+                  onChange={(e) => setVoiceText(e.target.value)}
+                  placeholder='Example: "2 kg basmati rice, 500 gram sugar, 1 litre groundnut oil" અથવા "2 કિલો ચોખા, 500 ગ્રામ ખાંડ"'
+                  className="mt-1 w-full rounded-xl border border-[#E2E6E8] p-3 text-xs"
+                />
+              </div>
+
+              <div className="bg-[#EFEFEF]/70 rounded-xl p-3 space-y-1.5">
+                <div className="font-bold text-[#315762] flex items-center gap-1">
+                  <Sparkles className="w-3.5 h-3.5 text-[#E9631A]" /> Detected Items ({voiceMatches.length})
+                </div>
+                {voiceMatches.length === 0 ? (
+                  <div className="text-[#647880]">Speak or type item names separated by comma or "and".</div>
+                ) : (
+                  voiceMatches.map((m, i) => (
+                    <div key={i} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg">
+                      <span className="font-semibold">
+                        {m.product.emoji} {m.product.name_gu} ({m.product.name_en})
+                      </span>
+                      <span className="font-bold text-[#E9631A]">
+                        {m.qty_input} {m.unit_input.toUpperCase()}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <button
+                onClick={applyVoiceItems}
+                disabled={voiceMatches.length === 0}
+                className="w-full py-2.5 rounded-xl bg-[#15803D] hover:bg-[#166534] disabled:bg-[#E2E6E8] disabled:text-[#647880] text-white font-bold"
+              >
+                Add {voiceMatches.length} Items to Bill
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Barcode / Quick Scan Modal */}
+      {scanOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full border border-[#E2E6E8] shadow-2xl overflow-hidden">
+            <div className="bg-[#315762] text-white px-5 py-3.5 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ScanBarcode className="w-4 h-4 text-[#FDBA74]" />
+                <h3 className="text-sm font-bold">Barcode & Quick Item Scanner</h3>
+              </div>
+              <button onClick={() => setScanOpen(false)}>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3 text-xs">
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleStartCameraScan}
+                  className="px-3.5 py-2 rounded-xl bg-[#315762] text-white font-bold inline-flex items-center gap-1.5"
+                >
+                  <Camera className="w-4 h-4" /> {cameraActive ? 'Camera On' : 'Open Camera Scanner'}
+                </button>
+                <span className="text-[11px] text-[#647880]">or type SKU / ID / Name</span>
+              </div>
+
+              {cameraActive && (
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className="w-full h-36 object-cover rounded-xl bg-black"
+                />
+              )}
+              {scanFeedback && <div className="text-[11px] font-semibold text-[#E9631A]">{scanFeedback}</div>}
+
+              <input
+                autoFocus
+                type="text"
+                value={scanCode}
+                onChange={(e) => setScanCode(e.target.value)}
+                placeholder="Type Item ID (e.g. 1, 22) or Name (e.g. Kaju, Soap)..."
+                className="w-full rounded-xl border border-[#E2E6E8] px-3 py-2.5 font-semibold"
+              />
+
+              <div className="space-y-1.5 max-h-52 overflow-y-auto">
+                {scanMatches.slice(0, 6).map((p) => (
+                  <button
+                    key={p.id}
+                    onClick={() => {
+                      addToCart(p, 1);
+                      setScanOpen(false);
+                    }}
+                    className="w-full text-left p-2.5 rounded-xl bg-[#EFEFEF]/65 hover:bg-[#FDF0E8] border border-[#E2E6E8] flex items-center justify-between"
+                  >
+                    <span>
+                      <span className="font-mono text-[#647880] mr-1.5">#{p.id}</span>
+                      <strong>
+                        {p.emoji} {p.name_gu}
+                      </strong>{' '}
+                      <span className="text-[#647880]">({p.name_en})</span>
+                    </span>
+                    <span className="font-bold text-[#E9631A]">+ Add</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <PaymentModal
         isOpen={payModalOpen}
         title="POS Checkout · Select Payment Mode"
@@ -415,7 +679,6 @@ export default function PosView({ products, customers, shop, onSaleCompleted, on
         onClearError={() => setError('')}
         onClose={() => setPayModalOpen(false)}
         onConfirm={handleConfirmPayment}
-        onOpenPro={onOpenPro}
       />
     </div>
   );

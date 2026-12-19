@@ -21,7 +21,6 @@ export default function OrdersView({
   onOrderCompletedWithSale,
   onOpenCustomerDemo,
   onOpenOrderBill,
-  onOpenPro,
 }) {
   const [error, setError] = useState('');
   const [completingOrder, setCompletingOrder] = useState(null);
@@ -239,7 +238,6 @@ export default function OrdersView({
         onClearError={() => setError('')}
         onClose={() => setCompletingOrder(null)}
         onConfirm={handleCompletePayment}
-        onOpenPro={onOpenPro}
       />
     </div>
   );

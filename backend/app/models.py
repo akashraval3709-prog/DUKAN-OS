@@ -143,3 +143,14 @@ class CustomerOrder(Base):
     pickup_note = Column(String(255), nullable=True)
     stock_deducted = Column(Integer, nullable=False, default=0)  # 0 or 1
     created_at = Column(DateTime, default=utcnow, index=True)
+
+
+class Expense(Base):
+    __tablename__ = "shop_expenses"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String(160), nullable=False)
+    category = Column(String(64), nullable=False, default="Other")
+    amount = Column(Numeric(12, 2), nullable=False)
+    note = Column(String(255), nullable=True)
+    created_at = Column(DateTime, default=utcnow, index=True)

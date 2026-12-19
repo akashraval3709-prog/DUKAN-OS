@@ -66,4 +66,8 @@ export const api = {
     request(`/api/orders/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   completeOrder: (id, body) =>
     request(`/api/orders/${id}/complete`, { method: 'POST', body: JSON.stringify(body) }),
+
+  getExpenses: () => request('/api/expenses'),
+  createExpense: (body) => request('/api/expenses', { method: 'POST', body: JSON.stringify(body) }),
+  deleteExpense: (id) => request(`/api/expenses/${id}`, { method: 'DELETE' }),
 };

@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from .models import (
     Customer,
     CustomerOrder,
+    Expense,
     Product,
     Sale,
     SaleItem,
@@ -35,6 +36,7 @@ def seed_database(db: Session, force: bool = False):
         return
 
     if force:
+        db.query(Expense).delete()
         db.query(UdharTransaction).delete()
         db.query(SaleItem).delete()
         db.query(Sale).delete()

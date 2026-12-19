@@ -3,11 +3,12 @@ import {
   BarChart3,
   ClipboardList,
   LayoutDashboard,
-  Lock,
   Menu,
   Package,
+  Receipt,
   ShoppingBag,
   Smartphone,
+  Sparkles,
   Store,
   Wallet,
   X,
@@ -16,11 +17,11 @@ import { api } from './api';
 import AnalyticsView from './components/AnalyticsView';
 import CustomerAppDemo from './components/CustomerAppDemo';
 import DashboardView from './components/DashboardView';
+import ExpensesModal from './components/ExpensesModal';
 import OrdersView from './components/OrdersView';
 import PosView from './components/PosView';
 import ProductsView from './components/ProductsView';
 import ProfileView from './components/ProfileView';
-import ProTeaserModal from './components/ProTeaserModal';
 import ReceiptModal from './components/ReceiptModal';
 import UdharView from './components/UdharView';
 import { orderToSaleReceipt } from './utils/billImage';
@@ -35,7 +36,7 @@ const NAV_ITEMS = [
   { id: 'profile', label: 'Shop Profile', labelGu: 'પ્રોફાઇલ', icon: Store },
 ];
 
-const CACHE_KEY = 'dukanos_bootstrap_cache_v1';
+const CACHE_KEY = 'dukanos_bootstrap_cache_v2';
 
 function readCachedBootstrap() {
   try {
@@ -58,12 +59,13 @@ export default function App() {
   const [products, setProducts] = useState(cached?.products || []);
   const [customers, setCustomers] = useState(cached?.customers || []);
   const [orders, setOrders] = useState(cached?.orders || []);
+  const [expenses, setExpenses] = useState(cached?.expenses || []);
   const [initialLoading, setInitialLoading] = useState(!cached);
   const [syncing, setSyncing] = useState(false);
   const [apiError, setApiError] = useState('');
 
   const [latestSale, setLatestSale] = useState(null);
-  const [proFeature, setProFeature] = useState(null);
+  const [expensesOpen, setExpensesOpen] = useState(false);
 
   const refreshAll = useCallback(async () => {
     try {
@@ -77,6 +79,7 @@ export default function App() {
       setProducts(data.products || []);
       setCustomers(data.customers || []);
       setOrders(data.orders || []);
+      setExpenses(data.expenses || []);
       try {
         localStorage.setItem(CACHE_KEY, JSON.stringify(data));
       } catch {
@@ -120,14 +123,13 @@ export default function App() {
       {/* Desktop Sidebar (#315762 Dark Slate) */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-[#315762] text-white justify-between p-4 shadow-xl z-30">
         <div className="space-y-5">
-          {/* Brand Header */}
           <div className="flex items-center gap-3 pb-4 border-b border-white/15">
             <div className="w-10 h-10 rounded-xl bg-[#E9631A] flex items-center justify-center font-extrabold text-lg shadow-md">
               D
             </div>
             <div className="min-w-0">
               <div className="font-extrabold text-sm tracking-tight truncate">
-                DukaanOS <span className="text-[#FDBA74] text-[10px] font-bold">DEMO</span>
+                DukaanOS <span className="text-[#86EFAC] text-[10px] font-bold">FULL</span>
               </div>
               <div className="text-[11px] text-white/75 truncate">
                 {shop?.shop_name_gu || 'પટેલ કિરાણા સ્ટોર'}
@@ -135,7 +137,6 @@ export default function App() {
             </div>
           </div>
 
-          {/* Nav Links */}
           <nav className="space-y-1">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -170,8 +171,7 @@ export default function App() {
             })}
           </nav>
 
-          {/* Customer App Switcher */}
-          <div className="pt-2 border-t border-white/15">
+          <div className="pt-2 border-t border-white/15 space-y-2">
             <button
               onClick={() => navigate('customer-demo')}
               className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold border transition ${
@@ -182,34 +182,36 @@ export default function App() {
             >
               <span className="flex items-center gap-2">
                 <Smartphone className="w-4 h-4" />
-                <span>Customer App (Demo)</span>
+                <span>Customer App</span>
               </span>
               <span>→</span>
+            </button>
+
+            <button
+              onClick={() => setExpensesOpen(true)}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold bg-[#24424B]/80 text-white/90 hover:bg-white/10 transition"
+            >
+              <span className="flex items-center gap-2">
+                <Receipt className="w-4 h-4 text-[#86EFAC]" />
+                <span>Daily Expenses</span>
+              </span>
+              <span className="text-[10px] text-[#86EFAC]">Active</span>
             </button>
           </div>
         </div>
 
-        {/* Bottom Pro Upgrade Teaser Card */}
-        <button
-          onClick={() =>
-            setProFeature({
-              title: 'Unlock Full DukaanOS Suite',
-              description:
-                'આ Demo વર્ઝન છે. Full Version માં Auto WhatsApp Bill Image, Voice Billing, Live UPI Bank Sync અને Customer Android App મળશે.',
-            })
-          }
-          className="text-left bg-[#24424B] hover:bg-[#1d363e] rounded-2xl p-3.5 border border-white/10 space-y-1 transition"
-        >
+        {/* Bottom Active Suite Badge */}
+        <div className="text-left bg-[#24424B] rounded-2xl p-3.5 border border-white/10 space-y-1">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-[#FDBA74] flex items-center gap-1">
-              <Lock className="w-3 h-3" /> Pro Features Locked
+            <span className="text-[11px] font-bold text-[#86EFAC] flex items-center gap-1">
+              <Sparkles className="w-3 h-3" /> All Features Active
             </span>
-            <span className="text-[10px] bg-[#E9631A] px-2 py-0.5 rounded-full font-bold">View</span>
+            <span className="text-[10px] bg-[#15803D] px-2 py-0.5 rounded-full font-bold">Live</span>
           </div>
           <p className="text-[11px] text-white/75 leading-snug">
-            Auto WhatsApp, Voice Bill, Barcode & Offline Sync available in Full Build.
+            Voice Bill, Barcode, Live UPI QR, PNG Share, Expenses & Reorder Planner unlocked!
           </p>
-        </button>
+        </div>
       </aside>
 
       {/* Mobile Top Bar */}
@@ -228,7 +230,7 @@ export default function App() {
             onClick={() => navigate('customer-demo')}
             className="px-2.5 py-1.5 rounded-lg bg-[#E9631A] text-white text-[11px] font-bold flex items-center gap-1"
           >
-            <Smartphone className="w-3.5 h-3.5" /> Customer View
+            <Smartphone className="w-3.5 h-3.5" /> Customer App
           </button>
           <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="p-1.5 rounded-lg bg-white/10">
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -257,6 +259,18 @@ export default function App() {
               </button>
             );
           })}
+          <button
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setExpensesOpen(true);
+            }}
+            className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-[#86EFAC]"
+          >
+            <span className="flex items-center gap-2.5">
+              <Receipt className="w-4 h-4" />
+              <span>Daily Expenses & CA Report</span>
+            </span>
+          </button>
         </div>
       )}
 
@@ -274,31 +288,20 @@ export default function App() {
               <span>
                 <strong>Backend Connection Issue:</strong> {apiError}
               </span>
-              <button
-                onClick={refreshAll}
-                className="px-3 py-1.5 rounded-lg bg-[#DC2626] text-white font-bold"
-              >
+              <button onClick={refreshAll} className="px-3 py-1.5 rounded-lg bg-[#DC2626] text-white font-bold">
                 Retry
               </button>
             </div>
           )}
 
           {tab === 'dashboard' && (
-            <DashboardView data={dashboard} onNavigate={navigate} onOpenPro={setProFeature} />
+            <DashboardView data={dashboard} onNavigate={navigate} onOpenExpenses={() => setExpensesOpen(true)} />
           )}
           {tab === 'pos' && (
-            <PosView
-              products={products}
-              customers={customers}
-              shop={shop}
-              onSaleCompleted={handleSaleCompleted}
-              onOpenPro={setProFeature}
-            />
+            <PosView products={products} customers={customers} shop={shop} onSaleCompleted={handleSaleCompleted} />
           )}
           {tab === 'products' && <ProductsView products={products} onRefresh={refreshAll} />}
-          {tab === 'udhar' && (
-            <UdharView customers={customers} onRefresh={refreshAll} onOpenPro={setProFeature} />
-          )}
+          {tab === 'udhar' && <UdharView customers={customers} shop={shop} onRefresh={refreshAll} />}
           {tab === 'orders' && (
             <OrdersView
               orders={orders}
@@ -308,21 +311,28 @@ export default function App() {
               onOrderCompletedWithSale={handleSaleCompleted}
               onOpenCustomerDemo={() => navigate('customer-demo')}
               onOpenOrderBill={(ord) => setLatestSale(orderToSaleReceipt(ord, shop))}
-              onOpenPro={setProFeature}
             />
           )}
-          {tab === 'analytics' && <AnalyticsView analytics={analytics} onOpenPro={setProFeature} />}
+          {tab === 'analytics' && <AnalyticsView analytics={analytics} />}
           {tab === 'customer-demo' && (
             <CustomerAppDemo
               shop={shop}
               products={products}
               customers={customers}
+              orders={orders}
               onOrderPlaced={refreshAll}
               onBackToOwner={() => navigate('orders')}
             />
           )}
           {tab === 'profile' && (
-            <ProfileView shop={shop} health={health} onRefresh={refreshAll} onOpenPro={setProFeature} />
+            <ProfileView
+              shop={shop}
+              health={health}
+              products={products}
+              customers={customers}
+              onRefresh={refreshAll}
+              onOpenExpenses={() => setExpensesOpen(true)}
+            />
           )}
         </div>
       </main>
@@ -354,8 +364,14 @@ export default function App() {
       </nav>
 
       {/* Modals */}
-      <ReceiptModal sale={latestSale} onClose={() => setLatestSale(null)} onOpenPro={setProFeature} />
-      <ProTeaserModal feature={proFeature} onClose={() => setProFeature(null)} />
+      <ReceiptModal sale={latestSale} onClose={() => setLatestSale(null)} />
+      <ExpensesModal
+        isOpen={expensesOpen}
+        expenses={expenses}
+        dashboard={dashboard}
+        onClose={() => setExpensesOpen(false)}
+        onRefresh={refreshAll}
+      />
     </div>
   );
 }

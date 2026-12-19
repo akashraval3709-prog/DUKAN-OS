@@ -3,8 +3,8 @@ import {
   AlertTriangle,
   ArrowRight,
   Bell,
-  Lock,
   PackagePlus,
+  Receipt,
   ShoppingBag,
   Smartphone,
   TrendingUp,
@@ -13,16 +13,14 @@ import {
 } from 'lucide-react';
 import { formatINR, formatStock } from '../utils/units';
 
-export default function DashboardView({ data, onNavigate, onOpenPro }) {
+export default function DashboardView({ data, onNavigate, onOpenExpenses }) {
   if (!data) {
     return (
       <div className="bg-white rounded-2xl border border-[#E2E6E8] p-8 sm:p-12 text-center shadow-2xs space-y-3">
         <div className="w-12 h-12 mx-auto rounded-2xl bg-[#E9631A] text-white flex items-center justify-center font-extrabold text-xl shadow-md animate-pulse">
           D
         </div>
-        <div className="text-sm font-extrabold text-[#1B3138]">
-          DukaanOS તૈયાર થઈ રહ્યું છે...
-        </div>
+        <div className="text-sm font-extrabold text-[#1B3138]">DukaanOS તૈયાર થઈ રહ્યું છે...</div>
         <p className="text-xs text-[#647880] max-w-xs mx-auto">
           Loading shop dashboard, live stock & udhar khata. Please wait a moment.
         </p>
@@ -35,7 +33,8 @@ export default function DashboardView({ data, onNavigate, onOpenPro }) {
 
   const mSales = Math.max(data.month_sales || 0, 1);
   const netProfit = data.net_profit || 0;
-  const totalCost = (data.month_cogs || 0) + (data.fixed_expense || 0);
+  const totalOperatingExp = data.total_expenses ?? (data.fixed_expense || 0) + (data.daily_expenses || 0);
+  const totalCost = (data.month_cogs || 0) + totalOperatingExp;
   const circumference = 2 * Math.PI * 52;
   const profitRatio = netProfit > 0 ? Math.min(netProfit / mSales, 1) : 0;
   const costRatio = Math.min(totalCost / mSales, 1);
@@ -51,7 +50,7 @@ export default function DashboardView({ data, onNavigate, onOpenPro }) {
             Shop Dashboard <span className="text-sm font-medium text-[#647880]">· દુકાન હિસાબ</span>
           </h1>
           <p className="text-xs text-[#647880] mt-0.5">
-            Live overview of sales, monthly profit & loss, customers, and pending udhar.
+            Live overview of sales, monthly profit & loss, daily expenses, customers, and pending udhar.
           </p>
         </div>
 
@@ -61,7 +60,7 @@ export default function DashboardView({ data, onNavigate, onOpenPro }) {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#E2E6E8] hover:border-[#315762] text-xs font-semibold text-[#315762] transition shadow-2xs"
           >
             <Smartphone className="w-3.5 h-3.5 text-[#E9631A]" />
-            <span>Try Customer App</span>
+            <span>Customer App</span>
           </button>
           <button
             onClick={() => onNavigate('pos')}
@@ -104,9 +103,7 @@ export default function DashboardView({ data, onNavigate, onOpenPro }) {
               <Users className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-extrabold text-[#1B3138] tabular-nums mt-2">
-            {data.customers.total}
-          </div>
+          <div className="text-2xl font-extrabold text-[#1B3138] tabular-nums mt-2">{data.customers.total}</div>
           <div className="mt-2 flex items-center gap-1.5 flex-wrap text-[11px]">
             <span className="px-2 py-0.5 rounded-full bg-[#EFEFEF] text-[#315762] font-semibold">
               Old: {data.customers.old}
@@ -241,32 +238,22 @@ export default function DashboardView({ data, onNavigate, onOpenPro }) {
               </div>
               <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#EFEFEF]/65">
                 <span className="flex items-center gap-1.5 text-[#647880]">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#E9631A]" /> Shop Rent/Bills
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#E9631A]" /> Rent + Daily Exp.
                 </span>
-                <span className="font-bold tabular-nums text-[#1B3138]">{formatINR(data.fixed_expense)}</span>
+                <span className="font-bold tabular-nums text-[#1B3138]">{formatINR(totalOperatingExp)}</span>
               </div>
             </div>
           </div>
 
           <button
-            onClick={() =>
-              onOpenPro({
-                title: 'Detailed Daily Expense & Supplier Profit Ledger',
-                description:
-                  'Demo માં monthly fixed expense પરથી Net Profit ગણાય છે. Full Version માં લાઇટ બિલ, પગાર, અને wholesaler ખરીદી બધું અલગ-અલગ track થશે.',
-                bullets: [
-                  'Supplier-wise Purchase Bills & Credit Tracking',
-                  'Daily Cash Drawer Opening vs Closing Matching',
-                  'Exportable PDF & Excel CA Report',
-                ],
-              })
-            }
-            className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#FDF0E8] text-xs font-semibold text-[#E9631A] hover:bg-[#fbe4d6] transition"
+            onClick={onOpenExpenses}
+            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#FDF0E8] border border-[#E9631A]/30 text-xs font-bold text-[#E9631A] hover:bg-[#fbe4d6] transition"
           >
-            <span>Detailed Expense & CA Report</span>
-            <span className="inline-flex items-center gap-1 bg-[#E9631A] text-white text-[10px] px-2 py-0.5 rounded-full">
-              <Lock className="w-3 h-3" /> Pro
+            <span className="flex items-center gap-2">
+              <Receipt className="w-4 h-4" />
+              <span>Daily Expenses & Export CA Report</span>
             </span>
+            <span>Open →</span>
           </button>
         </div>
 
@@ -290,7 +277,7 @@ export default function DashboardView({ data, onNavigate, onOpenPro }) {
           <div className="space-y-2.5">
             {data.recent_orders.length === 0 ? (
               <div className="p-6 text-center text-xs text-[#647880] bg-[#EFEFEF]/50 rounded-xl">
-                No home orders yet. Open "Try Customer App" to place a live test order!
+                No home orders yet. Open "Customer App" to place a live test order!
               </div>
             ) : (
               data.recent_orders.map((ord) => (
@@ -336,7 +323,6 @@ export default function DashboardView({ data, onNavigate, onOpenPro }) {
             )}
           </div>
 
-          {/* Low Stock Quick Alert Strip */}
           {data.stock_alerts.total_alerts > 0 && (
             <div className="pt-2 border-t border-[#EFEFEF]">
               <div className="flex items-center justify-between mb-2">

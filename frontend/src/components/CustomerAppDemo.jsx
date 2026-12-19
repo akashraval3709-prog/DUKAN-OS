@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Plus, ShoppingBag, Smartphone, Trash2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ClipboardList, Plus, ShoppingBag, Smartphone, Trash2 } from 'lucide-react';
 import { api } from '../api';
 import { UNIT_OPTIONS, calcLineTotal, formatINR } from '../utils/units';
 
-export default function CustomerAppDemo({ shop, products, customers, onOrderPlaced, onBackToOwner }) {
+export default function CustomerAppDemo({ shop, products, customers, orders = [], onOrderPlaced, onBackToOwner }) {
+  const [phoneTab, setPhoneTab] = useState('shop'); // shop | my-orders
   const [selectedCustId, setSelectedCustId] = useState(customers[0]?.id ? String(customers[0].id) : '');
   const [customName, setCustomName] = useState('');
   const [customPhone, setCustomPhone] = useState('');
@@ -24,6 +25,13 @@ export default function CustomerAppDemo({ shop, products, customers, onOrderPlac
       return p.name_en.toLowerCase().includes(q) || p.name_gu.toLowerCase().includes(q);
     });
   }, [products, search]);
+
+  const customerOrders = useMemo(() => {
+    const phone = (selectedCustomer?.phone || customPhone || '').trim();
+    if (!phone) return orders;
+    const matched = orders.filter((o) => o.customer_phone === phone);
+    return matched.length > 0 ? matched : orders;
+  }, [orders, selectedCustomer, customPhone]);
 
   const addToCart = (prod) => {
     setPlacedOrder(null);
@@ -84,10 +92,10 @@ export default function CustomerAppDemo({ shop, products, customers, onOrderPlac
         <div>
           <h1 className="text-xl font-extrabold text-[#1B3138] flex items-center gap-2">
             <Smartphone className="w-5 h-5 text-[#E9631A]" />
-            <span>Customer Mobile App (Demo Preview)</span>
+            <span>Customer Mobile App (Active)</span>
           </h1>
           <p className="text-xs text-[#647880]">
-            ઘરે બેઠા ગ્રાહક કેવી રીતે ઓર્ડર આપશે — અહીંથી Order Place કરો અને Owner ના Order List માં photo સાથે જુઓ!
+            ઘરે બેઠા ગ્રાહક ઓર્ડર આપી શકે અને "My Orders" માં પોતાનો live status (New → Packing → Ready) જોઈ શકે!
           </p>
         </div>
 
@@ -100,11 +108,11 @@ export default function CustomerAppDemo({ shop, products, customers, onOrderPlac
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Phone Mockup Storefront */}
+        {/* Left: Phone Mockup Storefront + Live My Orders Tracking */}
         <div className="lg:col-span-7 flex justify-center">
           <div className="w-full max-w-md bg-white rounded-[2rem] border-[6px] border-[#315762] shadow-xl overflow-hidden">
             {/* Phone Header */}
-            <div className="bg-[#315762] text-white px-4 py-3.5 space-y-2">
+            <div className="bg-[#315762] text-white px-4 py-3.5 space-y-2.5">
               <div className="flex items-center justify-between">
                 <div>
                   <div className="text-sm font-extrabold">{shop?.shop_name_gu || 'પટેલ કિરાણા સ્ટોર'}</div>
@@ -119,41 +127,103 @@ export default function CustomerAppDemo({ shop, products, customers, onOrderPlac
                 )}
               </div>
 
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search groceries (ચોખા, દાળ, તેલ)..."
-                className="w-full text-xs text-[#1B3138] rounded-xl px-3 py-2 bg-white focus:outline-none"
-              />
+              <div className="grid grid-cols-2 gap-1.5 bg-[#24424B] p-1 rounded-xl text-[11px] font-bold">
+                <button
+                  onClick={() => setPhoneTab('shop')}
+                  className={`py-1.5 rounded-lg transition ${
+                    phoneTab === 'shop' ? 'bg-[#E9631A] text-white' : 'text-white/75'
+                  }`}
+                >
+                  🛒 Shop Items
+                </button>
+                <button
+                  onClick={() => setPhoneTab('my-orders')}
+                  className={`py-1.5 rounded-lg flex items-center justify-center gap-1 transition ${
+                    phoneTab === 'my-orders' ? 'bg-[#E9631A] text-white' : 'text-white/75'
+                  }`}
+                >
+                  <ClipboardList className="w-3.5 h-3.5" />
+                  <span>My Orders ({customerOrders.length})</span>
+                </button>
+              </div>
+
+              {phoneTab === 'shop' && (
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search groceries (ચોખા, દાળ, તેલ, કાજુ)..."
+                  className="w-full text-xs text-[#1B3138] rounded-xl px-3 py-2 bg-white focus:outline-none"
+                />
+              )}
             </div>
 
-            {/* Store Items */}
-            <div className="p-3.5 bg-[#EFEFEF]/65 max-h-[470px] overflow-y-auto grid grid-cols-2 gap-2.5">
-              {filteredProducts.map((p) => (
-                <div
-                  key={p.id}
-                  className="bg-white rounded-2xl p-3 border border-[#E2E6E8] flex flex-col justify-between gap-2"
-                >
-                  <div>
-                    <div className="text-2xl">{p.emoji}</div>
-                    <div className="text-xs font-bold text-[#1B3138] mt-1">{p.name_gu}</div>
-                    <div className="text-[11px] text-[#647880] truncate">{p.name_en}</div>
+            {phoneTab === 'shop' ? (
+              <div className="p-3.5 bg-[#EFEFEF]/65 max-h-[470px] overflow-y-auto grid grid-cols-2 gap-2.5">
+                {filteredProducts.map((p) => (
+                  <div
+                    key={p.id}
+                    className="bg-white rounded-2xl p-3 border border-[#E2E6E8] flex flex-col justify-between gap-2"
+                  >
+                    <div>
+                      <div className="text-2xl">{p.emoji}</div>
+                      <div className="text-xs font-bold text-[#1B3138] mt-1">{p.name_gu}</div>
+                      <div className="text-[11px] text-[#647880] truncate">{p.name_en}</div>
+                    </div>
+                    <div className="flex items-center justify-between pt-1.5 border-t border-[#EFEFEF]">
+                      <span className="text-xs font-extrabold text-[#315762]">
+                        {formatINR(p.selling_price)}/{p.base_unit}
+                      </span>
+                      <button
+                        onClick={() => addToCart(p)}
+                        className="px-2.5 py-1 rounded-lg bg-[#E9631A] text-white text-[11px] font-bold inline-flex items-center gap-0.5"
+                      >
+                        <Plus className="w-3 h-3" /> Add
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between pt-1.5 border-t border-[#EFEFEF]">
-                    <span className="text-xs font-extrabold text-[#315762]">
-                      {formatINR(p.selling_price)}/{p.base_unit}
-                    </span>
-                    <button
-                      onClick={() => addToCart(p)}
-                      className="px-2.5 py-1 rounded-lg bg-[#E9631A] text-white text-[11px] font-bold inline-flex items-center gap-0.5"
-                    >
-                      <Plus className="w-3 h-3" /> Add
-                    </button>
+                ))}
+              </div>
+            ) : (
+              <div className="p-3.5 bg-[#EFEFEF]/65 max-h-[510px] overflow-y-auto space-y-2.5">
+                {customerOrders.length === 0 ? (
+                  <div className="bg-white rounded-xl p-6 text-center text-xs text-[#647880]">
+                    No orders yet. Add items from "Shop Items" and place your order!
                   </div>
-                </div>
-              ))}
-            </div>
+                ) : (
+                  customerOrders.map((ord) => (
+                    <div key={ord.id} className="bg-white rounded-2xl p-3.5 border border-[#E2E6E8] space-y-2 text-xs">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="font-bold text-[#1B3138]">{ord.order_number}</div>
+                          <div className="text-[10px] text-[#647880]">{ord.customer_name}</div>
+                        </div>
+                        <span
+                          className={`text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ${
+                            ord.status === 'ready'
+                              ? 'bg-[#ECFDF5] text-[#15803D]'
+                              : ord.status === 'packing'
+                              ? 'bg-[#FFFBEB] text-[#D97706]'
+                              : ord.status === 'completed'
+                              ? 'bg-[#EFEFEF] text-[#315762]'
+                              : 'bg-[#FDF0E8] text-[#E9631A]'
+                          }`}
+                        >
+                          {ord.status === 'ready' ? 'Ready for Pickup!' : ord.status}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#647880]">
+                        {(ord.items || []).map((it) => `${it.name_gu} (${it.qty_input} ${it.unit_input})`).join(' · ')}
+                      </div>
+                      <div className="flex items-center justify-between pt-1 border-t border-[#EFEFEF] font-bold">
+                        <span className="text-[11px] text-[#647880]">{ord.pickup_note}</span>
+                        <span className="text-[#1B3138] tabular-nums">{formatINR(ord.total_amount)}</span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -170,11 +240,16 @@ export default function CustomerAppDemo({ shop, products, customers, onOrderPlac
                 <CheckCircle2 className="w-4 h-4" /> Order {placedOrder.order_number} Sent to Shop Owner!
               </div>
               <p className="text-[#1B3138]">
-                Owner ને તારો <strong>Profile Photo</strong> અને આખો સામાન Order List માં દેખાઈ ગયો હશે.
+                Owner ને તારો Profile Photo અને આખો સામાન Order List માં દેખાઈ ગયો હશે.
               </p>
-              <button onClick={onBackToOwner} className="font-bold text-[#E9631A] underline">
-                Open Owner Order List →
-              </button>
+              <div className="flex items-center gap-3">
+                <button onClick={() => setPhoneTab('my-orders')} className="font-bold text-[#315762] underline">
+                  Track in My Orders
+                </button>
+                <button onClick={onBackToOwner} className="font-bold text-[#E9631A] underline">
+                  Open Owner Order List →
+                </button>
+              </div>
             </div>
           )}
 
@@ -182,7 +257,7 @@ export default function CustomerAppDemo({ shop, products, customers, onOrderPlac
 
           <form onSubmit={handlePlaceOrder} className="space-y-3 text-xs">
             <div>
-              <label className="font-semibold text-[#647880]">Demo Customer Profile (with Photo)</label>
+              <label className="font-semibold text-[#647880]">Customer Profile (with Photo)</label>
               <select
                 value={selectedCustId}
                 onChange={(e) => setSelectedCustId(e.target.value)}
