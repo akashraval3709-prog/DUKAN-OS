@@ -18,12 +18,14 @@ export default function ReceiptModal({ sale, onClose }) {
   const [billImg, setBillImg] = useState(null);
   const [viewMode, setViewMode] = useState('image'); // image | receipt
   const [statusMsg, setStatusMsg] = useState('');
+  const [targetPhone, setTargetPhone] = useState('');
 
   useEffect(() => {
     let active = true;
     setBillImg(null);
     setViewMode('image');
     setStatusMsg('');
+    setTargetPhone(sale?.customer_phone || '');
     if (sale) {
       generateBillImage(sale).then((res) => {
         if (active) setBillImg(res);
@@ -35,6 +37,14 @@ export default function ReceiptModal({ sale, onClose }) {
   }, [sale]);
 
   if (!sale) return null;
+
+  const normalizeWaDigits = (raw) => {
+    const d = String(raw || '').replace(/\D/g, '');
+    if (d.length === 10) return `91${d}`;
+    if (d.length === 11 && d.startsWith('0')) return `91${d.slice(1)}`;
+    return d;
+  };
+  const waDigits = normalizeWaDigits(targetPhone);
 
   const linesText = (sale.items || [])
     .map(
@@ -57,8 +67,8 @@ export default function ReceiptModal({ sale, onClose }) {
     (sale.soft_reminder_text ? `\n🙏 ${sale.soft_reminder_text}\n` : '') +
     `\nઆભાર! ફરી પધારજો 🙏`;
 
-  const whatsappUrl = sale.customer_phone
-    ? `https://wa.me/91${sale.customer_phone.replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(receiptMsg)}`
+  const whatsappUrl = waDigits
+    ? `https://wa.me/${waDigits}?text=${encodeURIComponent(receiptMsg)}`
     : `https://wa.me/?text=${encodeURIComponent(receiptMsg)}`;
 
   const handleCopyText = () => {
@@ -97,6 +107,23 @@ export default function ReceiptModal({ sale, onClose }) {
   };
 
   const handleShareImage = async () => {
+    const waDirect = window.Capacitor?.Plugins?.WhatsAppDirect;
+    if (waDirect?.sendImageAndText && billImg?.dataUrl) {
+      try {
+        const res = await waDirect.sendImageAndText({
+          phone: targetPhone.trim(),
+          base64Png: billImg.dataUrl,
+          caption: receiptMsg,
+        });
+        if (res?.directChat) {
+          setStatusMsg(`Opening customer's WhatsApp chat (+${waDigits}) with bill image — tap Send!`);
+        }
+        return;
+      } catch {
+        // Fallback below if native launch fails
+      }
+    }
+
     if (billImg?.file && navigator.canShare && navigator.canShare({ files: [billImg.file] })) {
       try {
         await navigator.share({
@@ -111,6 +138,21 @@ export default function ReceiptModal({ sale, onClose }) {
     }
     await handleCopyImage();
     window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleOpenWhatsAppText = async (e) => {
+    const waDirect = window.Capacitor?.Plugins?.WhatsAppDirect;
+    if (waDirect?.sendTextDirect) {
+      e.preventDefault();
+      try {
+        await waDirect.sendTextDirect({
+          phone: targetPhone.trim(),
+          text: receiptMsg,
+        });
+      } catch {
+        window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+      }
+    }
   };
 
   const handlePrintThermal = () => {
@@ -234,6 +276,24 @@ export default function ReceiptModal({ sale, onClose }) {
             </div>
           )}
 
+          {/* Direct Customer WhatsApp Target */}
+          <div className="bg-[#EFEFEF]/75 border border-[#E2E6E8] rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs">
+            <div className="min-w-0 shrink-0">
+              <div className="text-[10px] font-bold text-[#647880] uppercase">WhatsApp Customer Number</div>
+              <div className="text-[11px] font-semibold text-[#315762]">
+                {waDigits ? `Direct Chat → +${waDigits}` : 'Enter 10-digit number for direct chat'}
+              </div>
+            </div>
+            <input
+              type="tel"
+              inputMode="numeric"
+              value={targetPhone}
+              onChange={(e) => setTargetPhone(e.target.value)}
+              placeholder="e.g. 9879511223"
+              className="w-36 bg-white rounded-lg border border-[#E2E6E8] px-2.5 py-1.5 text-xs font-bold text-[#1B3138] focus:outline-none focus:border-[#E9631A]"
+            />
+          </div>
+
           {/* Active Image Send / Copy / Download / Print */}
           <button
             onClick={handleShareImage}
@@ -241,7 +301,11 @@ export default function ReceiptModal({ sale, onClose }) {
             className="w-full flex items-center justify-center gap-2 bg-[#E9631A] hover:bg-[#D35412] disabled:opacity-50 text-white text-xs font-bold py-2.5 rounded-xl shadow-xs transition"
           >
             <Share2 className="w-4 h-4" />
-            <span>Send Bill Image (WhatsApp / Share)</span>
+            <span>
+              {waDigits
+                ? `Send Bill Image to ${targetPhone.trim()} (Direct Chat)`
+                : 'Send Bill Image (WhatsApp / Share)'}
+            </span>
           </button>
 
           <div className="grid grid-cols-3 gap-2">
@@ -275,11 +339,12 @@ export default function ReceiptModal({ sale, onClose }) {
             <a
               href={whatsappUrl}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
+              onClick={handleOpenWhatsAppText}
               className="flex items-center justify-center gap-1.5 bg-[#15803D] hover:bg-[#166534] text-white text-xs font-bold py-2 rounded-xl transition"
             >
               <MessageCircle className="w-3.5 h-3.5" />
-              <span>WhatsApp Text</span>
+              <span>{waDigits ? 'WhatsApp Text (Direct)' : 'WhatsApp Text'}</span>
             </a>
             <button
               onClick={handleCopyText}

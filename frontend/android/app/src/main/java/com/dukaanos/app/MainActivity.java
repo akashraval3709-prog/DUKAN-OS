@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(InAppUpdaterPlugin.class);
+        registerPlugin(WhatsAppDirectPlugin.class);
         super.onCreate(savedInstanceState);
 
         // Keep status bar (#315762 Dark Slate) cleanly above the WebView so headers never overlap
