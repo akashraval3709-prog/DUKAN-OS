@@ -40,7 +40,7 @@ enable_docs = os.getenv("ENABLE_DOCS", "false").strip().lower() == "true"
 app = FastAPI(
     title="DukaanOS API",
     description="Smart Kirana & Grocery Store Management Platform (TiDB + SQLite compatible)",
-    version="2.1.0",
+    version="2.2.0",
     lifespan=lifespan,
     docs_url="/docs" if enable_docs else None,
     redoc_url="/redoc" if enable_docs else None,
@@ -123,4 +123,4 @@ app.include_router(expenses.router)
 
 @app.get("/")
 def root():
-    return {"app": "DukaanOS Backend", "version": "2.1.0", "health": "/api/shop/health"}
+    return {"app": "DukaanOS Backend", "version": "2.2.0", "health": "/api/shop/health"}

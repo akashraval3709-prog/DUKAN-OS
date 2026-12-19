@@ -34,15 +34,15 @@ def make_avatar_svg(initials: str, bg: str, ring: str, shirt: str) -> str:
     return "data:image/svg+xml;utf8," + urllib.parse.quote(svg)
 
 
-CURRENT_APK_VERSION_CODE = 3
-CURRENT_APK_VERSION_NAME = "2.1.0"
+CURRENT_APK_VERSION_CODE = 4
+CURRENT_APK_VERSION_NAME = "2.2.0"
 
 
 def ensure_app_version_current(db: Session):
     cfg = db.query(AppVersionConfig).first()
     notes = (
-        "Security hardening, branded DukaanOS launch & loading screen, "
-        "race-safe stock/billing & multi-item voice billing."
+        "Direct In-App Updater (no Chrome/Downloads redirect), "
+        "branded DukaanOS launch loading screen & full security hardening."
     )
     if not cfg:
         cfg = AppVersionConfig(
