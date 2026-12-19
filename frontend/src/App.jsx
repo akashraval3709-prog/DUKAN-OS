@@ -40,10 +40,55 @@ const NAV_ITEMS = [
   { id: 'profile', label: 'Shop Profile', labelGu: 'પ્રોફાઇલ', icon: Store },
 ];
 
-const APP_VERSION_CODE = Number(import.meta.env.VITE_APP_VERSION_CODE || 2);
+const APP_VERSION_CODE = Number(import.meta.env.VITE_APP_VERSION_CODE || 3);
 const VALID_TABS = new Set([...NAV_ITEMS.map((n) => n.id), 'customer-demo']);
 const ACTIVE_TAB_KEY = 'dukanos_active_tab_v1';
 const CACHE_KEY = 'dukanos_bootstrap_cache_v2';
+
+function DukaanSplashOverlay({ shopName }) {
+  return (
+    <div className="fixed inset-0 z-[90] bg-gradient-to-b from-[#315762] via-[#284952] to-[#1E3940] text-white flex flex-col items-center justify-between px-6 py-12 select-none">
+      <div className="text-[11px] font-bold tracking-widest uppercase text-[#FDBA74]/80">
+        Smart Kirana &amp; Grocery OS
+      </div>
+
+      <div className="flex flex-col items-center text-center space-y-5 max-w-xs w-full">
+        {/* Branded DukaanOS Emblem */}
+        <div className="relative">
+          <div className="w-24 h-24 rounded-3xl bg-[#24424B] shadow-2xl border border-white/15 flex items-center justify-center p-2">
+            <div className="w-full h-full rounded-2xl bg-[#E9631A] flex flex-col items-center justify-center relative overflow-hidden shadow-inner">
+              <div className="absolute top-1.5 inset-x-2.5 h-2 rounded-full bg-[#FDBA74]" />
+              <span className="text-4xl font-extrabold text-white mt-2 tracking-tight">D</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <h1 className="text-3xl font-extrabold tracking-tight text-white">
+            Dukaan<span className="text-[#FDBA74]">OS</span>
+          </h1>
+          <p className="text-xs text-white/75 font-medium">
+            {shopName || 'પટેલ કિરાણા સ્ટોર'} · Billing, Stock &amp; Udhar
+          </p>
+        </div>
+
+        {/* Animated App Loading Line */}
+        <div className="w-full max-w-[220px] space-y-2 pt-2">
+          <div className="h-1.5 w-full rounded-full bg-[#1B3138] overflow-hidden border border-white/10">
+            <div className="h-full w-3/4 rounded-full bg-gradient-to-r from-[#E9631A] via-[#FDBA74] to-[#E9631A] dukan-loading-bar" />
+          </div>
+          <div className="text-[11px] font-semibold text-white/70 tracking-wide">
+            App loading... સ્ટોર ડેટા લોડ થઈ રહ્યો છે
+          </div>
+        </div>
+      </div>
+
+      <div className="text-[10px] text-white/45 font-medium">
+        v2.1.0 · Secure Cloud Sync
+      </div>
+    </div>
+  );
+}
 
 function getInitialTab() {
   const hashTab = window.location.hash.replace(/^#\/?/, '').trim();
@@ -71,8 +116,14 @@ export default function App() {
   const [orders, setOrders] = useState(cached?.orders || []);
   const [expenses, setExpenses] = useState(cached?.expenses || []);
   const [initialLoading, setInitialLoading] = useState(!cached);
+  const [splashMinHold, setSplashMinHold] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [apiError, setApiError] = useState('');
+
+  useEffect(() => {
+    const t = setTimeout(() => setSplashMinHold(false), 950);
+    return () => clearTimeout(t);
+  }, []);
 
   const [latestSale, setLatestSale] = useState(null);
   const [expensesOpen, setExpensesOpen] = useState(false);
@@ -144,9 +195,11 @@ export default function App() {
   };
 
   const pendingOrdersCount = orders.filter((o) => ['new', 'accepted', 'packing'].includes(o.status)).length;
+  const showSplashScreen = splashMinHold || initialLoading;
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-[#EFEFEF] text-[#1B3138]">
+      {showSplashScreen && <DukaanSplashOverlay shopName={shop?.shop_name_gu} />}
       {/* Desktop Sidebar (#315762 Dark Slate) */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-[#315762] text-white justify-between p-4 shadow-xl z-30">
         <div className="space-y-5">

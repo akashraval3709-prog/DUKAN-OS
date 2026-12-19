@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import Customer, ShopProfile, UdharTransaction
 from ..schemas import CustomerCreate, CustomerOut, UdharPaymentRequest
+from ..security import lock_query
 from ..seed import make_avatar_svg
 
 router = APIRouter(prefix="/api/customers", tags=["Customers & Udhar"])
@@ -100,7 +101,7 @@ def get_udhar_ledger(customer_id: int, db: Session = Depends(get_db)):
 
 @router.post("/{customer_id}/udhar-pay")
 def record_udhar_payment(customer_id: int, payload: UdharPaymentRequest, db: Session = Depends(get_db)):
-    cust = db.query(Customer).filter(Customer.id == customer_id).first()
+    cust = lock_query(db.query(Customer).filter(Customer.id == customer_id)).first()
     if not cust:
         raise HTTPException(status_code=404, detail="Customer not found")
 

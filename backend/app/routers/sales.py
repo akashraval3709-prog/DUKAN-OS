@@ -1,6 +1,6 @@
 from decimal import Decimal
+import uuid
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import (
@@ -13,6 +13,7 @@ from ..models import (
     UdharTransaction,
 )
 from ..schemas import SaleCreate
+from ..security import lock_query
 from ..seed import make_avatar_svg
 from ..units import convert_to_base_qty, round_money
 
@@ -97,10 +98,11 @@ def create_sale(payload: SaleCreate, db: Session = Depends(get_db)):
     sale_items = []
     stock_deductions = []
 
-    prod_ids = list({item_in.product_id for item_in in payload.items})
+    prod_ids = sorted({item_in.product_id for item_in in payload.items})
     prods_map = {
-        p.id: p for p in db.query(Product).filter(Product.id.in_(prod_ids)).all()
+        p.id: p for p in lock_query(db.query(Product).filter(Product.id.in_(prod_ids))).all()
     } if prod_ids else {}
+    pending_stock_left = {pid: Decimal(str(p.stock_qty)) for pid, p in prods_map.items()}
 
     for item_in in payload.items:
         prod = prods_map.get(item_in.product_id)
@@ -112,12 +114,13 @@ def create_sale(payload: SaleCreate, db: Session = Depends(get_db)):
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
 
-        current_stock = Decimal(str(prod.stock_qty))
+        current_stock = pending_stock_left[prod.id]
         if current_stock < base_qty:
             raise HTTPException(
                 status_code=400,
                 detail=f"Insufficient stock for {prod.name_en} ({current_stock} {prod.base_unit} left)",
             )
+        pending_stock_left[prod.id] = current_stock - base_qty
 
         line_total = round_money(Decimal(str(prod.selling_price)) * base_qty)
         line_cost = round_money(Decimal(str(prod.purchase_price)) * base_qty)
@@ -139,11 +142,10 @@ def create_sale(payload: SaleCreate, db: Session = Depends(get_db)):
         )
         stock_deductions.append((prod, base_qty, item_in.qty_input, item_in.unit_input))
 
-    max_id = db.query(func.coalesce(func.max(Sale.id), 0)).scalar() or 0
-    bill_number = f"BILL-{1001 + int(max_id)}"
+    temp_bill_number = f"TMP-{uuid.uuid4().hex[:16]}"
 
     sale = Sale(
-        bill_number=bill_number,
+        bill_number=temp_bill_number,
         customer_id=customer.id if customer else None,
         customer_name=customer.name if customer else (payload.customer_name or "Walk-in Customer"),
         customer_phone=customer.phone if customer else payload.customer_phone,
@@ -155,6 +157,8 @@ def create_sale(payload: SaleCreate, db: Session = Depends(get_db)):
     sale.items = sale_items
     db.add(sale)
     db.flush()
+    bill_number = f"BILL-{1000 + int(sale.id)}"
+    sale.bill_number = bill_number
 
     for prod, base_qty, q_in, u_in in stock_deductions:
         prod.stock_qty = Decimal(str(prod.stock_qty)) - base_qty

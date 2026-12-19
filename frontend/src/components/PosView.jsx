@@ -310,6 +310,12 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
   }, [scanCode, products]);
 
   const handleConfirmPayment = async ({ payment_method, payment_details }) => {
+    if (cart.length === 0) return;
+    const invalidItem = cart.find((c) => !Number.isFinite(Number(c.qty_input)) || Number(c.qty_input) <= 0);
+    if (invalidItem) {
+      setError(`Enter a valid quantity > 0 for ${invalidItem.product.name_en}`);
+      return;
+    }
     setError('');
     setSubmitting(true);
     try {

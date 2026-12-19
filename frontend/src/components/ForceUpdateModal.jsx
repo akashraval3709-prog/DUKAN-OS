@@ -14,6 +14,11 @@ export default function ForceUpdateModal({ currentVersionCode, appVersion }) {
 
   if (!needsUpdate) return null;
 
+  const safeDownloadUrl =
+    typeof appVersion.download_url === 'string' && appVersion.download_url.startsWith('https://')
+      ? appVersion.download_url
+      : 'https://dukan-os.pages.dev/DukaanOS.apk';
+
   return (
     <div className="fixed inset-0 z-[100] bg-[#315762] flex items-center justify-center p-5 select-none">
       <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#E2E6E8] text-center space-y-4">
@@ -50,9 +55,9 @@ export default function ForceUpdateModal({ currentVersionCode, appVersion }) {
         </div>
 
         <a
-          href={appVersion.download_url}
+          href={safeDownloadUrl}
           target="_blank"
-          rel="noreferrer"
+          rel="noopener noreferrer"
           className="w-full py-3.5 rounded-2xl bg-[#E9631A] hover:bg-[#D35412] text-white text-sm font-extrabold shadow-md inline-flex items-center justify-center gap-2 transition"
         >
           <Download className="w-4 h-4" />

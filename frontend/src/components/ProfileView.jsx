@@ -17,6 +17,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
   );
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
+  const [errMsg, setErrMsg] = useState('');
 
   useEffect(() => {
     if (shop) setForm(shop);
@@ -26,6 +27,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
     e.preventDefault();
     setSaving(true);
     setSavedMsg('');
+    setErrMsg('');
     try {
       await api.updateShop({
         ...form,
@@ -34,18 +36,31 @@ export default function ProfileView({ shop, health, products = [], customers = [
       await onRefresh();
       setSavedMsg('Shop profile updated!');
       setTimeout(() => setSavedMsg(''), 2500);
+    } catch (err) {
+      setErrMsg(err.message || 'Could not update shop profile.');
     } finally {
       setSaving(false);
     }
   };
 
   const handleResetDemo = async () => {
+    if (
+      !window.confirm(
+        'Reset all sales, customers, orders & expenses back to ₹0 (keeping the 36 grocery items)?'
+      )
+    ) {
+      return;
+    }
     setSaving(true);
+    setErrMsg('');
+    setSavedMsg('');
     try {
       await api.resetDemo();
       await onRefresh();
       setSavedMsg('All accounts & sales reset to 0 with 36 grocery items!');
       setTimeout(() => setSavedMsg(''), 3000);
+    } catch (err) {
+      setErrMsg(err.message || 'Reset failed.');
     } finally {
       setSaving(false);
     }
@@ -133,6 +148,12 @@ export default function ProfileView({ shop, health, products = [], customers = [
           {savedMsg && (
             <div className="p-2.5 rounded-xl bg-[#ECFDF5] text-[#15803D] font-bold flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4" /> {savedMsg}
+            </div>
+          )}
+
+          {errMsg && (
+            <div className="p-2.5 rounded-xl bg-[#FEF2F2] text-[#DC2626] font-bold">
+              {errMsg}
             </div>
           )}
 

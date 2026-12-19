@@ -115,12 +115,18 @@ export default function ReceiptModal({ sale, onClose }) {
 
   const handlePrintThermal = () => {
     if (!billImg?.dataUrl) return;
-    const win = window.open('', '_blank', 'width=420,height=700');
+    const win = window.open('', '_blank', 'width=420,height=700,noopener,noreferrer');
     if (!win) return;
-    win.document.write(
-      `<!doctype html><html><head><title>${sale.bill_number}</title><style>body{margin:0;display:flex;justify-content:center;padding:12px;background:#fff}img{max-width:380px;width:100%;height:auto}@media print{body{padding:0}}</style></head><body><img src="${billImg.dataUrl}" onload="window.print()" /></body></html>`
-    );
-    win.document.close();
+    const doc = win.document;
+    doc.open();
+    doc.write('<!doctype html><html><head><meta charset="utf-8"><title></title><style>body{margin:0;display:flex;justify-content:center;padding:12px;background:#fff}img{max-width:380px;width:100%;height:auto}@media print{body{padding:0}}</style></head><body></body></html>');
+    doc.close();
+    doc.title = String(sale.bill_number || 'DukaanOS Bill');
+    const img = doc.createElement('img');
+    img.src = billImg.dataUrl;
+    img.alt = 'DukaanOS Receipt';
+    img.onload = () => win.print();
+    doc.body.appendChild(img);
   };
 
   return (

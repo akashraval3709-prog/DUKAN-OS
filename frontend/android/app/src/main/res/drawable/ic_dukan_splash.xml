@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <!-- Android 12+ splash icons clip inside a circle of ~192dp diameter -->
+    <path
+        android:fillColor="#24424B"
+        android:pathData="M96,92h96c15.46,0 28,12.54 28,28v76c0,15.46 -12.54,28 -28,28H96c-15.46,0 -28,-12.54 -28,-28v-76c0,-15.46 12.54,-28 28,-28z" />
+    <path
+        android:fillColor="#E9631A"
+        android:pathData="M96,86h96c15.46,0 28,12.54 28,28v74c0,15.46 -12.54,28 -28,28H96c-15.46,0 -28,-12.54 -28,-28v-74c0,-15.46 12.54,-28 28,-28z" />
+    <path
+        android:fillColor="#FDBA74"
+        android:pathData="M92,108h104l-7,15H99l-7,-15z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M114,132h28c22,0 37,13.5 37,33s-15,33 -37,33h-28V132zM131,146v38h11c12.5,0 20.5,-7 20.5,-19s-8,-19 -20.5,-19h-11z" />
+</vector>

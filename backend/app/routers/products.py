@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import Product, StockMovement
 from ..schemas import ProductCreate, ProductOut, ProductUpdate, StockInRequest
+from ..security import lock_query
 from ..units import convert_to_base_qty
 
 router = APIRouter(prefix="/api/products", tags=["Products & Inventory"])
@@ -93,7 +94,7 @@ def update_product(product_id: int, payload: ProductUpdate, db: Session = Depend
 
 @router.post("/{product_id}/stock-in", response_model=ProductOut)
 def add_stock(product_id: int, payload: StockInRequest, db: Session = Depends(get_db)):
-    prod = db.query(Product).filter(Product.id == product_id).first()
+    prod = lock_query(db.query(Product).filter(Product.id == product_id)).first()
     if not prod:
         raise HTTPException(status_code=404, detail="Product not found")
 

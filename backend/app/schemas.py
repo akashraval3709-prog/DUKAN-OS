@@ -1,6 +1,40 @@
 from datetime import datetime
+import math
+import re
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+from .security import validate_apk_download_url
+
+PHONE_RE = re.compile(r"^[0-9+\-\s()]{8,24}$")
+UPI_RE = re.compile(r"^[a-zA-Z0-9._\-]{2,64}@[a-zA-Z0-9.\-]{2,32}$")
+SAFE_HTTP_OR_DATA_IMG = re.compile(
+    r"^(https://[^\s\"'<>]{3,2000}|http://(localhost|127\.0\.0\.1)[:/][^\s\"'<>]{1,500}|data:image/(png|jpeg|jpg|webp|svg\+xml);(base64|utf8),.+)$",
+    re.IGNORECASE | re.DOTALL,
+)
+DANGEROUS_SVG_PATTERNS = re.compile(r"(<script|javascript:|vbscript:|onload=|onerror=|onclick=)", re.IGNORECASE)
+
+
+def _ensure_finite(value: Optional[float], max_val: float = 10_000_000.0) -> Optional[float]:
+    if value is None:
+        return None
+    if not math.isfinite(value) or value > max_val:
+        raise ValueError(f"Numeric value must be finite and <= {max_val}")
+    return value
+
+
+def _ensure_safe_image(value: Optional[str]) -> Optional[str]:
+    if value is None:
+        return None
+    clean = value.strip()
+    if not clean:
+        return None
+    if len(clean) > 150_000:
+        raise ValueError("Image payload too large (max 150 KB)")
+    if not SAFE_HTTP_OR_DATA_IMG.match(clean):
+        raise ValueError("Invalid avatar/photo URL or image data URI")
+    if DANGEROUS_SVG_PATTERNS.search(clean):
+        raise ValueError("Unsafe script/event content inside image URL")
+    return clean
 
 
 class ShopProfileOut(BaseModel):
@@ -17,13 +51,34 @@ class ShopProfileOut(BaseModel):
 
 
 class ShopProfileUpdate(BaseModel):
-    shop_name_gu: str
-    shop_name_en: str
-    owner_name: str
-    phone: str
-    address: str
-    upi_id: str
-    monthly_fixed_expense: float = Field(ge=0)
+    shop_name_gu: str = Field(min_length=1, max_length=120)
+    shop_name_en: str = Field(min_length=1, max_length=120)
+    owner_name: str = Field(min_length=1, max_length=120)
+    phone: str = Field(min_length=8, max_length=24)
+    address: str = Field(min_length=2, max_length=255)
+    upi_id: str = Field(min_length=5, max_length=100)
+    monthly_fixed_expense: float = Field(ge=0, le=10_000_000)
+
+    @field_validator("phone")
+    @classmethod
+    def check_phone(cls, v: str) -> str:
+        clean = v.strip()
+        if not PHONE_RE.match(clean):
+            raise ValueError("Invalid shop phone format")
+        return clean
+
+    @field_validator("upi_id")
+    @classmethod
+    def check_upi(cls, v: str) -> str:
+        clean = v.strip()
+        if not UPI_RE.match(clean):
+            raise ValueError("Invalid UPI ID format (expected handle@bank)")
+        return clean
+
+    @field_validator("monthly_fixed_expense")
+    @classmethod
+    def check_finite_exp(cls, v: float) -> float:
+        return _ensure_finite(v)
 
 
 class ProductCreate(BaseModel):
@@ -31,28 +86,43 @@ class ProductCreate(BaseModel):
     name_en: str = Field(min_length=1, max_length=160)
     category: str = Field(min_length=1, max_length=80)
     base_unit: str = Field(pattern="^(kg|litre|piece|packet)$")
-    selling_price: float = Field(gt=0)
-    purchase_price: float = Field(ge=0)
-    stock_qty: float = Field(ge=0)
-    min_stock_alert: float = Field(ge=0, default=5)
-    emoji: str = "🛒"
+    selling_price: float = Field(gt=0, le=1_000_000)
+    purchase_price: float = Field(ge=0, le=1_000_000)
+    stock_qty: float = Field(ge=0, le=100_000)
+    min_stock_alert: float = Field(ge=0, le=100_000, default=5)
+    emoji: str = Field(default="🛒", max_length=16)
+
+    @field_validator("selling_price", "purchase_price", "stock_qty", "min_stock_alert")
+    @classmethod
+    def check_finite(cls, v: float) -> float:
+        return _ensure_finite(v, 1_000_000.0)
 
 
 class ProductUpdate(BaseModel):
-    name_gu: Optional[str] = None
-    name_en: Optional[str] = None
-    category: Optional[str] = None
-    selling_price: Optional[float] = Field(default=None, gt=0)
-    purchase_price: Optional[float] = Field(default=None, ge=0)
-    min_stock_alert: Optional[float] = Field(default=None, ge=0)
-    emoji: Optional[str] = None
+    name_gu: Optional[str] = Field(default=None, min_length=1, max_length=160)
+    name_en: Optional[str] = Field(default=None, min_length=1, max_length=160)
+    category: Optional[str] = Field(default=None, min_length=1, max_length=80)
+    selling_price: Optional[float] = Field(default=None, gt=0, le=1_000_000)
+    purchase_price: Optional[float] = Field(default=None, ge=0, le=1_000_000)
+    min_stock_alert: Optional[float] = Field(default=None, ge=0, le=100_000)
+    emoji: Optional[str] = Field(default=None, max_length=16)
+
+    @field_validator("selling_price", "purchase_price", "min_stock_alert")
+    @classmethod
+    def check_finite(cls, v: Optional[float]) -> Optional[float]:
+        return _ensure_finite(v, 1_000_000.0)
 
 
 class StockInRequest(BaseModel):
-    qty: float = Field(gt=0)
-    unit: str
-    purchase_price: Optional[float] = Field(default=None, ge=0)
-    note: Optional[str] = "New stock arrival"
+    qty: float = Field(gt=0, le=100_000)
+    unit: str = Field(min_length=1, max_length=16)
+    purchase_price: Optional[float] = Field(default=None, ge=0, le=1_000_000)
+    note: Optional[str] = Field(default="New stock arrival", max_length=255)
+
+    @field_validator("qty", "purchase_price")
+    @classmethod
+    def check_finite(cls, v: Optional[float]) -> Optional[float]:
+        return _ensure_finite(v, 1_000_000.0)
 
 
 class ProductOut(BaseModel):
@@ -72,9 +142,22 @@ class ProductOut(BaseModel):
 
 class CustomerCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
-    phone: str = Field(min_length=8, max_length=32)
+    phone: str = Field(min_length=8, max_length=24)
     customer_type: str = Field(default="new", pattern="^(old|regular|new)$")
     avatar_url: Optional[str] = None
+
+    @field_validator("phone")
+    @classmethod
+    def check_phone(cls, v: str) -> str:
+        clean = v.strip()
+        if not PHONE_RE.match(clean):
+            raise ValueError("Invalid mobile number format")
+        return clean
+
+    @field_validator("avatar_url")
+    @classmethod
+    def check_avatar(cls, v: Optional[str]) -> Optional[str]:
+        return _ensure_safe_image(v)
 
 
 class CustomerOut(BaseModel):
@@ -92,32 +175,72 @@ class CustomerOut(BaseModel):
 
 
 class UdharPaymentRequest(BaseModel):
-    amount: float = Field(gt=0)
-    note: Optional[str] = "Cash/UPI Udhar Payment Received"
+    amount: float = Field(gt=0, le=10_000_000)
+    note: Optional[str] = Field(default="Cash/UPI Udhar Payment Received", max_length=255)
+
+    @field_validator("amount")
+    @classmethod
+    def check_finite(cls, v: float) -> float:
+        return _ensure_finite(v)
 
 
 class SaleItemInput(BaseModel):
-    product_id: int
-    qty_input: float = Field(gt=0)
-    unit_input: str
+    product_id: int = Field(ge=1)
+    qty_input: float = Field(gt=0, le=100_000)
+    unit_input: str = Field(min_length=1, max_length=16)
+
+    @field_validator("qty_input")
+    @classmethod
+    def check_finite(cls, v: float) -> float:
+        return _ensure_finite(v, 100_000.0)
 
 
 class SaleCreate(BaseModel):
-    customer_id: Optional[int] = None
-    customer_name: Optional[str] = None
-    customer_phone: Optional[str] = None
+    customer_id: Optional[int] = Field(default=None, ge=1)
+    customer_name: Optional[str] = Field(default=None, max_length=120)
+    customer_phone: Optional[str] = Field(default=None, max_length=24)
     payment_method: str = Field(pattern="^(cash|upi|card|udhar)$")
     payment_details: Optional[Dict[str, Any]] = None
-    items: List[SaleItemInput] = Field(min_length=1)
+    items: List[SaleItemInput] = Field(min_length=1, max_length=100)
+
+    @field_validator("customer_phone")
+    @classmethod
+    def check_phone(cls, v: Optional[str]) -> Optional[str]:
+        if v is None or not v.strip():
+            return None
+        clean = v.strip()
+        if not PHONE_RE.match(clean):
+            raise ValueError("Invalid customer phone format")
+        return clean
+
+    @field_validator("payment_details")
+    @classmethod
+    def check_payment_details_size(cls, v: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        if v is not None and len(str(v)) > 4096:
+            raise ValueError("payment_details too large")
+        return v
 
 
 class OrderCreate(BaseModel):
-    customer_id: Optional[int] = None
+    customer_id: Optional[int] = Field(default=None, ge=1)
     customer_name: str = Field(min_length=1, max_length=120)
-    customer_phone: str = Field(min_length=8, max_length=32)
+    customer_phone: str = Field(min_length=8, max_length=24)
     customer_photo: Optional[str] = None
-    pickup_note: Optional[str] = "Self Pickup"
-    items: List[SaleItemInput] = Field(min_length=1)
+    pickup_note: Optional[str] = Field(default="Self Pickup", max_length=255)
+    items: List[SaleItemInput] = Field(min_length=1, max_length=100)
+
+    @field_validator("customer_phone")
+    @classmethod
+    def check_phone(cls, v: str) -> str:
+        clean = v.strip()
+        if not PHONE_RE.match(clean):
+            raise ValueError("Invalid mobile number format")
+        return clean
+
+    @field_validator("customer_photo")
+    @classmethod
+    def check_photo(cls, v: Optional[str]) -> Optional[str]:
+        return _ensure_safe_image(v)
 
 
 class OrderStatusUpdate(BaseModel):
@@ -128,12 +251,24 @@ class OrderCompletePaymentRequest(BaseModel):
     payment_method: str = Field(pattern="^(cash|upi|card|udhar)$")
     payment_details: Optional[Dict[str, Any]] = None
 
+    @field_validator("payment_details")
+    @classmethod
+    def check_payment_details_size(cls, v: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        if v is not None and len(str(v)) > 4096:
+            raise ValueError("payment_details too large")
+        return v
+
 
 class ExpenseCreate(BaseModel):
     title: str = Field(min_length=1, max_length=160)
     category: str = Field(default="Other", max_length=64)
-    amount: float = Field(gt=0)
-    note: Optional[str] = None
+    amount: float = Field(gt=0, le=10_000_000)
+    note: Optional[str] = Field(default=None, max_length=255)
+
+    @field_validator("amount")
+    @classmethod
+    def check_finite(cls, v: float) -> float:
+        return _ensure_finite(v)
 
 
 class ExpenseOut(BaseModel):
@@ -157,9 +292,14 @@ class AppVersionOut(BaseModel):
 
 
 class AppVersionUpdate(BaseModel):
-    latest_version_code: int = Field(ge=1)
-    min_supported_version_code: int = Field(ge=1)
+    latest_version_code: int = Field(ge=1, le=999999)
+    min_supported_version_code: int = Field(ge=1, le=999999)
     latest_version_name: str = Field(min_length=1, max_length=32)
     force_update: bool = True
-    download_url: str = Field(min_length=5, max_length=500)
+    download_url: str = Field(min_length=10, max_length=500)
     release_notes: str = Field(min_length=1, max_length=500)
+
+    @field_validator("download_url")
+    @classmethod
+    def check_url(cls, v: str) -> str:
+        return validate_apk_download_url(v)

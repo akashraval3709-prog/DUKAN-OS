@@ -1,10 +1,11 @@
 from decimal import Decimal
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from ..database import get_db, IS_SQLITE
 from ..models import AppVersionConfig, ShopProfile
 from ..schemas import AppVersionOut, AppVersionUpdate, ShopProfileOut, ShopProfileUpdate
-from ..seed import seed_database
+from ..security import require_admin_key, verify_reset_request
+from ..seed import CURRENT_APK_VERSION_CODE, CURRENT_APK_VERSION_NAME, seed_database
 
 router = APIRouter(prefix="/api/shop", tags=["Shop & Demo"])
 
@@ -13,12 +14,15 @@ def get_or_init_app_version(db: Session) -> AppVersionConfig:
     cfg = db.query(AppVersionConfig).first()
     if not cfg:
         cfg = AppVersionConfig(
-            latest_version_code=2,
-            min_supported_version_code=2,
-            latest_version_name="2.0.0",
+            latest_version_code=CURRENT_APK_VERSION_CODE,
+            min_supported_version_code=CURRENT_APK_VERSION_CODE,
+            latest_version_name=CURRENT_APK_VERSION_NAME,
             force_update=1,
             download_url="https://dukan-os.pages.dev/DukaanOS.apk",
-            release_notes="Multi-item Voice Billing, Premium DukaanOS Logo & Forced Update Support",
+            release_notes=(
+                "Security hardening, branded DukaanOS launch & loading screen, "
+                "race-safe stock/billing & multi-item voice billing."
+            ),
         )
         db.add(cfg)
         db.commit()
@@ -39,8 +43,13 @@ def get_app_version(db: Session = Depends(get_db)):
     }
 
 
-@router.put("/app-version", response_model=AppVersionOut)
+@router.put("/app-version", response_model=AppVersionOut, dependencies=[Depends(require_admin_key)])
 def update_app_version(payload: AppVersionUpdate, db: Session = Depends(get_db)):
+    if payload.min_supported_version_code > payload.latest_version_code:
+        raise HTTPException(
+            status_code=400,
+            detail="min_supported_version_code cannot exceed latest_version_code",
+        )
     cfg = get_or_init_app_version(db)
     cfg.latest_version_code = payload.latest_version_code
     cfg.min_supported_version_code = payload.min_supported_version_code
@@ -93,6 +102,7 @@ def health_check():
 
 
 @router.post("/demo-reset")
-def reset_demo_data(db: Session = Depends(get_db)):
+def reset_demo_data(request: Request, db: Session = Depends(get_db)):
+    verify_reset_request(request)
     seed_database(db, force=True)
     return {"status": "reset_complete"}

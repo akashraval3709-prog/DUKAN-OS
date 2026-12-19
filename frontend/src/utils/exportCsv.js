@@ -1,6 +1,10 @@
 export function downloadCsv(filename, headers, rows) {
   const escapeCell = (val) => {
-    const str = String(val ?? '');
+    let str = String(val ?? '');
+    // Neutralize Excel/Sheets CSV formula injection (=, +, @, tab, CR, or negative non-number strings)
+    if (/^[=+\t\r@]/.test(str) || (/^-/.test(str) && Number.isNaN(Number(str)))) {
+      str = `'${str}`;
+    }
     if (str.includes(',') || str.includes('"') || str.includes('\n')) {
       return `"${str.replace(/"/g, '""')}"`;
     }

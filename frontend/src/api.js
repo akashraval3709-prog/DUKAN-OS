@@ -1,13 +1,28 @@
 const BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const REQUEST_TIMEOUT_MS = 25000;
 
 async function request(path, options = {}) {
-  const res = await fetch(`${BASE_URL}${path}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
-    ...options,
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  let res;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, {
+      signal: controller.signal,
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options.headers || {}),
+      },
+    });
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      throw new Error('Server took too long to respond. Please check connection and retry.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+  }
 
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
@@ -30,7 +45,11 @@ export const api = {
   getAppVersion: () => request('/api/shop/app-version'),
   getShop: () => request('/api/shop'),
   updateShop: (body) => request('/api/shop', { method: 'PUT', body: JSON.stringify(body) }),
-  resetDemo: () => request('/api/shop/demo-reset', { method: 'POST' }),
+  resetDemo: () =>
+    request('/api/shop/demo-reset', {
+      method: 'POST',
+      headers: { 'X-DukaanOS-Confirm': 'reset' },
+    }),
 
   getDashboard: () => request('/api/dashboard'),
   getAnalytics: () => request('/api/dashboard/analytics'),

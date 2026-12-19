@@ -1,7 +1,9 @@
 from decimal import Decimal
+import html
 import urllib.parse
 from sqlalchemy.orm import Session
 from .models import (
+    AppVersionConfig,
     Customer,
     CustomerOrder,
     Expense,
@@ -15,6 +17,7 @@ from .models import (
 
 
 def make_avatar_svg(initials: str, bg: str, ring: str, shirt: str) -> str:
+    safe_initials = html.escape((initials or "CU")[:4])
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">'
         f'<rect width="120" height="120" rx="60" fill="{bg}"/>'
@@ -25,13 +28,45 @@ def make_avatar_svg(initials: str, bg: str, ring: str, shirt: str) -> str:
         f'<circle cx="67" cy="45" r="2.2" fill="#2A2421"/>'
         f'<path d="M53 54c4 4 10 4 14 0" stroke="#9C563C" stroke-width="2.2" fill="none" stroke-linecap="round"/>'
         f'<rect x="74" y="78" width="38" height="22" rx="11" fill="{ring}"/>'
-        f'<text x="93" y="93" font-family="sans-serif" font-size="11" font-weight="bold" fill="#FFFFFF" text-anchor="middle">{initials}</text>'
+        f'<text x="93" y="93" font-family="sans-serif" font-size="11" font-weight="bold" fill="#FFFFFF" text-anchor="middle">{safe_initials}</text>'
         f'</svg>'
     )
     return "data:image/svg+xml;utf8," + urllib.parse.quote(svg)
 
 
+CURRENT_APK_VERSION_CODE = 3
+CURRENT_APK_VERSION_NAME = "2.1.0"
+
+
+def ensure_app_version_current(db: Session):
+    cfg = db.query(AppVersionConfig).first()
+    notes = (
+        "Security hardening, branded DukaanOS launch & loading screen, "
+        "race-safe stock/billing & multi-item voice billing."
+    )
+    if not cfg:
+        cfg = AppVersionConfig(
+            latest_version_code=CURRENT_APK_VERSION_CODE,
+            min_supported_version_code=CURRENT_APK_VERSION_CODE,
+            latest_version_name=CURRENT_APK_VERSION_NAME,
+            force_update=1,
+            download_url="https://dukan-os.pages.dev/DukaanOS.apk",
+            release_notes=notes,
+        )
+        db.add(cfg)
+        db.commit()
+    elif cfg.latest_version_code < CURRENT_APK_VERSION_CODE:
+        cfg.latest_version_code = CURRENT_APK_VERSION_CODE
+        cfg.min_supported_version_code = CURRENT_APK_VERSION_CODE
+        cfg.latest_version_name = CURRENT_APK_VERSION_NAME
+        cfg.force_update = 1
+        cfg.download_url = "https://dukan-os.pages.dev/DukaanOS.apk"
+        cfg.release_notes = notes
+        db.commit()
+
+
 def seed_database(db: Session, force: bool = False):
+    ensure_app_version_current(db)
     if not force and db.query(ShopProfile).first() is not None:
         return
 

@@ -1,6 +1,6 @@
 from decimal import Decimal
+import uuid
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import (
@@ -14,6 +14,7 @@ from ..models import (
     UdharTransaction,
 )
 from ..schemas import OrderCompletePaymentRequest, OrderCreate, OrderStatusUpdate
+from ..security import lock_query
 from ..seed import make_avatar_svg
 from ..units import convert_to_base_qty, round_money
 from .sales import _format_sale
@@ -38,11 +39,13 @@ def _format_order(o: CustomerOrder) -> dict:
     }
 
 
-def _load_products_map(db: Session, product_ids: list[int]) -> dict[int, Product]:
+def _load_products_map(db: Session, product_ids: list[int], lock: bool = False) -> dict[int, Product]:
     if not product_ids:
         return {}
-    rows = db.query(Product).filter(Product.id.in_(list(set(product_ids)))).all()
-    return {p.id: p for p in rows}
+    q = db.query(Product).filter(Product.id.in_(sorted(set(product_ids))))
+    if lock:
+        q = lock_query(q)
+    return {p.id: p for p in q.all()}
 
 
 def _deduct_order_stock(db: Session, order: CustomerOrder, prods_map: dict[int, Product]):
@@ -99,6 +102,7 @@ def create_order(payload: OrderCreate, db: Session = Depends(get_db)):
         db.flush()
 
     prods_map = _load_products_map(db, [item_in.product_id for item_in in payload.items])
+    pending_stock_left = {pid: Decimal(str(p.stock_qty)) for pid, p in prods_map.items()}
     order_items = []
     total_amount = Decimal("0.00")
 
@@ -112,11 +116,12 @@ def create_order(payload: OrderCreate, db: Session = Depends(get_db)):
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
 
-        if Decimal(str(prod.stock_qty)) < base_qty:
+        if pending_stock_left[prod.id] < base_qty:
             raise HTTPException(
                 status_code=400,
                 detail=f"Not enough stock for {prod.name_en}",
             )
+        pending_stock_left[prod.id] -= base_qty
 
         line_total = round_money(Decimal(str(prod.selling_price)) * base_qty)
         total_amount += line_total
@@ -133,11 +138,8 @@ def create_order(payload: OrderCreate, db: Session = Depends(get_db)):
             }
         )
 
-    max_id = db.query(func.coalesce(func.max(CustomerOrder.id), 0)).scalar() or 0
-    order_number = f"ORD-{501 + int(max_id)}"
-
     order = CustomerOrder(
-        order_number=order_number,
+        order_number=f"TMP-{uuid.uuid4().hex[:16]}",
         customer_id=customer.id,
         customer_name=customer.name,
         customer_phone=customer.phone,
@@ -149,6 +151,8 @@ def create_order(payload: OrderCreate, db: Session = Depends(get_db)):
         stock_deducted=0,
     )
     db.add(order)
+    db.flush()
+    order.order_number = f"ORD-{500 + int(order.id)}"
     db.commit()
     db.refresh(order)
     return _format_order(order)
@@ -156,13 +160,15 @@ def create_order(payload: OrderCreate, db: Session = Depends(get_db)):
 
 @router.patch("/{order_id}/status")
 def update_order_status(order_id: int, payload: OrderStatusUpdate, db: Session = Depends(get_db)):
-    order = db.query(CustomerOrder).filter(CustomerOrder.id == order_id).first()
+    order = lock_query(db.query(CustomerOrder).filter(CustomerOrder.id == order_id)).first()
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
+    if order.status == "completed" and payload.status != "completed":
+        raise HTTPException(status_code=400, detail="Completed order cannot be reverted")
 
     new_status = payload.status
     prod_ids = [line["product_id"] for line in (order.items or []) if line.get("product_id")]
-    prods_map = _load_products_map(db, prod_ids)
+    prods_map = _load_products_map(db, prod_ids, lock=True)
 
     if new_status in ("packing", "ready", "completed") and not order.stock_deducted:
         _deduct_order_stock(db, order, prods_map)
@@ -196,15 +202,17 @@ def complete_order_with_payment(
     payload: OrderCompletePaymentRequest,
     db: Session = Depends(get_db),
 ):
-    order = db.query(CustomerOrder).filter(CustomerOrder.id == order_id).first()
+    order = lock_query(db.query(CustomerOrder).filter(CustomerOrder.id == order_id)).first()
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     if order.status == "completed":
         raise HTTPException(status_code=400, detail="Order is already completed and billed")
+    if order.status == "cancelled":
+        raise HTTPException(status_code=400, detail="Cancelled order cannot be billed")
 
     shop = db.query(ShopProfile).first()
     prod_ids = [line["product_id"] for line in (order.items or []) if line.get("product_id")]
-    prods_map = _load_products_map(db, prod_ids)
+    prods_map = _load_products_map(db, prod_ids, lock=True)
 
     if not order.stock_deducted:
         _deduct_order_stock(db, order, prods_map)
@@ -256,11 +264,8 @@ def complete_order_with_payment(
             )
         )
 
-    max_id = db.query(func.coalesce(func.max(Sale.id), 0)).scalar() or 0
-    bill_number = f"BILL-{1001 + int(max_id)}"
-
     sale = Sale(
-        bill_number=bill_number,
+        bill_number=f"TMP-{uuid.uuid4().hex[:16]}",
         customer_id=customer.id if customer else None,
         customer_name=customer.name if customer else order.customer_name,
         customer_phone=customer.phone if customer else order.customer_phone,
@@ -272,6 +277,8 @@ def complete_order_with_payment(
     sale.items = sale_items
     db.add(sale)
     db.flush()
+    bill_number = f"BILL-{1000 + int(sale.id)}"
+    sale.bill_number = bill_number
 
     if customer:
         customer.total_spent = Decimal(str(customer.total_spent)) + sale.total_amount

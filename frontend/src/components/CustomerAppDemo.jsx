@@ -109,10 +109,19 @@ export default function CustomerAppDemo({ shop, products, customers, orders = []
   const handlePlaceOrder = async (e) => {
     e.preventDefault();
     if (cart.length === 0) return;
+    const invalidItem = cart.find((c) => !Number.isFinite(Number(c.qty_input)) || Number(c.qty_input) <= 0);
+    if (invalidItem) {
+      setError(`Enter a valid quantity > 0 for ${invalidItem.product.name_en}`);
+      return;
+    }
     const cName = selectedCustomer ? selectedCustomer.name : customName.trim();
     const cPhone = selectedCustomer ? selectedCustomer.phone : customPhone.trim();
     if (!cName || !cPhone) {
       setError('Please select a customer or enter name & mobile number');
+      return;
+    }
+    if (cPhone.replace(/[^0-9]/g, '').length < 8) {
+      setError('Enter a valid mobile number (at least 8 digits)');
       return;
     }
 
