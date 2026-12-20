@@ -1,0 +1,64 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Set up Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install frontend dependencies & build web bundle
+        working-directory: frontend
+        env:
+          VITE_API_URL: https://dukaanos-api.onrender.com
+          VITE_APP_VERSION_CODE: '8'
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+
+      - name: Setup Gradle permissions & accept SDK licenses
+        working-directory: frontend/android
+        run: |
+          chmod +x gradlew
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+
+      - name: Build Debug APK
+        working-directory: frontend/android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Verify APK output
+        run: |
+          ls -lh frontend/android/app/build/outputs/apk/debug/app-debug.apk
+          cp frontend/android/app/build/outputs/apk/debug/app-debug.apk DukaanOS-v2.5.0.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DukaanOS-v2.5.0-apk
+          path: DukaanOS-v2.5.0.apk
+          retention-days: 14

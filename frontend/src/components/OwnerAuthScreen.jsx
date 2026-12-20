@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { Download, Eye, EyeOff, Lock, ShieldCheck, Store } from 'lucide-react';
 import { api, setAuthToken } from '../api';
+import { LanguageToggle, useLang } from '../i18n/LanguageContext';
 
 export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
+  const { t } = useLang();
   const isSetup = authStatus && !authStatus.configured;
   const [username, setUsername] = useState(authStatus?.username || 'admin');
   const [password, setPassword] = useState('');
@@ -43,6 +45,9 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
 
   return (
     <div className="min-h-screen bg-[#F4F6F8] flex flex-col items-center justify-center p-4">
+      <div className="mb-3">
+        <LanguageToggle variant="light" />
+      </div>
       <div className="w-full max-w-sm surface-card overflow-hidden shadow-lg">
         {/* Clean Shop-Branded Header */}
         <div className="px-6 py-6 text-white text-center space-y-2.5" style={{ backgroundColor: themeColor }}>
@@ -60,7 +65,7 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
               {authStatus?.shop_name_gu || 'DukaanOS'}
             </h1>
             <p className="text-xs text-white/75 mt-0.5">
-              {isSetup ? 'First-time Shopkeeper Security Setup' : 'Shopkeeper Admin Sign In'}
+              {isSetup ? t('authSetupTitle') : t('authLoginTitle')}
             </p>
           </div>
         </div>
@@ -70,7 +75,7 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
             <div className="p-3 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] text-[11px] leading-relaxed flex items-start gap-2">
               <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                Create your shopkeeper username &amp; password/PIN once. After this, nobody can open the dashboard via direct URL without signing in.
+                {t('authSetupInfo')}
               </span>
             </div>
           )}
@@ -82,7 +87,7 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
           )}
 
           <div>
-            <label className="font-semibold text-[#5B6B73]">Username</label>
+            <label className="font-semibold text-[#5B6B73]">{t('username')}</label>
             <input
               type="text"
               required
@@ -96,7 +101,7 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
 
           <div>
             <label className="font-semibold text-[#5B6B73]">
-              {isSetup ? 'Create Password / PIN (min 4 chars)' : 'Password / PIN'}
+              {isSetup ? t('createPasswordPin') : t('passwordPin')}
             </label>
             <div className="relative mt-1">
               <input
@@ -122,7 +127,7 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
 
           {isSetup && (
             <div>
-              <label className="font-semibold text-[#5B6B73]">Confirm Password / PIN</label>
+              <label className="font-semibold text-[#5B6B73]">{t('confirmPasswordPin')}</label>
               <input
                 type={showPass ? 'text' : 'password'}
                 required
@@ -147,17 +152,17 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
                   ? 'Saving...'
                   : 'Signing in...'
                 : isSetup
-                ? 'Lock Dashboard & Enter'
-                : 'Sign In to Dashboard'}
+                ? t('lockEnterBtn')
+                : t('signInBtn')}
             </span>
           </button>
 
           <div className="pt-3 border-t border-[#EDF0F2] flex items-center justify-between text-[11px] text-[#5B6B73]">
             <a href="/shop" className="inline-flex items-center gap-1 hover:text-[#0F1F24] font-medium">
-              <Store className="w-3.5 h-3.5" /> Customer Store
+              <Store className="w-3.5 h-3.5" /> {t('customerStore')}
             </a>
             <a href="/DukaanOS.apk" download className="inline-flex items-center gap-1 hover:text-[#0F1F24] font-medium">
-              <Download className="w-3.5 h-3.5" /> Android APK
+              <Download className="w-3.5 h-3.5" /> {t('downloadApk')}
             </a>
           </div>
         </form>

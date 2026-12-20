@@ -21,9 +21,9 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WhatsAppDirectPlugin.class);
         super.onCreate(savedInstanceState);
 
-        // Keep status bar (#315762 Dark Slate) cleanly above the WebView so headers never overlap
+        // Keep status bar (#1E3940 Dark Slate) cleanly above the WebView so headers never overlap
         WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
-        getWindow().setStatusBarColor(Color.parseColor("#315762"));
+        getWindow().setStatusBarColor(Color.parseColor("#1E3940"));
         getWindow().setNavigationBarColor(Color.parseColor("#FFFFFF"));
 
         WindowInsetsControllerCompat insetsController =

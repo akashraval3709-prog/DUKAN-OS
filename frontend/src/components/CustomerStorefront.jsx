@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api';
+import { LanguageToggle, useLang } from '../i18n/LanguageContext';
 import { encodeCartOrderQr } from '../utils/orderQr';
 import { readStorage, writeStorage } from '../utils/storage';
 import { QUICK_WEIGHTS, UNIT_OPTIONS, calcLineTotal, formatINR, formatStock } from '../utils/units';
@@ -73,6 +74,7 @@ const STATUS_META = {
 };
 
 export default function CustomerStorefront() {
+  const { t } = useLang();
   const savedProfile = useRef(readStorage(CUSTOMER_PROFILE_KEY, {})).current || {};
   const [shop, setShop] = useState(null);
   const [products, setProducts] = useState([]);
@@ -307,8 +309,8 @@ export default function CustomerStorefront() {
     <form onSubmit={handleBuyNow} className="flex flex-col h-full">
       <div className="px-4 py-3.5 border-b border-[#E4E8EC] bg-white flex items-center justify-between">
         <div>
-          <h2 className="text-sm font-bold text-[#0F1F24]">Order Bag ({cart.length})</h2>
-          <p className="text-[11px] text-[#5B6B73]">Pay at counter after packing</p>
+          <h2 className="text-sm font-bold text-[#0F1F24]">{t('sfOrderBag')} ({cart.length})</h2>
+          <p className="text-[11px] text-[#5B6B73]">{t('sfPayAfterPack')}</p>
         </div>
         {isDrawer && (
           <button
@@ -331,8 +333,8 @@ export default function CustomerStorefront() {
         {cart.length === 0 ? (
           <div className="py-10 px-4 text-center space-y-2 border border-dashed border-[#DCE2E7] rounded-xl bg-white">
             <ShoppingBag className="w-7 h-7 text-[#9AA6AE] mx-auto" />
-            <div className="text-xs font-bold text-[#0F1F24]">Your bag is empty</div>
-            <p className="text-[11px] text-[#5B6B73]">Select items to generate your instant Pickup QR.</p>
+            <div className="text-xs font-bold text-[#0F1F24]">{t('sfEmptyBag')}</div>
+            <p className="text-[11px] text-[#5B6B73]">{t('sfEmptyBagSub')}</p>
           </div>
         ) : (
           <>
@@ -410,13 +412,13 @@ export default function CustomerStorefront() {
             </div>
 
             <div className="bg-white rounded-xl border border-[#E4E8EC] p-3.5 space-y-2.5">
-              <div className="font-semibold text-[#0F1F24]">Pickup Details</div>
+              <div className="font-semibold text-[#0F1F24]">{t('sfPickupDetails')}</div>
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-2">
                 <input
                   required
                   value={custName}
                   onChange={(e) => setCustName(e.target.value)}
-                  placeholder="Your name *"
+                  placeholder={t('sfYourName')}
                   className="rounded-lg border border-[#E4E8EC] bg-[#FAFBFC] px-3 py-2 focus:bg-white focus:border-[#315762] focus:outline-none"
                 />
                 <input
@@ -424,14 +426,14 @@ export default function CustomerStorefront() {
                   type="tel"
                   value={custPhone}
                   onChange={(e) => setCustPhone(e.target.value)}
-                  placeholder="Mobile number *"
+                  placeholder={t('sfMobileNumber')}
                   className="rounded-lg border border-[#E4E8EC] bg-[#FAFBFC] px-3 py-2 focus:bg-white focus:border-[#315762] focus:outline-none"
                 />
               </div>
               <input
                 value={pickupNote}
                 onChange={(e) => setPickupNote(e.target.value)}
-                placeholder="Note (e.g. Pickup in 15 min)"
+                placeholder={t('sfNotePlaceholder')}
                 className="w-full rounded-lg border border-[#E4E8EC] bg-[#FAFBFC] px-3 py-2 focus:bg-white focus:border-[#315762] focus:outline-none"
               />
             </div>
@@ -442,7 +444,7 @@ export default function CustomerStorefront() {
       {cart.length > 0 && (
         <div className="p-4 border-t border-[#E4E8EC] bg-white space-y-2.5">
           <div className="flex items-baseline justify-between">
-            <span className="text-xs font-medium text-[#5B6B73]">Estimated Total</span>
+            <span className="text-xs font-medium text-[#5B6B73]">{t('sfEstTotal')}</span>
             <span className="text-xl font-extrabold tabular-nums text-[#0F1F24]">{formatINR(cartTotal)}</span>
           </div>
           <button
@@ -451,7 +453,7 @@ export default function CustomerStorefront() {
             className="w-full py-2.5 rounded-xl bg-[#E9631A] hover:bg-[#D35412] disabled:opacity-60 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm transition"
           >
             <QrCode className="w-4 h-4" />
-            <span>{placing ? 'Generating QR...' : 'Buy Now · Generate Order QR'}</span>
+            <span>{placing ? t('loading') : t('sfGenerateQr')}</span>
           </button>
         </div>
       )}
@@ -493,14 +495,15 @@ export default function CustomerStorefront() {
                   {shop?.shop_name_gu || 'Online Store'}
                 </h1>
                 <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F0FDF4] text-[#15803D] text-[10px] font-semibold">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" /> Open
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" /> {t('sfOpen')}
                 </span>
               </div>
               <p className="text-[11px] text-[#5B6B73] truncate">{shop?.shop_name_en}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <LanguageToggle variant="light" compact={true} />
             {activeOrder && (
               <button
                 type="button"
@@ -554,13 +557,13 @@ export default function CustomerStorefront() {
               <div className="space-y-1.5 max-w-2xl">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-medium text-white/95">
                   <Clock className="w-3 h-3 text-[#FDBA74]" />
-                  <span>Quick Counter Pickup</span>
+                  <span>{t('sfQuickPickup')}</span>
                 </div>
                 <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
                   {shop?.shop_name_gu || 'Grocery Store'}
                 </h2>
                 <p className="text-xs sm:text-sm text-white/80 leading-relaxed">
-                  {shop?.tagline || 'Select items, generate your instant Order QR, and show it at the billing counter.'}
+                  {shop?.tagline || t('sfDefaultTagline')}
                 </p>
                 {shop?.address && (
                   <div className="pt-1 flex items-center gap-1.5 text-[11px] text-white/70">
@@ -573,11 +576,11 @@ export default function CustomerStorefront() {
               <div className="flex flex-wrap md:flex-col items-start md:items-end gap-2 text-[11px] text-white/85 shrink-0">
                 <div className="inline-flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg border border-white/10">
                   <ShieldCheck className="w-3.5 h-3.5 text-[#86EFAC]" />
-                  <span>Pay at Counter (Cash / UPI)</span>
+                  <span>{t('sfPayCounter')}</span>
                 </div>
                 <div className="inline-flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg border border-white/10">
                   <Tag className="w-3.5 h-3.5 text-[#FDBA74]" />
-                  <span>{inStockProducts.length} items available</span>
+                  <span>{inStockProducts.length} {t('sfAvailable')}</span>
                 </div>
               </div>
             </div>
@@ -602,7 +605,7 @@ export default function CustomerStorefront() {
                     )}
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[10px] uppercase tracking-wider text-white/70 font-semibold">Pickup QR Pass</div>
+                    <div className="text-[10px] uppercase tracking-wider text-white/70 font-semibold">{t('sfPassTitle')}</div>
                     <div className="text-sm font-bold truncate">{shop?.shop_name_gu || shop?.shop_name_en}</div>
                   </div>
                 </div>
@@ -677,7 +680,7 @@ export default function CustomerStorefront() {
                     onClick={handleDownloadQr}
                     className="py-2.5 rounded-xl bg-[#1E3940] hover:bg-[#162C31] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
                   >
-                    <Download className="w-3.5 h-3.5" /> Save QR
+                    <Download className="w-3.5 h-3.5" /> {t('sfSaveQr')}
                   </button>
                   {activeOrder.status !== 'qr_ready' ? (
                     <button
@@ -694,7 +697,7 @@ export default function CustomerStorefront() {
                       onClick={() => setShowTicket(false)}
                       className="py-2.5 rounded-xl bg-white border border-[#DCE2E7] hover:border-[#315762] text-[#0F1F24] text-xs font-semibold"
                     >
-                      Browse More
+                      {t('sfBrowseMore')}
                     </button>
                   )}
                 </div>
@@ -707,7 +710,7 @@ export default function CustomerStorefront() {
                   }}
                   className="w-full py-1.5 text-[11px] font-medium text-[#5B6B73] hover:text-[#0F1F24]"
                 >
-                  Start a New Order
+                  {t('sfNewOrder')}
                 </button>
               </div>
             </div>
@@ -726,7 +729,7 @@ export default function CustomerStorefront() {
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search rice, oil, chocolate, soap..."
+                  placeholder={t('sfSearch')}
                   className="w-full pl-10 pr-9 py-2.5 text-xs sm:text-sm rounded-xl bg-white border border-[#E4E8EC] shadow-2xs focus:border-[#315762] focus:outline-none"
                 />
                 {search && (
@@ -844,7 +847,7 @@ export default function CustomerStorefront() {
                             onClick={() => addToCart(p)}
                             className="h-7 px-3 rounded-lg bg-white border border-[#E9631A] text-[#E9631A] hover:bg-[#E9631A] hover:text-white text-[11px] font-bold tracking-wide transition"
                           >
-                            ADD
+                            {t('sfAdd')}
                           </button>
                         )}
                       </div>
@@ -856,8 +859,8 @@ export default function CustomerStorefront() {
 
             {filteredProducts.length === 0 && (
               <div className="bg-white rounded-2xl border border-[#E4E8EC] p-10 text-center space-y-1">
-                <div className="text-sm font-bold text-[#0F1F24]">No matching items found</div>
-                <p className="text-xs text-[#5B6B73]">Try another keyword or clear your search filter.</p>
+                <div className="text-sm font-bold text-[#0F1F24]">{t('sfNoItems')}</div>
+                <p className="text-xs text-[#5B6B73]">{t('sfNoItemsSub')}</p>
               </div>
             )}
           </div>
@@ -896,7 +899,7 @@ export default function CustomerStorefront() {
               </div>
             </div>
             <span className="px-3 py-1.5 rounded-xl bg-[#E9631A] text-white text-xs font-bold inline-flex items-center gap-1 shrink-0">
-              View Bag <ArrowRight className="w-3.5 h-3.5" />
+              {t('sfViewBag')} <ArrowRight className="w-3.5 h-3.5" />
             </span>
           </button>
         </div>

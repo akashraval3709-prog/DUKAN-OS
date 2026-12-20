@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api';
+import { useLang } from '../i18n/LanguageContext';
 import { playScanFeedback } from '../utils/barcodeSound';
 import { lookupOpenFoodFacts } from '../utils/openFoodFacts';
 import { parseScannedOrderQr, resolveOrCreateOrderFromQr } from '../utils/orderQr';
@@ -74,6 +75,7 @@ export default function PosView({
   onSaleCompleted,
   onRefresh,
 }) {
+  const { t } = useLang();
   const initialDraft = useRef(readStorage(POS_DRAFT_KEY, null)).current;
   const [mode, setMode] = useState(initialMode === 'scan' ? 'scan' : 'catalog');
   const [search, setSearch] = useState(initialDraft?.search || '');
@@ -716,10 +718,10 @@ export default function PosView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-bold tracking-tight text-[#0F1F24]">
-            Billing &amp; POS <span className="text-sm font-medium text-[#5B6B73]">· બિલિંગ</span>
+            {t('posTitle')}
           </h1>
           <p className="text-xs text-[#5B6B73] mt-0.5">
-            Single bill for catalog picks, camera or USB barcode scans, and voice input.
+            {t('posSub')}
           </p>
         </div>
 
@@ -734,7 +736,7 @@ export default function PosView({
               }`}
             >
               <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
-              <span>Catalog</span>
+              <span>{t('catalog')}</span>
             </button>
             <button
               type="button"
@@ -744,7 +746,7 @@ export default function PosView({
               }`}
             >
               <ScanBarcode className="w-3.5 h-3.5 shrink-0" />
-              <span>Scan</span>
+              <span>{t('scan')}</span>
             </button>
           </div>
 
@@ -757,7 +759,7 @@ export default function PosView({
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-[#DCE2E7] hover:border-[#315762] text-xs font-semibold text-[#0F1F24] shrink-0 transition"
           >
             <Mic className="w-3.5 h-3.5 text-[#E9631A]" />
-            <span>Voice</span>
+            <span>{t('voice')}</span>
           </button>
 
           {mode === 'scan' && (
@@ -799,7 +801,7 @@ export default function PosView({
                       type="text"
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
-                      placeholder="Search name, barcode, or ID..."
+                      placeholder={t('searchPos')}
                       className="w-full pl-9 pr-3 py-2 text-xs rounded-lg bg-[#F4F6F8] border border-[#E4E8EC] focus:bg-white focus:border-[#315762] focus:outline-none"
                     />
                   </div>
@@ -1102,7 +1104,7 @@ export default function PosView({
             >
               <ShoppingBag className={`w-4 h-4 ${cart.length > 0 ? 'text-[#E9631A]' : 'text-[#315762]'}`} />
               <span className="text-sm font-bold text-[#0F1F24]">
-                Current Bill <span className="text-[#5B6B73] font-medium">({cart.length})</span>
+                {t('currentBill')} <span className="text-[#5B6B73] font-medium">({cart.length})</span>
               </span>
               {cart.length > 0 && (
                 <span className="lg:hidden text-xs font-bold text-[#E9631A] tabular-nums">
@@ -1293,7 +1295,7 @@ export default function PosView({
 
             <div className="pt-3 border-t border-[#E4E8EC] space-y-2.5">
               <div className="flex items-baseline justify-between">
-                <span className="text-xs font-semibold text-[#5B6B73]">Total Payable</span>
+                <span className="text-xs font-semibold text-[#5B6B73]">{t('totalPayable')}</span>
                 <span className="text-2xl font-extrabold tracking-tight text-[#0F1F24] tabular-nums">
                   {formatINR(grandTotal)}
                 </span>
@@ -1307,7 +1309,7 @@ export default function PosView({
                 }}
                 className="w-full py-2.5 rounded-lg bg-[#E9631A] hover:bg-[#D35412] disabled:bg-[#E4E8EC] disabled:text-[#5B6B73] text-white text-sm font-semibold transition"
               >
-                Collect Payment · {formatINR(grandTotal)}
+                {t('collectPayment')} · {formatINR(grandTotal)}
               </button>
             </div>
           </div>

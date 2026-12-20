@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api';
+import { useLang } from '../i18n/LanguageContext';
 import { playScanFeedback } from '../utils/barcodeSound';
 import { lookupOpenFoodFacts } from '../utils/openFoodFacts';
 import { readStorage, writeStorage } from '../utils/storage';
@@ -40,6 +41,7 @@ function isBatchExpiringSoon(batch) {
 }
 
 export default function ProductsView({ products = [], onRefresh }) {
+  const { t } = useLang();
   const savedState = useRef(readStorage(PRODUCTS_STATE_KEY, null)).current;
   const [search, setSearch] = useState(savedState?.search || '');
   const [stockFilter, setStockFilter] = useState(savedState?.stockFilter || 'all'); // all | low | out | no_barcode | expiring
@@ -282,10 +284,10 @@ export default function ProductsView({ products = [], onRefresh }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-bold tracking-tight text-[#0F1F24]">
-            Inventory &amp; Products <span className="text-sm font-medium text-[#5B6B73]">· વસ્તુઓ અને સ્ટોક</span>
+            {t('invTitle')}
           </h1>
           <p className="text-xs text-[#5B6B73] mt-0.5">
-            Manage products, barcodes, MRP batches, expiry dates, and stock levels.
+            {t('invSub')}
           </p>
         </div>
 
@@ -299,7 +301,7 @@ export default function ProductsView({ products = [], onRefresh }) {
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E9631A] hover:bg-[#D35412] text-white text-xs font-semibold transition"
         >
           <Plus className="w-4 h-4" />
-          <span>Add Product</span>
+          <span>{t('addProduct')}</span>
         </button>
       </div>
 
@@ -311,7 +313,7 @@ export default function ProductsView({ products = [], onRefresh }) {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, category, or barcode..."
+            placeholder={t('searchInv')}
             className="w-full pl-9 pr-3 py-2 text-xs rounded-lg bg-[#F4F6F8] border border-[#E4E8EC] focus:bg-white focus:border-[#315762] focus:outline-none"
           />
         </div>

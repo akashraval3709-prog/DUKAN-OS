@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { api, getAuthToken, setAuthToken } from './api';
+import { LanguageToggle, useLang } from './i18n/LanguageContext';
 import AnalyticsView from './components/AnalyticsView';
 import AppDownloadView from './components/AppDownloadView';
 import CustomerAppDemo from './components/CustomerAppDemo';
@@ -32,17 +33,17 @@ import { orderToSaleReceipt } from './utils/billImage';
 import { readStorage, writeStorage } from './utils/storage';
 
 const NAV_ITEMS = [
-  { id: 'dashboard', label: 'Dashboard', labelGu: 'ડેશબોર્ડ', icon: LayoutDashboard },
-  { id: 'pos', label: 'Billing & POS', labelGu: 'બિલિંગ', icon: ShoppingBag },
-  { id: 'products', label: 'Inventory', labelGu: 'વસ્તુઓ', icon: Package },
-  { id: 'udhar', label: 'Udhar Khata', labelGu: 'ઉધાર', icon: Wallet },
-  { id: 'orders', label: 'Orders', labelGu: 'ઓર્ડર', icon: ClipboardList },
-  { id: 'analytics', label: 'Reports', labelGu: 'વેચાણ', icon: BarChart3 },
-  { id: 'app-download', label: 'Mobile App', labelGu: 'એપ', icon: Smartphone },
-  { id: 'profile', label: 'Settings', labelGu: 'સેટિંગ્સ', icon: Store },
+  { id: 'dashboard', key: 'navDashboard', label: 'Dashboard', labelGu: 'ડેશબોર્ડ', icon: LayoutDashboard },
+  { id: 'pos', key: 'navPos', label: 'Billing & POS', labelGu: 'બિલિંગ', icon: ShoppingBag },
+  { id: 'products', key: 'navProducts', label: 'Inventory', labelGu: 'સામાન / સ્ટોક', icon: Package },
+  { id: 'udhar', key: 'navUdhar', label: 'Udhar Khata', labelGu: 'ઉધાર ખાતા', icon: Wallet },
+  { id: 'orders', key: 'navOrders', label: 'Orders', labelGu: 'ઓર્ડર', icon: ClipboardList },
+  { id: 'analytics', key: 'navAnalytics', label: 'Reports', labelGu: 'રિપોર્ટ', icon: BarChart3 },
+  { id: 'app-download', key: 'navApp', label: 'Mobile App', labelGu: 'મોબાઇલ એપ', icon: Smartphone },
+  { id: 'profile', key: 'navSettings', label: 'Settings', labelGu: 'સેટિંગ્સ', icon: Store },
 ];
 
-const APP_VERSION_CODE = Number(import.meta.env.VITE_APP_VERSION_CODE || 7);
+const APP_VERSION_CODE = Number(import.meta.env.VITE_APP_VERSION_CODE || 8);
 const VALID_TABS = new Set([...NAV_ITEMS.map((n) => n.id), 'customer-demo']);
 const ACTIVE_TAB_KEY = 'dukanos_active_tab_v1';
 const CACHE_KEY = 'dukanos_bootstrap_cache_v2';
@@ -63,7 +64,7 @@ function DukaanSplashOverlay({ shopName }) {
         </div>
       </div>
       <div className="absolute bottom-8 text-[11px] text-white/40 font-medium">
-        v2.4.1
+        v2.5.0
       </div>
     </div>
   );
@@ -116,6 +117,7 @@ export default function App() {
 }
 
 function OwnerAdminApp() {
+  const { lang, t } = useLang();
   const [authChecking, setAuthChecking] = useState(true);
   const [authStatus, setAuthStatus] = useState(null);
   const [authenticated, setAuthenticated] = useState(false);
@@ -368,7 +370,7 @@ function OwnerAdminApp() {
                 >
                   <span className="flex items-center gap-2.5">
                     <Icon className="w-4 h-4 shrink-0" />
-                    <span>{item.label}</span>
+                    <span>{t(item.key, item.label)}</span>
                   </span>
                   {item.id === 'orders' && pendingOrdersCount > 0 ? (
                     <span
@@ -378,11 +380,11 @@ function OwnerAdminApp() {
                     >
                       {pendingOrdersCount}
                     </span>
-                  ) : (
+                  ) : lang === 'en' ? (
                     <span className={`text-[10px] ${active ? 'text-white/85' : 'text-white/40'}`}>
                       {item.labelGu}
                     </span>
-                  )}
+                  ) : null}
                 </button>
               );
             })}
@@ -399,7 +401,7 @@ function OwnerAdminApp() {
             >
               <span className="flex items-center gap-2.5">
                 <Smartphone className="w-4 h-4 shrink-0" />
-                <span>Customer Store</span>
+                <span>{t('customerStore')}</span>
               </span>
               <span className="text-[11px] opacity-60">→</span>
             </button>
@@ -410,50 +412,49 @@ function OwnerAdminApp() {
             >
               <span className="flex items-center gap-2.5">
                 <Receipt className="w-4 h-4 shrink-0" />
-                <span>Expenses</span>
+                <span>{t('expenses')}</span>
               </span>
             </button>
           </div>
         </div>
 
-        {/* Clean System Status Footer + Logout */}
-        <div className="space-y-1.5">
+        {/* Language Switch + Clean System Status Footer + Logout */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between px-1">
+            <span className="text-[10px] text-white/55 font-medium">{t('languageLabel')}</span>
+            <LanguageToggle variant="dark" compact={true} />
+          </div>
           <button
             type="button"
             onClick={handleLogout}
             className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-white/75 hover:bg-[#DC2626]/20 hover:text-[#FCA5A5] transition"
           >
             <LogOut className="w-4 h-4 shrink-0" />
-            <span>Sign Out</span>
+            <span>{t('signOut')}</span>
           </button>
           <div className="px-2.5 py-2 rounded-lg bg-black/20 border border-white/8 text-[11px] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <span className="w-2 h-2 rounded-full bg-[#22C55E] shrink-0" />
               <span className="text-white/80 truncate font-medium">{dbEngineLabel}</span>
             </div>
-            <span className="text-[10px] text-white/45 font-mono shrink-0">v2.4.1</span>
+            <span className="text-[10px] text-white/45 font-mono shrink-0">v2.5.0</span>
           </div>
         </div>
       </aside>
 
       {/* Mobile Top Bar */}
-      <header className="lg:hidden bg-[#1E3940] text-white px-4 py-2.5 flex items-center justify-between sticky top-0 z-30 border-b border-black/10">
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-md bg-[#E9631A] flex items-center justify-center font-extrabold text-xs">
+      <header className="lg:hidden bg-[#1E3940] text-white px-3.5 py-2.5 flex items-center justify-between sticky top-0 z-30 border-b border-black/10">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="w-7 h-7 rounded-md bg-[#E9631A] flex items-center justify-center font-extrabold text-xs shrink-0">
             D
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="text-sm font-bold leading-tight">DukaanOS</div>
-            <div className="text-[10px] text-white/60 leading-tight">{shop?.shop_name_gu || 'Patel Kirana'}</div>
+            <div className="text-[10px] text-white/60 leading-tight truncate">{shop?.shop_name_gu || 'Patel Kirana'}</div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => navigate('customer-demo')}
-            className="px-2.5 py-1.5 rounded-md bg-white/10 hover:bg-white/15 text-white text-[11px] font-medium flex items-center gap-1"
-          >
-            <Smartphone className="w-3.5 h-3.5" /> Store
-          </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <LanguageToggle variant="dark" compact={true} />
           <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="p-1.5 rounded-md bg-white/10">
             {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>
@@ -475,12 +476,21 @@ function OwnerAdminApp() {
               >
                 <span className="flex items-center gap-2.5">
                   <Icon className="w-4 h-4" />
-                  <span>{item.label}</span>
+                  <span>{t(item.key, item.label)}</span>
                 </span>
-                <span className="text-[10px] opacity-65">{item.labelGu}</span>
+                {lang === 'en' && <span className="text-[10px] opacity-65">{item.labelGu}</span>}
               </button>
             );
           })}
+          <button
+            onClick={() => navigate('customer-demo')}
+            className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-white/80"
+          >
+            <span className="flex items-center gap-2.5">
+              <Smartphone className="w-4 h-4" />
+              <span>{t('customerStore')}</span>
+            </span>
+          </button>
           <button
             onClick={() => {
               setMobileMenuOpen(false);
@@ -490,7 +500,7 @@ function OwnerAdminApp() {
           >
             <span className="flex items-center gap-2.5">
               <Receipt className="w-4 h-4" />
-              <span>Daily Expenses</span>
+              <span>{t('expenses')}</span>
             </span>
           </button>
           <button
@@ -502,7 +512,7 @@ function OwnerAdminApp() {
           >
             <span className="flex items-center gap-2.5">
               <LogOut className="w-4 h-4" />
-              <span>Sign Out</span>
+              <span>{t('signOut')}</span>
             </span>
           </button>
         </div>
@@ -592,11 +602,11 @@ function OwnerAdminApp() {
       {/* Mobile Bottom Quick Bar (5 clean tabs) */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-[#E4E8EC] flex items-center justify-around py-1.5 px-1 z-30">
         {[
-          { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
-          { id: 'pos', label: 'Bill', icon: ShoppingBag },
-          { id: 'udhar', label: 'Udhar', icon: Wallet },
-          { id: 'orders', label: 'Orders', icon: ClipboardList },
-          { id: 'products', label: 'Stock', icon: Package },
+          { id: 'dashboard', key: 'mobHome', icon: LayoutDashboard },
+          { id: 'pos', key: 'mobBill', icon: ShoppingBag },
+          { id: 'udhar', key: 'mobUdhar', icon: Wallet },
+          { id: 'orders', key: 'mobOrders', icon: ClipboardList },
+          { id: 'products', key: 'mobStock', icon: Package },
         ].map((m) => {
           const Icon = m.icon;
           const active = tab === m.id;
@@ -609,7 +619,7 @@ function OwnerAdminApp() {
               }`}
             >
               <Icon className="w-4 h-4" />
-              <span>{m.label}</span>
+              <span>{t(m.key)}</span>
             </button>
           );
         })}

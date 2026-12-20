@@ -16,6 +16,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '../api';
+import { useLang } from '../i18n/LanguageContext';
 import { resolveOrCreateOrderFromQr } from '../utils/orderQr';
 import { formatINR } from '../utils/units';
 import OrderTallyModal from './OrderTallyModal';
@@ -42,6 +43,7 @@ export default function OrdersView({
   onOpenCustomerDemo,
   onOpenOrderBill,
 }) {
+  const { t } = useLang();
   const [error, setError] = useState('');
   const [completingOrder, setCompletingOrder] = useState(null);
   const [tallyOrder, setTallyOrder] = useState(null);
@@ -146,10 +148,10 @@ export default function OrdersView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-extrabold text-[#1B3138]">
-            Home Orders List <span className="text-sm font-medium text-[#647880]">· ઘરેથી આવેલા ઓર્ડર</span>
+            {t('ordersTitle')}
           </h1>
           <p className="text-xs text-[#647880]">
-            See customer profile photo, pack KG/Gram items in advance, and collect payment when handing over.
+            {t('ordersSub')}
           </p>
         </div>
 
@@ -165,7 +167,7 @@ export default function OrdersView({
             className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2.5 sm:py-2 rounded-lg bg-[#E9631A] hover:bg-[#D35412] text-white text-[11px] sm:text-xs font-semibold transition"
           >
             <ScanBarcode className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span>Scan QR</span>
+            <span>{t('scanQr')}</span>
           </button>
           <button
             type="button"
@@ -173,14 +175,14 @@ export default function OrdersView({
             className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2.5 sm:py-2 rounded-lg bg-white border border-[#DCE2E7] hover:border-[#315762] text-[#0F1F24] text-[11px] sm:text-xs font-semibold transition"
           >
             <QrCode className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#315762] shrink-0" />
-            <span>Store QR</span>
+            <span>{t('storeQr')}</span>
           </button>
           <button
             onClick={onOpenCustomerDemo}
             className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2.5 sm:py-2 rounded-lg bg-[#1E3940] hover:bg-[#162C31] text-white text-[11px] sm:text-xs font-semibold transition"
           >
             <Smartphone className="w-3.5 h-3.5 text-[#FDBA74] shrink-0" />
-            <span>Preview</span>
+            <span>{t('preview')}</span>
           </button>
         </div>
       </div>
@@ -265,7 +267,7 @@ export default function OrdersView({
                     onClick={() => setTallyOrder(ord)}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#1E3940] hover:bg-[#162C31] text-white text-xs font-semibold transition"
                   >
-                    <ClipboardCheck className="w-3.5 h-3.5 text-[#FDBA74]" /> Tally &amp; Bill
+                    <ClipboardCheck className="w-3.5 h-3.5 text-[#FDBA74]" /> {t('tallyAndBill')}
                   </button>
                 )}
 

@@ -11,6 +11,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { api } from '../api';
+import { LanguageToggle, useLang } from '../i18n/LanguageContext';
 import { generateBillImage } from '../utils/billImage';
 import { downloadCsv } from '../utils/exportCsv';
 
@@ -77,6 +78,7 @@ function compressLogoToDataUrl(file) {
 }
 
 export default function ProfileView({ shop, health, products = [], customers = [], onRefresh, onOpenExpenses }) {
+  const { t } = useLang();
   const [form, setForm] = useState(shop ? { ...EMPTY_FORM, ...shop } : EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
@@ -293,14 +295,15 @@ export default function ProfileView({ shop, health, products = [], customers = [
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-bold tracking-tight text-[#0F1F24]">
-            Settings &amp; Bill Branding <span className="text-sm font-medium text-[#5B6B73]">· દુકાન સેટિંગ્સ</span>
+            {t('settingsTitle')}
           </h1>
           <p className="text-xs text-[#5B6B73] mt-0.5">
-            Customize store details, upload your trademark/logo, GSTIN, watermark, and invoice layout.
+            {t('settingsSub')}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <LanguageToggle variant="light" />
           {health && (
             <span className="text-[11px] font-medium px-2.5 py-1 rounded-md bg-white border border-[#E4E8EC] text-[#15803D] inline-flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" />
@@ -683,7 +686,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
           <form onSubmit={handleChangePassword} className="surface-card p-4 space-y-2.5 text-xs">
             <div className="flex items-center gap-2 font-bold text-[#0F1F24] text-sm">
               <Lock className="w-4 h-4 text-[#315762]" />
-              <span>Admin Login Security</span>
+              <span>{t('adminSecurity')}</span>
             </div>
             {secMsg && (
               <div className="p-2 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-[#166534] font-medium">
@@ -723,7 +726,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
               disabled={secBusy}
               className="w-full py-2 rounded-lg bg-[#1E3940] hover:bg-[#162C31] text-white font-semibold transition"
             >
-              {secBusy ? 'Updating...' : 'Update Login Password / PIN'}
+              {secBusy ? t('loading') : t('updatePassword')}
             </button>
           </form>
         </div>

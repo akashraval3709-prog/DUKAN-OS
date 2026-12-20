@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api';
+import { useLang } from '../i18n/LanguageContext';
 import { resolveOrCreateOrderFromQr } from '../utils/orderQr';
 import { formatINR, formatStock } from '../utils/units';
 import OrderTallyModal from './OrderTallyModal';
@@ -29,6 +30,7 @@ export default function DashboardView({
   onOrderSynced,
   onSaleCompleted,
 }) {
+  const { t } = useLang();
   const [qrOpen, setQrOpen] = useState(false);
   const [qrActive, setQrActive] = useState(false);
   const [qrInput, setQrInput] = useState('');
@@ -91,10 +93,10 @@ export default function DashboardView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-bold text-[#0F1F24] tracking-tight">
-            Dashboard <span className="text-sm font-medium text-[#5B6B73]">· દુકાન હિસાબ</span>
+            {t('dashTitle')}
           </h1>
           <p className="text-xs text-[#5B6B73] mt-0.5">
-            Sales, profit &amp; loss, expenses, pending udhar, and inventory health.
+            {t('dashSub')}
           </p>
         </div>
 
@@ -110,21 +112,21 @@ export default function DashboardView({
             className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2.5 sm:py-2 rounded-lg bg-[#E9631A] hover:bg-[#D35412] text-white text-[11px] sm:text-xs font-semibold transition"
           >
             <QrCode className="w-3.5 h-3.5 shrink-0" />
-            <span>Order QR</span>
+            <span>{t('orderQrBtn')}</span>
           </button>
           <button
             onClick={() => onNavigate('pos-scan')}
             className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2.5 sm:py-2 rounded-lg bg-[#1E3940] hover:bg-[#162C31] text-white text-[11px] sm:text-xs font-semibold transition"
           >
             <ScanBarcode className="w-3.5 h-3.5 text-[#FDBA74] shrink-0" />
-            <span>Scan Bill</span>
+            <span>{t('scanBillBtn')}</span>
           </button>
           <button
             onClick={() => onNavigate('pos')}
             className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2.5 sm:py-2 rounded-lg bg-white border border-[#DCE2E7] hover:border-[#315762] text-[#0F1F24] text-[11px] sm:text-xs font-semibold transition"
           >
             <ShoppingBag className="w-3.5 h-3.5 text-[#315762] shrink-0" />
-            <span>New Bill</span>
+            <span>{t('newBillBtn')}</span>
           </button>
         </div>
       </div>
@@ -165,7 +167,7 @@ export default function DashboardView({
         {/* Card 1: Today's Sales */}
         <div className="surface-card p-3.5 sm:p-4">
           <div className="flex items-center justify-between gap-1">
-            <span className="text-[11px] sm:text-xs font-semibold text-[#5B6B73] truncate">Today's Sales</span>
+            <span className="text-[11px] sm:text-xs font-semibold text-[#5B6B73] truncate">{t('todaySales')}</span>
             <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#F0FDF4] text-[#15803D] flex items-center justify-center shrink-0">
               <TrendingUp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </span>
@@ -186,7 +188,7 @@ export default function DashboardView({
         {/* Card 2: Customers Breakdown */}
         <div className="surface-card p-3.5 sm:p-4">
           <div className="flex items-center justify-between gap-1">
-            <span className="text-[11px] sm:text-xs font-semibold text-[#5B6B73] truncate">Customers</span>
+            <span className="text-[11px] sm:text-xs font-semibold text-[#5B6B73] truncate">{t('customers')}</span>
             <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#F4F6F8] text-[#315762] flex items-center justify-center shrink-0">
               <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </span>
@@ -213,7 +215,7 @@ export default function DashboardView({
           className="text-left surface-card hover:border-[#E9631A] p-3.5 sm:p-4 transition group"
         >
           <div className="flex items-center justify-between gap-1">
-            <span className="text-[11px] sm:text-xs font-semibold text-[#5B6B73] truncate">Total Udhar</span>
+            <span className="text-[11px] sm:text-xs font-semibold text-[#5B6B73] truncate">{t('totalUdhar')}</span>
             <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#FFFBEB] text-[#B45309] flex items-center justify-center shrink-0">
               <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </span>
@@ -237,7 +239,7 @@ export default function DashboardView({
           className="text-left surface-card hover:border-[#315762] p-3.5 sm:p-4 transition group"
         >
           <div className="flex items-center justify-between gap-1">
-            <span className="text-[11px] sm:text-xs font-semibold text-[#5B6B73] truncate">Stock Alerts</span>
+            <span className="text-[11px] sm:text-xs font-semibold text-[#5B6B73] truncate">{t('stockAlerts')}</span>
             <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#FEF2F2] text-[#B91C1C] flex items-center justify-center shrink-0">
               <AlertTriangle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </span>
@@ -261,7 +263,7 @@ export default function DashboardView({
         <div className="lg:col-span-5 surface-card p-4 sm:p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-bold text-[#0F1F24]">Monthly Profit &amp; Loss</h2>
+              <h2 className="text-sm font-bold text-[#0F1F24]">{t('monthlyPnl')}</h2>
               <p className="text-[11px] text-[#5B6B73]">માસિક નફો અને ખર્ચ</p>
             </div>
             <span
@@ -341,7 +343,7 @@ export default function DashboardView({
           >
             <span className="flex items-center gap-2">
               <Receipt className="w-4 h-4" />
-              <span>Daily Expenses & Export CA Report</span>
+              <span>{t('dailyExpBtn')}</span>
             </span>
             <span>Open →</span>
           </button>
@@ -351,7 +353,7 @@ export default function DashboardView({
         <div className="lg:col-span-7 surface-card p-4 sm:p-5 flex flex-col justify-between space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-bold text-[#1B3138]">Home Orders (ઘરેથી આવેલા ઓર્ડર)</h2>
+              <h2 className="text-sm font-bold text-[#1B3138]">{t('homeOrders')}</h2>
               <p className="text-[11px] text-[#647880]">
                 Customer photo સાથે order જુઓ અને વજન-પેક કરીને તૈયાર રાખો
               </p>

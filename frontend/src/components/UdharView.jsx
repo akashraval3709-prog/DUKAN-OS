@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BellRing, CheckCircle2, Copy, Download, MessageCircle, Search, UserPlus, Wallet, X } from 'lucide-react';
 import { api } from '../api';
+import { useLang } from '../i18n/LanguageContext';
 import { downloadCsv } from '../utils/exportCsv';
 import { readStorage, writeStorage } from '../utils/storage';
 import { formatINR } from '../utils/units';
@@ -8,6 +9,7 @@ import { formatINR } from '../utils/units';
 const UDHAR_STATE_KEY = 'dukanos_udhar_state_v1';
 
 export default function UdharView({ customers, shop, onRefresh }) {
+  const { t } = useLang();
   const savedState = useRef(readStorage(UDHAR_STATE_KEY, null)).current;
   const [search, setSearch] = useState(savedState?.search || '');
   const [filterMode, setFilterMode] = useState(savedState?.filterMode || 'udhar'); // udhar, all
@@ -140,14 +142,14 @@ export default function UdharView({ customers, shop, onRefresh }) {
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#E2E6E8] hover:border-[#315762] text-xs font-semibold text-[#315762]"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Export CSV</span>
+            <span>{t('exportCsv')}</span>
           </button>
           <button
             onClick={() => setShowBulkReminder(true)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FDF0E8] border border-[#E9631A]/35 hover:bg-[#fbe3d5] text-xs font-bold text-[#E9631A]"
           >
             <BellRing className="w-3.5 h-3.5" />
-            <span>Bulk Reminders ({pendingCustomers.length})</span>
+            <span>{t('bulkReminders')} ({pendingCustomers.length})</span>
           </button>
           <button
             onClick={() => {
@@ -157,7 +159,7 @@ export default function UdharView({ customers, shop, onRefresh }) {
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#E9631A] hover:bg-[#D35412] text-white text-xs font-bold shadow-sm"
           >
             <UserPlus className="w-4 h-4" />
-            <span>Add Customer</span>
+            <span>{t('addCustomer')}</span>
           </button>
         </div>
       </div>
@@ -169,7 +171,7 @@ export default function UdharView({ customers, shop, onRefresh }) {
             <Wallet className="w-5 h-5 text-white" />
           </div>
           <div>
-            <div className="text-[11px] text-white/70">Total Market Udhar Pending</div>
+            <div className="text-[11px] text-white/70">{t('totalMarketUdhar')}</div>
             <div className="text-2xl font-extrabold tabular-nums">{formatINR(totalPending)}</div>
           </div>
         </div>
@@ -201,7 +203,7 @@ export default function UdharView({ customers, shop, onRefresh }) {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by customer name or mobile number..."
+            placeholder={t('searchCustomer')}
             className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-[#EFEFEF]/70 border border-[#E2E6E8] focus:outline-none focus:border-[#E9631A]"
           />
         </div>
