@@ -85,6 +85,7 @@ export default function PosView({
   const [payModalOpen, setPayModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [mobileCartExpanded, setMobileCartExpanded] = useState(true);
 
   // Unified Scanner State
   const [cameraActive, setCameraActive] = useState(initialMode === 'scan');
@@ -231,6 +232,7 @@ export default function PosView({
   }, []);
 
   const addToCartWithBatch = useCallback((prod, qty = 1, unit = null, batch = null) => {
+    setMobileCartExpanded(true);
     const resolvedBatch = batch || getDefaultBatch(prod);
     const batchId = resolvedBatch?.id ?? null;
     const unitPrice = resolvedBatch ? Number(resolvedBatch.selling_price) : Number(prod.selling_price);
@@ -754,8 +756,8 @@ export default function PosView({
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* LEFT COLUMN: Catalog OR Scanner Workspace */}
-        <div className="lg:col-span-7 space-y-3">
+        {/* LEFT COLUMN: Catalog OR Scanner Workspace (pushed below active bill on mobile) */}
+        <div className={`lg:col-span-7 space-y-3 ${cart.length > 0 ? 'order-2 lg:order-1' : 'order-1'}`}>
           {mode === 'catalog' ? (
             <>
               <div className="surface-card p-3 space-y-2.5">
@@ -766,7 +768,7 @@ export default function PosView({
                       type="text"
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
-                      placeholder="Search by English, Gujarati, barcode, or ID..."
+                      placeholder="Search name, barcode, or ID..."
                       className="w-full pl-9 pr-3 py-2 text-xs rounded-lg bg-[#F4F6F8] border border-[#E4E8EC] focus:bg-white focus:border-[#315762] focus:outline-none"
                     />
                   </div>
@@ -784,7 +786,7 @@ export default function PosView({
                   </button>
                 </div>
 
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                   {categories.map((cat) => (
                     <button
                       key={cat}
@@ -1055,27 +1057,51 @@ export default function PosView({
           )}
         </div>
 
-        {/* RIGHT COLUMN: Single Unified Bill Cart */}
-        <div className="lg:col-span-5 surface-card overflow-hidden sticky top-4">
-          <div className="px-4 py-3 border-b border-[#E4E8EC] flex items-center justify-between bg-[#FAFBFC]">
-            <div className="flex items-center gap-2">
-              <ShoppingBag className="w-4 h-4 text-[#315762]" />
+        {/* RIGHT COLUMN: Single Unified Bill Cart (moves to TOP on mobile when items are added!) */}
+        <div
+          className={`lg:col-span-5 surface-card overflow-hidden lg:sticky lg:top-4 ${
+            cart.length > 0 ? 'order-1 lg:order-2 border-[#E9631A]/45 ring-1 ring-[#E9631A]/15' : 'order-2'
+          }`}
+        >
+          <div className="px-4 py-2.5 border-b border-[#E4E8EC] flex items-center justify-between bg-[#FAFBFC]">
+            <button
+              type="button"
+              onClick={() => setMobileCartExpanded((v) => !v)}
+              className="flex items-center gap-2 text-left lg:pointer-events-none"
+            >
+              <ShoppingBag className={`w-4 h-4 ${cart.length > 0 ? 'text-[#E9631A]' : 'text-[#315762]'}`} />
               <span className="text-sm font-bold text-[#0F1F24]">
                 Current Bill <span className="text-[#5B6B73] font-medium">({cart.length})</span>
               </span>
+              {cart.length > 0 && (
+                <span className="lg:hidden text-xs font-bold text-[#E9631A] tabular-nums">
+                  · {formatINR(grandTotal)}
+                </span>
+              )}
+            </button>
+            <div className="flex items-center gap-2.5">
+              {cart.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setMobileCartExpanded((v) => !v)}
+                  className="lg:hidden text-[11px] font-semibold text-[#315762]"
+                >
+                  {mobileCartExpanded ? 'Hide' : 'Show'}
+                </button>
+              )}
+              {cart.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setCart([])}
+                  className="text-[11px] font-medium text-[#5B6B73] hover:text-[#B91C1C] inline-flex items-center gap-1"
+                >
+                  <RotateCcw className="w-3 h-3" /> Clear
+                </button>
+              )}
             </div>
-            {cart.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setCart([])}
-                className="text-[11px] font-medium text-[#5B6B73] hover:text-[#B91C1C] inline-flex items-center gap-1"
-              >
-                <RotateCcw className="w-3 h-3" /> Clear
-              </button>
-            )}
           </div>
 
-          <div className="p-3.5 space-y-3">
+          <div className={`p-3.5 space-y-3 ${cart.length > 0 && !mobileCartExpanded ? 'hidden lg:block' : 'block'}`}>
             {/* Customer selector */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
@@ -1131,7 +1157,7 @@ export default function PosView({
                 Tap items, scan a barcode, or use Voice to start this bill.
               </div>
             ) : (
-              <div className="space-y-2 max-h-[360px] overflow-y-auto pr-0.5">
+              <div className="space-y-2 max-h-[260px] lg:max-h-[360px] overflow-y-auto pr-0.5">
                 {cart.map((item, idx) => {
                   const unitOpts = UNIT_OPTIONS[item.product.base_unit] || [];
                   const quickChips = QUICK_WEIGHTS[item.product.base_unit] || [];
