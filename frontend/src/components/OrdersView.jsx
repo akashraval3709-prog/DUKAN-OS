@@ -16,6 +16,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '../api';
+import { resolveOrCreateOrderFromQr } from '../utils/orderQr';
 import { formatINR } from '../utils/units';
 import OrderTallyModal from './OrderTallyModal';
 import PaymentModal from './PaymentModal';
@@ -68,20 +69,22 @@ export default function OrdersView({
 
   const lookupOrderFromQr = async (raw) => {
     const clean = String(raw || '').trim();
-    if (!clean) return;
-    const orderNum = clean.toUpperCase().startsWith('DUKAANOS_ORDER:')
-      ? clean.slice(clean.indexOf(':') + 1).trim()
-      : clean;
+    if (!clean || qrBusy) return;
     setQrError('');
     setQrBusy(true);
     try {
-      const ord = await api.getOrderByNumber(orderNum);
+      const ord = await resolveOrCreateOrderFromQr(api, clean);
+      if (!ord) {
+        setQrError('Not a valid Customer Order QR.');
+        return;
+      }
       setQrCamActive(false);
       setQrScanOpen(false);
       setQrInput('');
       setTallyOrder(ord);
+      onOrderSynced?.(ord);
     } catch (err) {
-      setQrError(err.message || `Order "${orderNum}" not found.`);
+      setQrError(err.message || 'Could not load order from QR.');
     } finally {
       setQrBusy(false);
     }

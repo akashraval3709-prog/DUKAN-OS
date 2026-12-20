@@ -25,6 +25,7 @@ import {
 import { api } from '../api';
 import { playScanFeedback } from '../utils/barcodeSound';
 import { lookupOpenFoodFacts } from '../utils/openFoodFacts';
+import { parseScannedOrderQr, resolveOrCreateOrderFromQr } from '../utils/orderQr';
 import { readStorage, writeStorage } from '../utils/storage';
 import { QUICK_WEIGHTS, UNIT_OPTIONS, calcLineTotal, formatINR, formatStock } from '../utils/units';
 import { parseVoiceOrder } from '../utils/voiceParser';
@@ -377,28 +378,27 @@ export default function PosView({
       const code = String(rawCode || '').trim();
       if (!code || modalOpenRef.current) return;
 
-      // Detect Customer Pickup QR (e.g. DUKAANOS_ORDER:ORD-501 or ORD-501)
-      if (/^(DUKAANOS_ORDER:|ORD-\d+)/i.test(code)) {
-        const orderNum = code.toUpperCase().startsWith('DUKAANOS_ORDER:')
-          ? code.slice(code.indexOf(':') + 1).trim()
-          : code.toUpperCase();
+      // Detect Customer Order QR (self-contained DUKAANOS_CART:... or legacy ORD-501)
+      const parsedOrderQr = parseScannedOrderQr(code);
+      if (parsedOrderQr) {
         setLookingUp(true);
         try {
-          const ord = await api.getOrderByNumber(orderNum);
+          const ord = await resolveOrCreateOrderFromQr(api, code);
           playScanFeedback('success', soundEnabled);
           setCameraActive(false);
           setScannedOrder(ord);
+          onRefresh?.();
           setLastScan({
             status: 'added',
-            code: orderNum,
-            message: `Customer Order ${ord.order_number} loaded for tally & billing!`,
+            code: ord.order_number,
+            message: `Customer Order ${ord.order_number} verified & loaded for tally!`,
           });
         } catch (err) {
           playScanFeedback('error', soundEnabled);
           setLastScan({
             status: 'unknown',
-            code: orderNum,
-            message: err.message || `Order ${orderNum} not found.`,
+            code: parsedOrderQr.refCode || parsedOrderQr.orderNumber || 'QR',
+            message: err.message || 'Could not load customer order QR.',
           });
         } finally {
           setLookingUp(false);

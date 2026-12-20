@@ -406,7 +406,15 @@ function OwnerAdminApp() {
           )}
 
           {tab === 'dashboard' && (
-            <DashboardView data={dashboard} onNavigate={navigate} onOpenExpenses={() => setExpensesOpen(true)} />
+            <DashboardView
+              data={dashboard}
+              products={products}
+              shop={shop}
+              onNavigate={navigate}
+              onOpenExpenses={() => setExpensesOpen(true)}
+              onOrderSynced={handleOrderSynced}
+              onSaleCompleted={handleSaleCompleted}
+            />
           )}
           {tab === 'pos' && (
             <PosView

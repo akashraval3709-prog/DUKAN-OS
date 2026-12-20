@@ -1,21 +1,63 @@
-import React from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
   Bell,
-  Download,
   PackagePlus,
+  QrCode,
   Receipt,
   ScanBarcode,
   ShoppingBag,
-  Smartphone,
   TrendingUp,
   Users,
   Wallet,
+  X,
 } from 'lucide-react';
+import { api } from '../api';
+import { resolveOrCreateOrderFromQr } from '../utils/orderQr';
 import { formatINR, formatStock } from '../utils/units';
+import OrderTallyModal from './OrderTallyModal';
 
-export default function DashboardView({ data, onNavigate, onOpenExpenses }) {
+const BarcodeCameraScanner = lazy(() => import('./BarcodeCameraScanner'));
+
+export default function DashboardView({
+  data,
+  products = [],
+  shop,
+  onNavigate,
+  onOpenExpenses,
+  onOrderSynced,
+  onSaleCompleted,
+}) {
+  const [qrOpen, setQrOpen] = useState(false);
+  const [qrActive, setQrActive] = useState(false);
+  const [qrInput, setQrInput] = useState('');
+  const [qrError, setQrError] = useState('');
+  const [qrBusy, setQrBusy] = useState(false);
+  const [tallyOrder, setTallyOrder] = useState(null);
+
+  const handleOrderQr = async (raw) => {
+    const clean = String(raw || '').trim();
+    if (!clean || qrBusy) return;
+    setQrError('');
+    setQrBusy(true);
+    try {
+      const ord = await resolveOrCreateOrderFromQr(api, clean);
+      if (!ord) {
+        setQrError('Not a valid Customer Order QR. Ask customer to show their Order QR.');
+        return;
+      }
+      setQrActive(false);
+      setQrOpen(false);
+      setQrInput('');
+      setTallyOrder(ord);
+      onOrderSynced?.(ord);
+    } catch (err) {
+      setQrError(err.message || 'Could not load order from QR.');
+    } finally {
+      setQrBusy(false);
+    }
+  };
   if (!data) {
     return (
       <div className="bg-white rounded-2xl border border-[#E2E6E8] p-8 sm:p-12 text-center shadow-2xs space-y-3">
@@ -56,19 +98,32 @@ export default function DashboardView({ data, onNavigate, onOpenExpenses }) {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
+        <div className="grid grid-cols-3 sm:flex items-center gap-2 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => {
+              setQrError('');
+              setQrInput('');
+              setQrOpen(true);
+              setQrActive(true);
+            }}
+            className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2.5 sm:py-2 rounded-lg bg-[#E9631A] hover:bg-[#D35412] text-white text-[11px] sm:text-xs font-semibold transition"
+          >
+            <QrCode className="w-3.5 h-3.5 shrink-0" />
+            <span>Order QR</span>
+          </button>
           <button
             onClick={() => onNavigate('pos-scan')}
-            className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-lg bg-[#1E3940] hover:bg-[#162C31] text-white text-xs font-semibold transition"
+            className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2.5 sm:py-2 rounded-lg bg-[#1E3940] hover:bg-[#162C31] text-white text-[11px] sm:text-xs font-semibold transition"
           >
-            <ScanBarcode className="w-3.5 h-3.5 text-[#FDBA74]" />
+            <ScanBarcode className="w-3.5 h-3.5 text-[#FDBA74] shrink-0" />
             <span>Scan Bill</span>
           </button>
           <button
             onClick={() => onNavigate('pos')}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-lg bg-[#E9631A] hover:bg-[#D35412] text-white text-xs font-semibold transition"
+            className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2.5 sm:py-2 rounded-lg bg-white border border-[#DCE2E7] hover:border-[#315762] text-[#0F1F24] text-[11px] sm:text-xs font-semibold transition"
           >
-            <ShoppingBag className="w-3.5 h-3.5" />
+            <ShoppingBag className="w-3.5 h-3.5 text-[#315762] shrink-0" />
             <span>New Bill</span>
           </button>
         </div>
@@ -392,6 +447,79 @@ export default function DashboardView({ data, onNavigate, onOpenExpenses }) {
           )}
         </div>
       </div>
+
+      {/* Dashboard Order QR Scanner Modal (creates real order ONLY when scanned!) */}
+      {qrOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-xl max-w-md w-full border border-[#E4E8EC] shadow-2xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#E4E8EC] bg-[#FAFBFC] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <QrCode className="w-4 h-4 text-[#E9631A]" />
+                <h3 className="text-sm font-bold text-[#0F1F24]">Scan Customer Order QR</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setQrActive(false);
+                  setQrOpen(false);
+                }}
+              >
+                <X className="w-4 h-4 text-[#5B6B73]" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3 text-xs">
+              <p className="text-[11px] text-[#5B6B73]">
+                Scan the QR code from the customer's phone. The order is added to your system only after scanning.
+              </p>
+              <Suspense fallback={<div className="py-8 text-center text-[#5B6B73]">Loading scanner...</div>}>
+                <BarcodeCameraScanner
+                  active={qrActive}
+                  compact={true}
+                  onActiveChange={setQrActive}
+                  onScan={handleOrderQr}
+                />
+              </Suspense>
+              {qrError && (
+                <div className="p-2 rounded-lg bg-[#FEF2F2] text-[#B91C1C] font-medium">{qrError}</div>
+              )}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleOrderQr(qrInput);
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  value={qrInput}
+                  onChange={(e) => setQrInput(e.target.value)}
+                  placeholder="Or enter Order No (e.g. ORD-501)"
+                  className="flex-1 rounded-lg border border-[#E4E8EC] px-3 py-2 font-mono font-semibold"
+                />
+                <button
+                  type="submit"
+                  disabled={qrBusy || !qrInput.trim()}
+                  className="px-4 py-2 rounded-lg bg-[#1E3940] text-white font-semibold disabled:opacity-50"
+                >
+                  {qrBusy ? 'Loading...' : 'Open'}
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* One-by-One Tally, Pack & Batch MRP Billing Modal */}
+      <OrderTallyModal
+        order={tallyOrder}
+        products={products}
+        shop={shop}
+        onClose={() => setTallyOrder(null)}
+        onOrderSynced={onOrderSynced}
+        onSaleCompleted={(sale) => {
+          setTallyOrder(null);
+          onSaleCompleted?.(sale);
+        }}
+      />
     </div>
   );
 }

@@ -13,15 +13,17 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api';
+import { encodeCartOrderQr } from '../utils/orderQr';
 import { readStorage, writeStorage } from '../utils/storage';
 import { UNIT_OPTIONS, calcLineTotal, formatINR, formatStock } from '../utils/units';
 
 const CUSTOMER_PROFILE_KEY = 'dukanos_customer_profile_v1';
 const CUSTOMER_CART_KEY = 'dukanos_storefront_cart_v1';
-const ACTIVE_ORDER_KEY = 'dukanos_storefront_active_order_v1';
+const ACTIVE_ORDER_KEY = 'dukanos_storefront_active_qr_v2';
 
 const STATUS_META = {
-  new: { label: 'Order Placed · Show QR at Counter', color: 'bg-[#FFF8F4] text-[#9A3412] border-[#FED7AA]' },
+  qr_ready: { label: 'QR Ready · Show at Shop Counter to Confirm', color: 'bg-[#FFF8F4] text-[#9A3412] border-[#FED7AA]' },
+  new: { label: 'Received at Counter', color: 'bg-[#EFF6FF] text-[#1E40AF] border-[#BFDBFE]' },
   accepted: { label: 'Accepted by Store', color: 'bg-[#EFF6FF] text-[#1E40AF] border-[#BFDBFE]' },
   packing: { label: 'Being Packed & Tallied', color: 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]' },
   ready: { label: 'Ready for Pickup', color: 'bg-[#F0FDF4] text-[#166534] border-[#BBF7D0]' },
@@ -80,17 +82,17 @@ export default function CustomerStorefront() {
     writeStorage(ACTIVE_ORDER_KEY, activeOrder);
   }, [activeOrder]);
 
-  // Generate crisp QR encoding DUKAANOS_ORDER:<ORDER_NUMBER>
+  // Generate crisp self-contained QR encoding the full cart (zero DB entry until shopkeeper scans!)
   useEffect(() => {
-    if (!activeOrder?.order_number) {
+    if (!activeOrder?.qr_payload) {
       setQrDataUrl('');
       return;
     }
     let alive = true;
-    const qrPayload = `DUKAANOS_ORDER:${activeOrder.order_number}`;
-    QRCode.toDataURL(qrPayload, {
-      width: 300,
+    QRCode.toDataURL(activeOrder.qr_payload, {
+      width: 320,
       margin: 2,
+      errorCorrectionLevel: 'M',
       color: { dark: '#0F1F24', light: '#FFFFFF' },
     })
       .then((url) => {
@@ -100,20 +102,20 @@ export default function CustomerStorefront() {
     return () => {
       alive = false;
     };
-  }, [activeOrder?.order_number]);
+  }, [activeOrder?.qr_payload]);
 
   const refreshOrderStatus = useCallback(async () => {
-    if (!activeOrder?.order_number) return;
+    if (!activeOrder?.order_number || activeOrder?.status === 'qr_ready') return;
     setRefreshingOrder(true);
     try {
       const fresh = await api.getOrderByNumber(activeOrder.order_number);
-      setActiveOrder(fresh);
+      setActiveOrder((prev) => ({ ...prev, ...fresh, qr_payload: prev?.qr_payload }));
     } catch {
       // keep existing snapshot
     } finally {
       setRefreshingOrder(false);
     }
-  }, [activeOrder?.order_number]);
+  }, [activeOrder?.order_number, activeOrder?.status]);
 
   const categories = useMemo(() => {
     return ['All', ...Array.from(new Set(products.map((p) => p.category)))];
@@ -184,21 +186,39 @@ export default function CustomerStorefront() {
     setFormError('');
     setPlacing(true);
     try {
-      const created = await api.createOrder({
+      const refCode = `QR-${String(Math.floor(1000 + Math.random() * 9000))}`;
+      const qrPayload = encodeCartOrderQr({
+        refCode,
         customer_name: custName.trim(),
         customer_phone: custPhone.trim(),
-        pickup_note: pickupNote.trim() || 'Counter Pickup',
+        pickup_note: pickupNote.trim() || 'Counter QR Pickup',
+        items: cart,
+      });
+
+      // Strictly NO database entry is created here!
+      // Order is created ONLY when the shopkeeper scans this QR code at the counter.
+      setActiveOrder({
+        order_number: refCode,
+        qr_payload: qrPayload,
+        status: 'qr_ready',
+        customer_name: custName.trim(),
+        customer_phone: custPhone.trim(),
+        pickup_note: pickupNote.trim() || 'Counter QR Pickup',
+        total_amount: cartTotal,
         items: cart.map((c) => ({
           product_id: c.product.id,
+          name_gu: c.product.name_gu,
+          name_en: c.product.name_en,
           qty_input: Number(c.qty_input),
           unit_input: c.unit_input,
+          line_total: calcLineTotal(c.qty_input, c.unit_input, c.product),
         })),
       });
-      setActiveOrder(created);
       setCart([]);
       setCartOpen(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
-      setFormError(err.message || 'Could not place order.');
+      setFormError(err.message || 'Could not generate QR.');
     } finally {
       setPlacing(false);
     }
@@ -303,11 +323,16 @@ export default function CustomerStorefront() {
               <div className="flex-1 w-full space-y-3 text-xs">
                 <div
                   className={`inline-flex items-center px-2.5 py-1 rounded-md border text-[11px] font-semibold ${
-                    (STATUS_META[activeOrder.status] || STATUS_META.new).color
+                    (STATUS_META[activeOrder.status] || STATUS_META.qr_ready).color
                   }`}
                 >
-                  {(STATUS_META[activeOrder.status] || STATUS_META.new).label}
+                  {(STATUS_META[activeOrder.status] || STATUS_META.qr_ready).label}
                 </div>
+                {activeOrder.status === 'qr_ready' && (
+                  <p className="text-[11px] text-[#5B6B73]">
+                    Your order will be confirmed &amp; billed only after the shopkeeper scans this QR code at the counter.
+                  </p>
+                )}
 
                 <div className="space-y-1">
                   <div className="text-[11px] text-[#5B6B73]">
@@ -576,7 +601,7 @@ export default function CustomerStorefront() {
                 className="w-full py-3 rounded-lg bg-[#E9631A] hover:bg-[#D35412] disabled:opacity-60 text-white text-sm font-bold inline-flex items-center justify-center gap-2"
               >
                 <QrCode className="w-4 h-4" />
-                <span>{placing ? 'Generating Pickup QR...' : 'Buy Now · Generate Pickup QR'}</span>
+                <span>{placing ? 'Generating QR...' : 'Buy Now · Generate Order QR'}</span>
               </button>
             </div>
           </form>
