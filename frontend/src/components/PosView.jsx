@@ -29,6 +29,7 @@ import { readStorage, writeStorage } from '../utils/storage';
 import { QUICK_WEIGHTS, UNIT_OPTIONS, calcLineTotal, formatINR, formatStock } from '../utils/units';
 import { parseVoiceOrder } from '../utils/voiceParser';
 import BatchPickerModal, { getDefaultBatch, needsBatchPicker } from './BatchPickerModal';
+import OrderTallyModal from './OrderTallyModal';
 import PaymentModal from './PaymentModal';
 
 // Code-split html5-qrcode so initial web load stays fast on mobile 4G
@@ -99,6 +100,7 @@ export default function PosView({
 
   // Batch Picker Queue (handles single clicks, scans, and multi-item voice batches cleanly)
   const [batchQueue, setBatchQueue] = useState([]); // [{ product, qty, unit, source, code }]
+  const [scannedOrder, setScannedOrder] = useState(null);
 
   // Unknown Barcode Modal (Create New + Open Food Facts OR Link Existing)
   const [unknownCode, setUnknownCode] = useState(null);
@@ -136,8 +138,8 @@ export default function PosView({
   const modalOpenRef = useRef(false);
 
   useEffect(() => {
-    modalOpenRef.current = Boolean(unknownCode || payModalOpen || voiceOpen || batchQueue.length > 0);
-  }, [unknownCode, payModalOpen, voiceOpen, batchQueue.length]);
+    modalOpenRef.current = Boolean(unknownCode || payModalOpen || voiceOpen || batchQueue.length > 0 || scannedOrder);
+  }, [unknownCode, payModalOpen, voiceOpen, batchQueue.length, scannedOrder]);
 
   useEffect(() => {
     if (initialMode === 'scan') {
@@ -374,6 +376,35 @@ export default function PosView({
     async (rawCode, source = 'camera') => {
       const code = String(rawCode || '').trim();
       if (!code || modalOpenRef.current) return;
+
+      // Detect Customer Pickup QR (e.g. DUKAANOS_ORDER:ORD-501 or ORD-501)
+      if (/^(DUKAANOS_ORDER:|ORD-\d+)/i.test(code)) {
+        const orderNum = code.toUpperCase().startsWith('DUKAANOS_ORDER:')
+          ? code.slice(code.indexOf(':') + 1).trim()
+          : code.toUpperCase();
+        setLookingUp(true);
+        try {
+          const ord = await api.getOrderByNumber(orderNum);
+          playScanFeedback('success', soundEnabled);
+          setCameraActive(false);
+          setScannedOrder(ord);
+          setLastScan({
+            status: 'added',
+            code: orderNum,
+            message: `Customer Order ${ord.order_number} loaded for tally & billing!`,
+          });
+        } catch (err) {
+          playScanFeedback('error', soundEnabled);
+          setLastScan({
+            status: 'unknown',
+            code: orderNum,
+            message: err.message || `Order ${orderNum} not found.`,
+          });
+        } finally {
+          setLookingUp(false);
+        }
+        return;
+      }
 
       setError('');
       let match = products.find((p) => p.barcode && String(p.barcode).trim() === code);
@@ -1612,6 +1643,19 @@ export default function PosView({
               price: batch.selling_price,
             });
           }
+        }}
+      />
+
+      {/* Scanned Customer Pickup Order Tally & Pack Modal */}
+      <OrderTallyModal
+        order={scannedOrder}
+        products={products}
+        shop={shop}
+        onClose={() => setScannedOrder(null)}
+        onOrderSynced={() => onRefresh?.()}
+        onSaleCompleted={(sale) => {
+          setScannedOrder(null);
+          onSaleCompleted?.(sale);
         }}
       />
 

@@ -2,12 +2,13 @@ from decimal import Decimal
 import uuid
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from ..batches import deduct_batches_fifo, restore_stock_to_batches
+from ..batches import deduct_batches_fifo, ensure_opening_batch_if_missing, restore_stock_to_batches, sync_product_from_batches
 from ..database import get_db
 from ..models import (
     Customer,
     CustomerOrder,
     Product,
+    ProductBatch,
     Sale,
     SaleItem,
     ShopProfile,
@@ -76,6 +77,19 @@ def _deduct_order_stock(db: Session, order: CustomerOrder, prods_map: dict[int, 
 def list_orders(db: Session = Depends(get_db)):
     orders = db.query(CustomerOrder).order_by(CustomerOrder.created_at.desc()).all()
     return [_format_order(o) for o in orders]
+
+
+@router.get("/by-number/{order_number}")
+def get_order_by_number(order_number: str, db: Session = Depends(get_db)):
+    clean = order_number.strip()
+    if clean.upper().startswith("DUKAANOS_ORDER:"):
+        clean = clean.split(":", 1)[1].strip()
+    order = db.query(CustomerOrder).filter(CustomerOrder.order_number == clean.upper()).first()
+    if not order:
+        order = db.query(CustomerOrder).filter(CustomerOrder.order_number == clean).first()
+    if not order:
+        raise HTTPException(status_code=404, detail=f"Order '{clean}' not found")
+    return _format_order(order)
 
 
 @router.post("")
@@ -212,11 +226,13 @@ def complete_order_with_payment(
         raise HTTPException(status_code=400, detail="Cancelled order cannot be billed")
 
     shop = db.query(ShopProfile).first()
-    prod_ids = [line["product_id"] for line in (order.items or []) if line.get("product_id")]
+    override_items = payload.items_override
+    prod_ids = (
+        [it.product_id for it in override_items]
+        if override_items
+        else [line["product_id"] for line in (order.items or []) if line.get("product_id")]
+    )
     prods_map = _load_products_map(db, prod_ids, lock=True)
-
-    if not order.stock_deducted:
-        _deduct_order_stock(db, order, prods_map)
 
     # Resolve customer
     customer = None
@@ -243,27 +259,160 @@ def complete_order_with_payment(
     cost_total = Decimal("0.00")
     sale_items = []
 
-    for line in order.items or []:
-        prod = prods_map.get(line["product_id"])
-        b_qty = Decimal(str(line["base_qty"]))
-        rate = Decimal(str(line.get("rate_per_base") or (prod.selling_price if prod else 0)))
-        line_total = round_money(Decimal(str(line.get("line_total") or (rate * b_qty))))
-        line_cost = round_money((Decimal(str(prod.purchase_price)) if prod else Decimal("0")) * b_qty)
-        total_amount += line_total
-        cost_total += line_cost
-        sale_items.append(
-            SaleItem(
-                product_id=prod.id if prod else None,
-                product_name_gu=line["name_gu"],
-                product_name_en=line["name_en"],
-                qty_input=Decimal(str(line["qty_input"])),
-                unit_input=str(line["unit_input"]).lower(),
+    if override_items:
+        # If stock was already FIFO-deducted during packing status, restore it cleanly before exact batch deduction
+        if order.stock_deducted:
+            old_prod_ids = [line["product_id"] for line in (order.items or []) if line.get("product_id")]
+            old_prods_map = _load_products_map(db, old_prod_ids, lock=True)
+            for line in order.items or []:
+                old_p = old_prods_map.get(line["product_id"])
+                if old_p:
+                    restore_stock_to_batches(db, old_p, Decimal(str(line["base_qty"])))
+            order.stock_deducted = 0
+            # refresh products map references
+            for k, v in old_prods_map.items():
+                prods_map[k] = v
+
+        batch_ids = sorted({it.batch_id for it in override_items if it.batch_id})
+        batches_map = (
+            {
+                b.id: b
+                for b in lock_query(db.query(ProductBatch).filter(ProductBatch.id.in_(batch_ids))).all()
+            }
+            if batch_ids
+            else {}
+        )
+        new_order_items = []
+        pending_stock = {pid: Decimal(str(p.stock_qty)) for pid, p in prods_map.items()}
+        pending_batch = {bid: Decimal(str(b.stock_qty)) for bid, b in batches_map.items()}
+
+        for item_in in override_items:
+            prod = prods_map.get(item_in.product_id)
+            if not prod:
+                raise HTTPException(status_code=404, detail=f"Product #{item_in.product_id} not found")
+            try:
+                b_qty = convert_to_base_qty(item_in.qty_input, item_in.unit_input, prod.base_unit)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc))
+
+            chosen_batch = None
+            if item_in.batch_id is not None:
+                chosen_batch = batches_map.get(item_in.batch_id)
+                if not chosen_batch or chosen_batch.product_id != prod.id:
+                    raise HTTPException(status_code=404, detail=f"Batch #{item_in.batch_id} invalid for {prod.name_en}")
+                if pending_batch[chosen_batch.id] < b_qty:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Insufficient stock in batch {chosen_batch.batch_label or chosen_batch.id} for {prod.name_en}",
+                    )
+                pending_batch[chosen_batch.id] -= b_qty
+                pending_stock[prod.id] -= b_qty
+                rate = Decimal(str(chosen_batch.selling_price))
+                buy_rate = Decimal(str(chosen_batch.purchase_price))
+            else:
+                if pending_stock[prod.id] < b_qty:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Insufficient stock for {prod.name_en}",
+                    )
+                pending_stock[prod.id] -= b_qty
+                rate = Decimal(str(prod.selling_price))
+                buy_rate = Decimal(str(prod.purchase_price))
+
+            line_total = round_money(rate * b_qty)
+            line_cost = round_money(buy_rate * b_qty)
+            total_amount += line_total
+            cost_total += line_cost
+
+            si = SaleItem(
+                product_id=prod.id,
+                batch_id=chosen_batch.id if chosen_batch else None,
+                product_name_gu=prod.name_gu,
+                product_name_en=prod.name_en,
+                qty_input=Decimal(str(item_in.qty_input)),
+                unit_input=item_in.unit_input.lower(),
                 base_qty=b_qty,
                 rate_per_base=rate,
                 line_total=line_total,
                 line_cost=line_cost,
             )
-        )
+            sale_items.append(si)
+
+            if chosen_batch is not None:
+                chosen_batch.stock_qty = Decimal(str(chosen_batch.stock_qty)) - b_qty
+                db.flush()
+                sync_product_from_batches(db, prod)
+                blabel = chosen_batch.batch_label or f"B{chosen_batch.id}"
+                db.add(
+                    StockMovement(
+                        product_id=prod.id,
+                        movement_type="order_out",
+                        qty_delta=-b_qty,
+                        unit_cost=chosen_batch.purchase_price,
+                        note=f"{order.order_number} [{blabel}] packed",
+                    )
+                )
+            else:
+                ensure_opening_batch_if_missing(db, prod)
+                actual_cost, fifo_rows = deduct_batches_fifo(db, prod, b_qty)
+                rounded_actual_cost = round_money(actual_cost)
+                cost_total += rounded_actual_cost - line_cost
+                si.line_cost = rounded_actual_cost
+                if fifo_rows:
+                    si.batch_id = fifo_rows[0][0].id
+                db.add(
+                    StockMovement(
+                        product_id=prod.id,
+                        movement_type="order_out",
+                        qty_delta=-b_qty,
+                        unit_cost=prod.purchase_price,
+                        note=f"{order.order_number} packed",
+                    )
+                )
+
+            new_order_items.append(
+                {
+                    "product_id": prod.id,
+                    "batch_id": si.batch_id,
+                    "batch_label": (chosen_batch.batch_label if chosen_batch else None),
+                    "name_gu": prod.name_gu,
+                    "name_en": prod.name_en,
+                    "qty_input": item_in.qty_input,
+                    "unit_input": item_in.unit_input.lower(),
+                    "base_qty": float(b_qty),
+                    "rate_per_base": float(rate),
+                    "line_total": float(line_total),
+                }
+            )
+
+        order.items = new_order_items
+        order.total_amount = round_money(total_amount)
+        order.stock_deducted = 1
+    else:
+        if not order.stock_deducted:
+            _deduct_order_stock(db, order, prods_map)
+
+        for line in order.items or []:
+            prod = prods_map.get(line["product_id"])
+            b_qty = Decimal(str(line["base_qty"]))
+            rate = Decimal(str(line.get("rate_per_base") or (prod.selling_price if prod else 0)))
+            line_total = round_money(Decimal(str(line.get("line_total") or (rate * b_qty))))
+            line_cost = round_money((Decimal(str(prod.purchase_price)) if prod else Decimal("0")) * b_qty)
+            total_amount += line_total
+            cost_total += line_cost
+            sale_items.append(
+                SaleItem(
+                    product_id=prod.id if prod else None,
+                    product_name_gu=line["name_gu"],
+                    product_name_en=line["name_en"],
+                    qty_input=Decimal(str(line["qty_input"])),
+                    unit_input=str(line["unit_input"]).lower(),
+                    base_qty=b_qty,
+                    rate_per_base=rate,
+                    line_total=line_total,
+                    line_cost=line_cost,
+                )
+            )
 
     sale = Sale(
         bill_number=f"TMP-{uuid.uuid4().hex[:16]}",

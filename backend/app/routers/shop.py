@@ -1,8 +1,9 @@
 from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
+from ..batches import attach_active_batches_to_products
 from ..database import DB_ENGINE_TYPE, get_db
-from ..models import AppVersionConfig, ShopProfile
+from ..models import AppVersionConfig, Product, ShopProfile
 from ..schemas import AppVersionOut, AppVersionUpdate, ShopProfileOut, ShopProfileUpdate
 from ..security import require_admin_key, verify_reset_request
 from ..seed import CURRENT_APK_VERSION_CODE, CURRENT_APK_VERSION_NAME, seed_database
@@ -114,6 +115,44 @@ def update_shop_profile(payload: ShopProfileUpdate, db: Session = Depends(get_db
     db.commit()
     db.refresh(shop)
     return shop
+
+
+@router.get("/storefront")
+def get_public_storefront(db: Session = Depends(get_db)):
+    """Public customer-safe endpoint returning only shop branding & catalog (no owner stats or customer PII)."""
+    shop = db.query(ShopProfile).first()
+    products = db.query(Product).order_by(Product.id.desc()).all()
+    batch_map = attach_active_batches_to_products(db, products)
+    return {
+        "shop": {
+            "shop_name_gu": shop.shop_name_gu,
+            "shop_name_en": shop.shop_name_en,
+            "phone": shop.phone,
+            "address": shop.address,
+            "logo_url": shop.logo_url,
+            "tagline": shop.tagline,
+            "gst_number": shop.gst_number,
+            "bill_theme_color": shop.bill_theme_color or "#1E3940",
+            "bill_footer_note": shop.bill_footer_note,
+        }
+        if shop
+        else None,
+        "products": [
+            {
+                "id": p.id,
+                "name_gu": p.name_gu,
+                "name_en": p.name_en,
+                "category": p.category,
+                "base_unit": p.base_unit,
+                "selling_price": float(p.selling_price),
+                "stock_qty": float(p.stock_qty),
+                "min_stock_alert": float(p.min_stock_alert),
+                "emoji": p.emoji,
+                "has_multiple_mrp": len({round(b["selling_price"], 2) for b in batch_map.get(p.id, [])}) > 1,
+            }
+            for p in products
+        ],
+    }
 
 
 @router.get("/health")

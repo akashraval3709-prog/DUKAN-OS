@@ -41,6 +41,7 @@ async function request(path, options = {}) {
 
 export const api = {
   getBootstrap: () => request('/api/bootstrap'),
+  getStorefront: () => request('/api/shop/storefront'),
   getHealth: () => request('/api/shop/health'),
   getAppVersion: () => request('/api/shop/app-version'),
   getShop: () => request('/api/shop'),
@@ -82,6 +83,7 @@ export const api = {
   payUdhar: (id, body) => request(`/api/customers/${id}/udhar-pay`, { method: 'POST', body: JSON.stringify(body) }),
 
   getOrders: () => request('/api/orders'),
+  getOrderByNumber: (orderNumber) => request(`/api/orders/by-number/${encodeURIComponent(orderNumber.trim())}`),
   createOrder: (body) => request('/api/orders', { method: 'POST', body: JSON.stringify(body) }),
   updateOrderStatus: (id, status) =>
     request(`/api/orders/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),

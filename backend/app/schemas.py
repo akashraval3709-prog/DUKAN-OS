@@ -339,9 +339,22 @@ class OrderStatusUpdate(BaseModel):
     status: str = Field(pattern="^(new|accepted|packing|ready|completed|cancelled)$")
 
 
+class OrderCompleteItemOverride(BaseModel):
+    product_id: int = Field(ge=1)
+    batch_id: Optional[int] = Field(default=None, ge=1)
+    qty_input: float = Field(gt=0, le=100_000)
+    unit_input: str = Field(min_length=1, max_length=16)
+
+    @field_validator("qty_input")
+    @classmethod
+    def check_finite(cls, v: float) -> float:
+        return _ensure_finite(v, 100_000.0)
+
+
 class OrderCompletePaymentRequest(BaseModel):
     payment_method: str = Field(pattern="^(cash|upi|card|udhar)$")
     payment_details: Optional[Dict[str, Any]] = None
+    items_override: Optional[List[OrderCompleteItemOverride]] = Field(default=None, min_length=1, max_length=100)
 
     @field_validator("payment_details")
     @classmethod

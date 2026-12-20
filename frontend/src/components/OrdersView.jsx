@@ -1,8 +1,26 @@
-import React, { useRef, useState } from 'react';
-import { Check, CheckCircle2, Image as ImageIcon, Package, Phone, Smartphone, XCircle } from 'lucide-react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import QRCode from 'qrcode';
+import {
+  Check,
+  CheckCircle2,
+  ClipboardCheck,
+  Copy,
+  ExternalLink,
+  Image as ImageIcon,
+  Package,
+  Phone,
+  QrCode,
+  ScanBarcode,
+  Smartphone,
+  X,
+  XCircle,
+} from 'lucide-react';
 import { api } from '../api';
 import { formatINR } from '../utils/units';
+import OrderTallyModal from './OrderTallyModal';
 import PaymentModal from './PaymentModal';
+
+const BarcodeCameraScanner = lazy(() => import('./BarcodeCameraScanner'));
 
 const STATUS_BADGE = {
   new: 'bg-[#FDF0E8] text-[#E9631A] border-[#E9631A]/30',
@@ -15,6 +33,7 @@ const STATUS_BADGE = {
 
 export default function OrdersView({
   orders,
+  products = [],
   shop,
   onOptimisticOrderUpdate,
   onOrderSynced,
@@ -24,7 +43,49 @@ export default function OrdersView({
 }) {
   const [error, setError] = useState('');
   const [completingOrder, setCompletingOrder] = useState(null);
+  const [tallyOrder, setTallyOrder] = useState(null);
   const [completingBusy, setCompletingBusy] = useState(false);
+
+  // Scan Customer Pickup QR modal
+  const [qrScanOpen, setQrScanOpen] = useState(false);
+  const [qrCamActive, setQrCamActive] = useState(false);
+  const [qrInput, setQrInput] = useState('');
+  const [qrError, setQrError] = useState('');
+  const [qrBusy, setQrBusy] = useState(false);
+
+  // Share Customer Storefront URL & Counter QR modal
+  const [shareOpen, setShareOpen] = useState(false);
+  const [storeQrUrl, setStoreQrUrl] = useState('');
+  const [linkCopied, setLinkCopied] = useState(false);
+  const storefrontUrl = typeof window !== 'undefined' ? `${window.location.origin}/shop` : 'https://dukan-os.pages.dev/shop';
+
+  useEffect(() => {
+    if (!shareOpen) return;
+    QRCode.toDataURL(storefrontUrl, { width: 260, margin: 2, color: { dark: '#0F1F24', light: '#FFFFFF' } })
+      .then(setStoreQrUrl)
+      .catch(() => {});
+  }, [shareOpen, storefrontUrl]);
+
+  const lookupOrderFromQr = async (raw) => {
+    const clean = String(raw || '').trim();
+    if (!clean) return;
+    const orderNum = clean.toUpperCase().startsWith('DUKAANOS_ORDER:')
+      ? clean.slice(clean.indexOf(':') + 1).trim()
+      : clean;
+    setQrError('');
+    setQrBusy(true);
+    try {
+      const ord = await api.getOrderByNumber(orderNum);
+      setQrCamActive(false);
+      setQrScanOpen(false);
+      setQrInput('');
+      setTallyOrder(ord);
+    } catch (err) {
+      setQrError(err.message || `Order "${orderNum}" not found.`);
+    } finally {
+      setQrBusy(false);
+    }
+  };
 
   // Per-order Promise queue so rapid 0ms optimistic clicks never race on the backend
   const orderQueueRef = useRef({});
@@ -89,13 +150,36 @@ export default function OrdersView({
           </p>
         </div>
 
-        <button
-          onClick={onOpenCustomerDemo}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#315762] hover:bg-[#24424B] text-white text-xs font-bold shadow-sm transition"
-        >
-          <Smartphone className="w-4 h-4 text-[#FDBA74]" />
-          <span>Place Test Customer Order</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setQrError('');
+              setQrInput('');
+              setQrScanOpen(true);
+              setQrCamActive(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E9631A] hover:bg-[#D35412] text-white text-xs font-semibold transition"
+          >
+            <ScanBarcode className="w-4 h-4" />
+            <span>Scan Pickup QR</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShareOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-[#DCE2E7] hover:border-[#315762] text-[#0F1F24] text-xs font-semibold transition"
+          >
+            <QrCode className="w-4 h-4 text-[#315762]" />
+            <span>Customer URL / QR</span>
+          </button>
+          <button
+            onClick={onOpenCustomerDemo}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E3940] hover:bg-[#162C31] text-white text-xs font-semibold transition"
+          >
+            <Smartphone className="w-3.5 h-3.5 text-[#FDBA74]" />
+            <span>Preview</span>
+          </button>
+        </div>
       </div>
 
       {error && !completingOrder && (
@@ -171,7 +255,17 @@ export default function OrdersView({
                 {ord.stock_deducted ? '✅ Stock deducted from inventory' : '⏳ Stock not deducted yet'}
               </span>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {!['completed', 'cancelled'].includes(ord.status) && (
+                  <button
+                    type="button"
+                    onClick={() => setTallyOrder(ord)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#1E3940] hover:bg-[#162C31] text-white text-xs font-semibold transition"
+                  >
+                    <ClipboardCheck className="w-3.5 h-3.5 text-[#FDBA74]" /> Tally &amp; Bill
+                  </button>
+                )}
+
                 {ord.status === 'new' && (
                   <>
                     <button
@@ -223,6 +317,126 @@ export default function OrdersView({
           </div>
         ))}
       </div>
+
+      {/* One-by-One Tally, Pack & Batch MRP Billing Modal */}
+      <OrderTallyModal
+        order={tallyOrder}
+        products={products}
+        shop={shop}
+        onClose={() => setTallyOrder(null)}
+        onOrderSynced={onOrderSynced}
+        onSaleCompleted={onOrderCompletedWithSale}
+      />
+
+      {/* Scan Customer Pickup QR Modal */}
+      {qrScanOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-xl max-w-md w-full border border-[#E4E8EC] shadow-2xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#E4E8EC] bg-[#FAFBFC] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ScanBarcode className="w-4 h-4 text-[#E9631A]" />
+                <h3 className="text-sm font-bold text-[#0F1F24]">Scan Customer Pickup QR</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setQrCamActive(false);
+                  setQrScanOpen(false);
+                }}
+              >
+                <X className="w-4 h-4 text-[#5B6B73]" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3 text-xs">
+              <Suspense fallback={<div className="py-8 text-center text-[#5B6B73]">Loading scanner...</div>}>
+                <BarcodeCameraScanner
+                  active={qrCamActive}
+                  compact={true}
+                  onActiveChange={setQrCamActive}
+                  onScan={lookupOrderFromQr}
+                />
+              </Suspense>
+              {qrError && (
+                <div className="p-2 rounded-lg bg-[#FEF2F2] text-[#B91C1C] font-medium">{qrError}</div>
+              )}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  lookupOrderFromQr(qrInput);
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  value={qrInput}
+                  onChange={(e) => setQrInput(e.target.value)}
+                  placeholder="Or type Order No (e.g. ORD-501)"
+                  className="flex-1 rounded-lg border border-[#E4E8EC] px-3 py-2 font-mono font-semibold"
+                />
+                <button
+                  type="submit"
+                  disabled={qrBusy || !qrInput.trim()}
+                  className="px-4 py-2 rounded-lg bg-[#1E3940] text-white font-semibold disabled:opacity-50"
+                >
+                  {qrBusy ? 'Finding...' : 'Open'}
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Share Customer Storefront Link & Counter QR Poster Modal */}
+      {shareOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-xl max-w-sm w-full border border-[#E4E8EC] shadow-2xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#E4E8EC] bg-[#FAFBFC] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <QrCode className="w-4 h-4 text-[#315762]" />
+                <h3 className="text-sm font-bold text-[#0F1F24]">Customer Order Link &amp; QR</h3>
+              </div>
+              <button type="button" onClick={() => setShareOpen(false)}>
+                <X className="w-4 h-4 text-[#5B6B73]" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3 text-center text-xs">
+              <p className="text-[#5B6B73]">
+                Customers scan this QR or open the link below to select products &amp; generate their Pickup QR.
+              </p>
+              <div className="inline-block p-3 bg-white border border-[#DCE2E7] rounded-xl shadow-xs">
+                {storeQrUrl ? (
+                  <img src={storeQrUrl} alt="Storefront QR" className="w-44 h-44" />
+                ) : (
+                  <div className="w-44 h-44 flex items-center justify-center text-[#5B6B73]">Generating...</div>
+                )}
+              </div>
+              <div className="p-2 rounded-lg bg-[#F4F6F8] border border-[#E4E8EC] font-mono text-[11px] font-semibold text-[#0F1F24] break-all">
+                {storefrontUrl}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(storefrontUrl);
+                    setLinkCopied(true);
+                    setTimeout(() => setLinkCopied(false), 1800);
+                  }}
+                  className="py-2 rounded-lg bg-[#1E3940] text-white font-semibold inline-flex items-center justify-center gap-1"
+                >
+                  <Copy className="w-3.5 h-3.5" /> {linkCopied ? 'Copied!' : 'Copy Link'}
+                </button>
+                <a
+                  href={storefrontUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="py-2 rounded-lg bg-[#E9631A] text-white font-semibold inline-flex items-center justify-center gap-1"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" /> Open Store
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Payment Modal when completing a Home Order */}
       <PaymentModal

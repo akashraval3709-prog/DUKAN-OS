@@ -16,6 +16,7 @@ import { api } from './api';
 import AnalyticsView from './components/AnalyticsView';
 import AppDownloadView from './components/AppDownloadView';
 import CustomerAppDemo from './components/CustomerAppDemo';
+import CustomerStorefront from './components/CustomerStorefront';
 import DashboardView from './components/DashboardView';
 import ExpensesModal from './components/ExpensesModal';
 import ForceUpdateModal from './components/ForceUpdateModal';
@@ -79,7 +80,40 @@ function readCachedBootstrap() {
   return readStorage(CACHE_KEY, null);
 }
 
+function isStandaloneCustomerUrl() {
+  if (typeof window === 'undefined') return false;
+  const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+  const hash = window.location.hash.replace(/^#\/?/, '').trim().toLowerCase();
+  return (
+    path === '/shop' ||
+    path === '/store' ||
+    path === '/customer' ||
+    hash === 'shop' ||
+    hash === 'store'
+  );
+}
+
 export default function App() {
+  const [standaloneStore, setStandaloneStore] = useState(isStandaloneCustomerUrl);
+
+  useEffect(() => {
+    const syncRoute = () => setStandaloneStore(isStandaloneCustomerUrl());
+    window.addEventListener('popstate', syncRoute);
+    window.addEventListener('hashchange', syncRoute);
+    return () => {
+      window.removeEventListener('popstate', syncRoute);
+      window.removeEventListener('hashchange', syncRoute);
+    };
+  }, []);
+
+  if (standaloneStore) {
+    return <CustomerStorefront />;
+  }
+
+  return <OwnerAdminApp />;
+}
+
+function OwnerAdminApp() {
   const cached = readCachedBootstrap();
   const [tab, setTab] = useState(getInitialTab);
   const [posInitialMode, setPosInitialMode] = useState(() =>
@@ -390,6 +424,7 @@ export default function App() {
           {tab === 'orders' && (
             <OrdersView
               orders={orders}
+              products={products}
               shop={shop}
               onOptimisticOrderUpdate={handleOptimisticOrderUpdate}
               onOrderSynced={handleOrderSynced}
