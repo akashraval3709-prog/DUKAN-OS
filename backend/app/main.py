@@ -4,12 +4,39 @@ import os
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import inspect, text
 from .database import Base, SessionLocal, engine
 from .routers import customers, dashboard, expenses, orders, products, sales, shop
 from .security import SlidingWindowRateLimiter
 from .seed import seed_database
 
 logger = logging.getLogger("dukaanos")
+
+
+def _ensure_schema_migrations():
+    """Safely apply lightweight additive column migrations on existing DBs."""
+    try:
+        inspector = inspect(engine)
+        if "products" not in inspector.get_table_names():
+            return
+        cols = {c["name"] for c in inspector.get_columns("products")}
+        if "barcode" not in cols:
+            dialect = engine.dialect.name.lower()
+            with engine.begin() as conn:
+                if "sqlite" in dialect:
+                    conn.execute(text("ALTER TABLE products ADD COLUMN barcode VARCHAR(64)"))
+                    conn.execute(
+                        text("CREATE UNIQUE INDEX IF NOT EXISTS ix_products_barcode ON products (barcode)")
+                    )
+                else:
+                    conn.execute(text("ALTER TABLE products ADD COLUMN barcode VARCHAR(64) NULL"))
+                    try:
+                        conn.execute(text("CREATE UNIQUE INDEX ix_products_barcode ON products (barcode)"))
+                    except Exception:
+                        logger.info("ix_products_barcode already exists or skipped")
+            logger.info("Applied migration: added products.barcode column")
+    except Exception:
+        logger.exception("Schema migration check failed")
 
 DEFAULT_ALLOWED_ORIGINS = [
     "https://dukan-os.pages.dev",
@@ -27,6 +54,7 @@ write_rate_limiter = SlidingWindowRateLimiter(max_requests=150, window_seconds=6
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    _ensure_schema_migrations()
     db = SessionLocal()
     try:
         seed_database(db)

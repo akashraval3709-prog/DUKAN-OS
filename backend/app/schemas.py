@@ -81,7 +81,21 @@ class ShopProfileUpdate(BaseModel):
         return _ensure_finite(v)
 
 
+def _normalize_barcode(value: Optional[str]) -> Optional[str]:
+    if value is None:
+        return None
+    clean = value.strip()
+    if not clean:
+        return None
+    if len(clean) > 64:
+        raise ValueError("Barcode must be 64 characters or fewer")
+    if not re.match(r"^[A-Za-z0-9\-_./]+$", clean):
+        raise ValueError("Barcode can only contain letters, numbers, -, _, ., /")
+    return clean
+
+
 class ProductCreate(BaseModel):
+    barcode: Optional[str] = Field(default=None, max_length=64)
     name_gu: str = Field(min_length=1, max_length=160)
     name_en: str = Field(min_length=1, max_length=160)
     category: str = Field(min_length=1, max_length=80)
@@ -92,6 +106,11 @@ class ProductCreate(BaseModel):
     min_stock_alert: float = Field(ge=0, le=100_000, default=5)
     emoji: str = Field(default="🛒", max_length=16)
 
+    @field_validator("barcode")
+    @classmethod
+    def check_barcode(cls, v: Optional[str]) -> Optional[str]:
+        return _normalize_barcode(v)
+
     @field_validator("selling_price", "purchase_price", "stock_qty", "min_stock_alert")
     @classmethod
     def check_finite(cls, v: float) -> float:
@@ -99,6 +118,7 @@ class ProductCreate(BaseModel):
 
 
 class ProductUpdate(BaseModel):
+    barcode: Optional[str] = Field(default=None, max_length=64)
     name_gu: Optional[str] = Field(default=None, min_length=1, max_length=160)
     name_en: Optional[str] = Field(default=None, min_length=1, max_length=160)
     category: Optional[str] = Field(default=None, min_length=1, max_length=80)
@@ -106,6 +126,11 @@ class ProductUpdate(BaseModel):
     purchase_price: Optional[float] = Field(default=None, ge=0, le=1_000_000)
     min_stock_alert: Optional[float] = Field(default=None, ge=0, le=100_000)
     emoji: Optional[str] = Field(default=None, max_length=16)
+
+    @field_validator("barcode")
+    @classmethod
+    def check_barcode(cls, v: Optional[str]) -> Optional[str]:
+        return _normalize_barcode(v)
 
     @field_validator("selling_price", "purchase_price", "min_stock_alert")
     @classmethod
@@ -127,6 +152,7 @@ class StockInRequest(BaseModel):
 
 class ProductOut(BaseModel):
     id: int
+    barcode: Optional[str] = None
     name_gu: str
     name_en: str
     category: str

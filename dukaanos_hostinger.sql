@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS `app_version_config` (
 
 CREATE TABLE IF NOT EXISTS `products` (
   `id` INT NOT NULL AUTO_INCREMENT,
+  `barcode` VARCHAR(64) NULL,
   `name_gu` VARCHAR(160) NOT NULL,
   `name_en` VARCHAR(160) NOT NULL,
   `category` VARCHAR(80) NOT NULL,
@@ -43,6 +44,7 @@ CREATE TABLE IF NOT EXISTS `products` (
   `emoji` VARCHAR(16) NOT NULL DEFAULT '🛒',
   `created_at` DATETIME NULL,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_products_barcode` (`barcode`),
   KEY `ix_products_category` (`category`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

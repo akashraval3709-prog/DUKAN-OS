@@ -24,7 +24,9 @@ def list_products(
     if search:
         term = f"%{search.strip()}%"
         query = query.filter(
-            (Product.name_en.ilike(term)) | (Product.name_gu.ilike(term))
+            (Product.name_en.ilike(term))
+            | (Product.name_gu.ilike(term))
+            | (Product.barcode.ilike(term))
         )
 
     products = query.order_by(Product.id.desc()).all()
@@ -35,9 +37,29 @@ def list_products(
     return products
 
 
+@router.get("/by-barcode/{code}", response_model=ProductOut)
+def get_product_by_barcode(code: str, db: Session = Depends(get_db)):
+    clean = code.strip()
+    if not clean:
+        raise HTTPException(status_code=400, detail="Barcode is required")
+    prod = db.query(Product).filter(Product.barcode == clean).first()
+    if not prod:
+        raise HTTPException(status_code=404, detail=f"No product linked with barcode '{clean}'")
+    return prod
+
+
 @router.post("", response_model=ProductOut)
 def create_product(payload: ProductCreate, db: Session = Depends(get_db)):
+    if payload.barcode:
+        existing = db.query(Product).filter(Product.barcode == payload.barcode).first()
+        if existing:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Barcode '{payload.barcode}' is already linked to {existing.name_en} ({existing.name_gu})",
+            )
+
     prod = Product(
+        barcode=payload.barcode,
         name_gu=payload.name_gu.strip(),
         name_en=payload.name_en.strip(),
         category=payload.category.strip(),
@@ -71,6 +93,20 @@ def update_product(product_id: int, payload: ProductUpdate, db: Session = Depend
     prod = db.query(Product).filter(Product.id == product_id).first()
     if not prod:
         raise HTTPException(status_code=404, detail="Product not found")
+
+    if "barcode" in payload.model_fields_set:
+        if payload.barcode:
+            existing = (
+                db.query(Product)
+                .filter(Product.barcode == payload.barcode, Product.id != product_id)
+                .first()
+            )
+            if existing:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Barcode '{payload.barcode}' is already linked to {existing.name_en} ({existing.name_gu})",
+                )
+        prod.barcode = payload.barcode
 
     if payload.name_gu is not None:
         prod.name_gu = payload.name_gu.strip()

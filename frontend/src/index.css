@@ -44,3 +44,22 @@
 .dukan-loading-bar {
   animation: dukan-loading-line 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
+
+@keyframes barcode-laser-sweep {
+  0% {
+    top: 12%;
+    opacity: 0.4;
+  }
+  50% {
+    top: 86%;
+    opacity: 1;
+  }
+  100% {
+    top: 12%;
+    opacity: 0.4;
+  }
+}
+
+.barcode-laser-line {
+  animation: barcode-laser-sweep 1.8s ease-in-out infinite;
+}

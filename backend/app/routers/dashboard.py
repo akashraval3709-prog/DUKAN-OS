@@ -241,6 +241,7 @@ def get_bootstrap(db: Session = Depends(get_db)):
         "products": [
             {
                 "id": p.id,
+                "barcode": p.barcode,
                 "name_gu": p.name_gu,
                 "name_en": p.name_en,
                 "category": p.category,

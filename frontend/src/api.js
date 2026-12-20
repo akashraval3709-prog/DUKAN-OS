@@ -63,6 +63,7 @@ export const api = {
     return request(`/api/products${suffix}`);
   },
   createProduct: (body) => request('/api/products', { method: 'POST', body: JSON.stringify(body) }),
+  getProductByBarcode: (code) => request(`/api/products/by-barcode/${encodeURIComponent(code.trim())}`),
   updateProduct: (id, body) => request(`/api/products/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   stockIn: (id, body) => request(`/api/products/${id}/stock-in`, { method: 'POST', body: JSON.stringify(body) }),
 

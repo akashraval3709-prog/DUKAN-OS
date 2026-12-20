@@ -89,7 +89,12 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
       if (category !== 'All' && p.category !== category) return false;
       if (!search.trim()) return true;
       const q = search.toLowerCase();
-      return p.name_en.toLowerCase().includes(q) || p.name_gu.toLowerCase().includes(q) || String(p.id) === q;
+      return (
+        p.name_en.toLowerCase().includes(q) ||
+        p.name_gu.toLowerCase().includes(q) ||
+        String(p.barcode || '').toLowerCase().includes(q) ||
+        String(p.id) === q
+      );
     });
   }, [products, category, search]);
 
@@ -305,7 +310,11 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
     const q = scanCode.trim().toLowerCase().replace(/^#/, '');
     if (!q) return products.slice(0, 6);
     return products.filter(
-      (p) => String(p.id) === q || p.name_en.toLowerCase().includes(q) || p.name_gu.toLowerCase().includes(q)
+      (p) =>
+        String(p.barcode || '').toLowerCase() === q ||
+        String(p.id) === q ||
+        p.name_en.toLowerCase().includes(q) ||
+        p.name_gu.toLowerCase().includes(q)
     );
   }, [scanCode, products]);
 

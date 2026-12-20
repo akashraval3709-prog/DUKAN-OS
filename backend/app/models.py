@@ -35,6 +35,7 @@ class Product(Base):
     __tablename__ = "products"
 
     id = Column(Integer, primary_key=True, index=True)
+    barcode = Column(String(64), nullable=True, unique=True, index=True)
     name_gu = Column(String(160), nullable=False)
     name_en = Column(String(160), nullable=False)
     category = Column(String(80), nullable=False, index=True)

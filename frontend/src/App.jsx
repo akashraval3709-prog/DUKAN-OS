@@ -6,6 +6,7 @@ import {
   Menu,
   Package,
   Receipt,
+  ScanBarcode,
   ShoppingBag,
   Smartphone,
   Sparkles,
@@ -16,6 +17,7 @@ import {
 import { api } from './api';
 import AnalyticsView from './components/AnalyticsView';
 import AppDownloadView from './components/AppDownloadView';
+import BarcodeBillingView from './components/BarcodeBillingView';
 import CustomerAppDemo from './components/CustomerAppDemo';
 import DashboardView from './components/DashboardView';
 import ExpensesModal from './components/ExpensesModal';
@@ -41,7 +43,7 @@ const NAV_ITEMS = [
 ];
 
 const APP_VERSION_CODE = Number(import.meta.env.VITE_APP_VERSION_CODE || 7);
-const VALID_TABS = new Set([...NAV_ITEMS.map((n) => n.id), 'customer-demo']);
+const VALID_TABS = new Set([...NAV_ITEMS.map((n) => n.id), 'barcode', 'customer-demo']);
 const ACTIVE_TAB_KEY = 'dukanos_active_tab_v1';
 const CACHE_KEY = 'dukanos_bootstrap_cache_v2';
 
@@ -277,6 +279,27 @@ export default function App() {
               </span>
               <span className="text-[10px] text-[#86EFAC]">Active</span>
             </button>
+
+            <button
+              onClick={() => navigate('barcode')}
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold border transition ${
+                tab === 'barcode'
+                  ? 'bg-[#E9631A] text-white border-[#E9631A] shadow-md'
+                  : 'bg-[#1F3A42] text-white border-[#FDBA74]/30 hover:bg-[#24424B]'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <ScanBarcode className={`w-4 h-4 ${tab === 'barcode' ? 'text-white' : 'text-[#FDBA74]'}`} />
+                <span>Barcode Billing</span>
+              </span>
+              <span
+                className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-full uppercase ${
+                  tab === 'barcode' ? 'bg-white text-[#E9631A]' : 'bg-[#E9631A] text-white'
+                }`}
+              >
+                New
+              </span>
+            </button>
           </div>
         </div>
 
@@ -340,6 +363,18 @@ export default function App() {
             );
           })}
           <button
+            onClick={() => navigate('barcode')}
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold ${
+              tab === 'barcode' ? 'bg-[#E9631A] text-white' : 'text-[#FDBA74] bg-white/5'
+            }`}
+          >
+            <span className="flex items-center gap-2.5">
+              <ScanBarcode className="w-4 h-4" />
+              <span>Barcode Billing</span>
+            </span>
+            <span className="text-[10px] opacity-85">બારકોડ બિલ</span>
+          </button>
+          <button
             onClick={() => {
               setMobileMenuOpen(false);
               setExpensesOpen(true);
@@ -379,6 +414,15 @@ export default function App() {
           )}
           {tab === 'pos' && (
             <PosView products={products} customers={customers} shop={shop} onSaleCompleted={handleSaleCompleted} />
+          )}
+          {tab === 'barcode' && (
+            <BarcodeBillingView
+              products={products}
+              customers={customers}
+              shop={shop}
+              onSaleCompleted={handleSaleCompleted}
+              onRefresh={refreshAll}
+            />
           )}
           {tab === 'products' && <ProductsView products={products} onRefresh={refreshAll} />}
           {tab === 'udhar' && <UdharView customers={customers} shop={shop} onRefresh={refreshAll} />}

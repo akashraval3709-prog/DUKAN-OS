@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { PackagePlus, Plus, Search, X } from 'lucide-react';
+import { Barcode, PackagePlus, Plus, ScanBarcode, Search, X } from 'lucide-react';
 import { api } from '../api';
+import { playScanFeedback } from '../utils/barcodeSound';
 import { readStorage, writeStorage } from '../utils/storage';
 import { UNIT_OPTIONS, formatINR, formatStock } from '../utils/units';
+import BarcodeCameraScanner from './BarcodeCameraScanner';
 
 const EMOJIS = ['🍚', '🌾', '🧂', '🫗', '🥣', '🟡', '🥖', '🧡', '🌶️', '🍵', '🧈', '🥛', '🍪', '🧼', '🪥', '🛒'];
 const PRODUCTS_STATE_KEY = 'dukanos_products_state_v1';
@@ -16,11 +18,13 @@ export default function ProductsView({ products, onRefresh }) {
     writeStorage(PRODUCTS_STATE_KEY, { search, stockFilter });
   }, [search, stockFilter]);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [addScanActive, setAddScanActive] = useState(false);
   const [stockInTarget, setStockInTarget] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   const [form, setForm] = useState({
+    barcode: '',
     name_gu: '',
     name_en: '',
     category: 'Grains & Dal',
@@ -47,7 +51,12 @@ export default function ProductsView({ products, onRefresh }) {
       if (stockFilter === 'out' && Number(p.stock_qty) > 0) return false;
       if (!search.trim()) return true;
       const q = search.toLowerCase();
-      return p.name_en.toLowerCase().includes(q) || p.name_gu.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
+      return (
+        p.name_en.toLowerCase().includes(q) ||
+        p.name_gu.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        String(p.barcode || '').toLowerCase().includes(q)
+      );
     });
   }, [products, stockFilter, search]);
 
@@ -58,13 +67,16 @@ export default function ProductsView({ products, onRefresh }) {
     try {
       await api.createProduct({
         ...form,
+        barcode: form.barcode.trim() || null,
         selling_price: Number(form.selling_price),
         purchase_price: Number(form.purchase_price || 0),
         stock_qty: Number(form.stock_qty || 0),
         min_stock_alert: Number(form.min_stock_alert || 5),
       });
+      setAddScanActive(false);
       setShowAddModal(false);
       setForm({
+        barcode: '',
         name_gu: '',
         name_en: '',
         category: 'Grains & Dal',
@@ -204,7 +216,15 @@ export default function ProductsView({ products, onRefresh }) {
                         <span className="text-xl">{p.emoji}</span>
                         <div>
                           <div className="font-bold text-[#1B3138]">{p.name_gu}</div>
-                          <div className="text-[11px] text-[#647880]">{p.name_en}</div>
+                          <div className="text-[11px] text-[#647880] flex flex-wrap items-center gap-1.5">
+                            <span>{p.name_en}</span>
+                            {p.barcode && (
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#ECFDF5] text-[#15803D] font-mono text-[10px] font-bold">
+                                <Barcode className="w-2.5 h-2.5" />
+                                {p.barcode}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </td>
@@ -256,12 +276,52 @@ export default function ProductsView({ products, onRefresh }) {
           >
             <div className="bg-[#315762] text-white px-5 py-3.5 flex items-center justify-between">
               <h3 className="text-sm font-bold">Add New Grocery Item</h3>
-              <button type="button" onClick={() => setShowAddModal(false)} className="text-white/75 hover:text-white">
+              <button
+                type="button"
+                onClick={() => {
+                  setAddScanActive(false);
+                  setShowAddModal(false);
+                }}
+                className="text-white/75 hover:text-white"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-5 space-y-3 text-xs">
+            <div className="p-5 space-y-3 text-xs max-h-[82vh] overflow-y-auto">
               {error && <div className="p-2.5 rounded-lg bg-[#FEF2F2] text-[#DC2626] font-semibold">{error}</div>}
+              <div>
+                <div className="flex items-center justify-between">
+                  <label className="font-semibold text-[#647880]">Barcode (Optional · for Scan Billing)</label>
+                  <button
+                    type="button"
+                    onClick={() => setAddScanActive((v) => !v)}
+                    className="text-[11px] font-bold text-[#E9631A] inline-flex items-center gap-1 hover:underline"
+                  >
+                    <ScanBarcode className="w-3.5 h-3.5" />
+                    <span>{addScanActive ? 'Hide Camera' : 'Scan Barcode'}</span>
+                  </button>
+                </div>
+                <input
+                  value={form.barcode}
+                  onChange={(e) => setForm({ ...form, barcode: e.target.value })}
+                  placeholder="Scan or type e.g. 8901030895210"
+                  className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2 font-mono font-semibold"
+                />
+                {addScanActive && (
+                  <div className="mt-2">
+                    <BarcodeCameraScanner
+                      active={addScanActive}
+                      singleShot={true}
+                      compact={true}
+                      onActiveChange={setAddScanActive}
+                      onScan={(code) => {
+                        setForm((prev) => ({ ...prev, barcode: code }));
+                        playScanFeedback('success', true);
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="font-semibold text-[#647880]">Gujarati Name *</label>
