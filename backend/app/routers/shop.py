@@ -90,6 +90,26 @@ def update_shop_profile(payload: ShopProfileUpdate, db: Session = Depends(get_db
     shop.address = payload.address.strip()
     shop.upi_id = payload.upi_id.strip()
     shop.monthly_fixed_expense = Decimal(str(payload.monthly_fixed_expense))
+    if "logo_url" in payload.model_fields_set:
+        shop.logo_url = payload.logo_url
+    if "tagline" in payload.model_fields_set:
+        shop.tagline = (payload.tagline or "").strip() or None
+    if "gst_number" in payload.model_fields_set:
+        shop.gst_number = (payload.gst_number or "").strip().upper() or None
+    if "bill_prefix" in payload.model_fields_set:
+        shop.bill_prefix = (payload.bill_prefix or "BILL").strip().upper()
+    if "bill_theme_color" in payload.model_fields_set:
+        shop.bill_theme_color = (payload.bill_theme_color or "#1E3940").strip()
+    if "bill_footer_note" in payload.model_fields_set:
+        shop.bill_footer_note = (payload.bill_footer_note or "").strip() or None
+    if "bill_terms" in payload.model_fields_set:
+        shop.bill_terms = (payload.bill_terms or "").strip() or None
+    if "signature_label" in payload.model_fields_set:
+        shop.signature_label = (payload.signature_label or "").strip() or None
+    if "show_watermark" in payload.model_fields_set and payload.show_watermark is not None:
+        shop.show_watermark = 1 if payload.show_watermark else 0
+    if "show_powered_by" in payload.model_fields_set and payload.show_powered_by is not None:
+        shop.show_powered_by = 1 if payload.show_powered_by else 0
 
     db.commit()
     db.refresh(shop)

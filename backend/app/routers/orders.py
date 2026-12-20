@@ -278,7 +278,8 @@ def complete_order_with_payment(
     sale.items = sale_items
     db.add(sale)
     db.flush()
-    bill_number = f"BILL-{1000 + int(sale.id)}"
+    prefix = (shop.bill_prefix if shop and shop.bill_prefix else "BILL").strip().upper()
+    bill_number = f"{prefix}-{1000 + int(sale.id)}"
     sale.bill_number = bill_number
 
     if customer:

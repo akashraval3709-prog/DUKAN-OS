@@ -14,6 +14,16 @@ CREATE TABLE IF NOT EXISTS `shop_profiles` (
   `address` VARCHAR(300) NOT NULL,
   `upi_id` VARCHAR(120) NOT NULL,
   `monthly_fixed_expense` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `logo_url` MEDIUMTEXT NULL,
+  `tagline` VARCHAR(160) NULL,
+  `gst_number` VARCHAR(32) NULL,
+  `bill_prefix` VARCHAR(16) NULL DEFAULT 'BILL',
+  `bill_theme_color` VARCHAR(16) NULL DEFAULT '#1E3940',
+  `bill_footer_note` VARCHAR(300) NULL,
+  `bill_terms` VARCHAR(300) NULL,
+  `signature_label` VARCHAR(120) NULL,
+  `show_watermark` INT NOT NULL DEFAULT 1,
+  `show_powered_by` INT NOT NULL DEFAULT 0,
   `updated_at` DATETIME NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

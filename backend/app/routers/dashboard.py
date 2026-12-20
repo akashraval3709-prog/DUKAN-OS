@@ -258,6 +258,16 @@ def get_bootstrap(db: Session = Depends(get_db)):
             "address": shop.address,
             "upi_id": shop.upi_id,
             "monthly_fixed_expense": float(shop.monthly_fixed_expense),
+            "logo_url": shop.logo_url,
+            "tagline": shop.tagline,
+            "gst_number": shop.gst_number,
+            "bill_prefix": shop.bill_prefix or "BILL",
+            "bill_theme_color": shop.bill_theme_color or "#1E3940",
+            "bill_footer_note": shop.bill_footer_note,
+            "bill_terms": shop.bill_terms,
+            "signature_label": shop.signature_label,
+            "show_watermark": bool(shop.show_watermark) if shop.show_watermark is not None else True,
+            "show_powered_by": bool(shop.show_powered_by) if shop.show_powered_by is not None else False,
         }
         if shop
         else None,

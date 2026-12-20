@@ -450,7 +450,7 @@ export default function App() {
       </nav>
 
       {/* Modals */}
-      <ReceiptModal sale={latestSale} onClose={() => setLatestSale(null)} />
+      <ReceiptModal sale={latestSale} shop={shop} onClose={() => setLatestSale(null)} />
       <ExpensesModal
         isOpen={expensesOpen}
         expenses={expenses}

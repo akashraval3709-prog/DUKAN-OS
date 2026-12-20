@@ -28,6 +28,16 @@ class ShopProfile(Base):
     address = Column(String(300), nullable=False)
     upi_id = Column(String(120), nullable=False)
     monthly_fixed_expense = Column(Numeric(12, 2), nullable=False, default=12000)
+    logo_url = Column(Text, nullable=True)
+    tagline = Column(String(160), nullable=True)
+    gst_number = Column(String(32), nullable=True)
+    bill_prefix = Column(String(16), nullable=True, default="BILL")
+    bill_theme_color = Column(String(16), nullable=True, default="#1E3940")
+    bill_footer_note = Column(String(300), nullable=True)
+    bill_terms = Column(String(300), nullable=True)
+    signature_label = Column(String(120), nullable=True)
+    show_watermark = Column(Integer, nullable=False, default=1)
+    show_powered_by = Column(Integer, nullable=False, default=0)
     updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)
 
 

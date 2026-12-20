@@ -49,6 +49,28 @@ def _ensure_schema_migrations():
                     else:
                         conn.execute(text("ALTER TABLE sale_items ADD COLUMN batch_id INT NULL"))
                 logger.info("Applied migration: added sale_items.batch_id column")
+
+        if "shop_profiles" in inspector.get_table_names():
+            sp_cols = {c["name"] for c in inspector.get_columns("shop_profiles")}
+            dialect = engine.dialect.name.lower()
+            is_sqlite = "sqlite" in dialect
+            shop_migrations = [
+                ("logo_url", "TEXT" if is_sqlite else "MEDIUMTEXT NULL"),
+                ("tagline", "VARCHAR(160)" if is_sqlite else "VARCHAR(160) NULL"),
+                ("gst_number", "VARCHAR(32)" if is_sqlite else "VARCHAR(32) NULL"),
+                ("bill_prefix", "VARCHAR(16) DEFAULT 'BILL'" if is_sqlite else "VARCHAR(16) NULL DEFAULT 'BILL'"),
+                ("bill_theme_color", "VARCHAR(16) DEFAULT '#1E3940'" if is_sqlite else "VARCHAR(16) NULL DEFAULT '#1E3940'"),
+                ("bill_footer_note", "VARCHAR(300)" if is_sqlite else "VARCHAR(300) NULL"),
+                ("bill_terms", "VARCHAR(300)" if is_sqlite else "VARCHAR(300) NULL"),
+                ("signature_label", "VARCHAR(120)" if is_sqlite else "VARCHAR(120) NULL"),
+                ("show_watermark", "INTEGER DEFAULT 1" if is_sqlite else "INT NOT NULL DEFAULT 1"),
+                ("show_powered_by", "INTEGER DEFAULT 0" if is_sqlite else "INT NOT NULL DEFAULT 0"),
+            ]
+            with engine.begin() as conn:
+                for col_name, col_def in shop_migrations:
+                    if col_name not in sp_cols:
+                        conn.execute(text(f"ALTER TABLE shop_profiles ADD COLUMN {col_name} {col_def}"))
+                        logger.info("Applied migration: added shop_profiles.%s column", col_name)
     except Exception:
         logger.exception("Schema migration check failed")
 

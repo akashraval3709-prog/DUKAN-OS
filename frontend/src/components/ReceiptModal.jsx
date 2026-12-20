@@ -12,7 +12,7 @@ import {
 import { generateBillImage } from '../utils/billImage';
 import { formatINR } from '../utils/units';
 
-export default function ReceiptModal({ sale, onClose }) {
+export default function ReceiptModal({ sale, shop, onClose }) {
   const [copiedText, setCopiedText] = useState(false);
   const [copiedImage, setCopiedImage] = useState(false);
   const [billImg, setBillImg] = useState(null);
@@ -27,14 +27,14 @@ export default function ReceiptModal({ sale, onClose }) {
     setStatusMsg('');
     setTargetPhone(sale?.customer_phone || '');
     if (sale) {
-      generateBillImage(sale).then((res) => {
+      generateBillImage(sale, shop).then((res) => {
         if (active) setBillImg(res);
       });
     }
     return () => {
       active = false;
     };
-  }, [sale]);
+  }, [sale, shop]);
 
   if (!sale) return null;
 
@@ -55,8 +55,16 @@ export default function ReceiptModal({ sale, onClose }) {
     )
     .join('\n');
 
+  const shopGst = sale.shop_gst_number || shop?.gst_number || '';
+  const shopAddr = sale.shop_address || shop?.address || '';
+  const shopTag = sale.shop_tagline || shop?.tagline || '';
+  const shopFooter = sale.shop_bill_footer_note || shop?.bill_footer_note || 'આભાર! ફરી પધારજો 🙏';
+
   const receiptMsg =
-    `🧾 *${sale.shop_name_gu} (${sale.shop_name_en})*\n` +
+    `🧾 *${sale.shop_name_gu || shop?.shop_name_gu} (${sale.shop_name_en || shop?.shop_name_en})*\n` +
+    (shopTag ? `_${shopTag}_\n` : '') +
+    (shopAddr ? `${shopAddr}\n` : '') +
+    (shopGst ? `GSTIN: ${shopGst}\n` : '') +
     `Bill No: ${sale.bill_number}\n` +
     `Customer: ${sale.customer_name || 'Walk-in'}\n` +
     `-------------------\n` +
@@ -65,7 +73,7 @@ export default function ReceiptModal({ sale, onClose }) {
     `*Total: ${formatINR(sale.total_amount)}*\n` +
     `Payment: ${String(sale.payment_method).toUpperCase()}\n` +
     (sale.soft_reminder_text ? `\n🙏 ${sale.soft_reminder_text}\n` : '') +
-    `\nઆભાર! ફરી પધારજો 🙏`;
+    `\n${shopFooter}`;
 
   const whatsappUrl = waDigits
     ? `https://wa.me/${waDigits}?text=${encodeURIComponent(receiptMsg)}`
@@ -246,12 +254,15 @@ export default function ReceiptModal({ sale, onClose }) {
             </div>
           ) : (
             <div className="bg-[#EFEFEF]/70 border border-dashed border-[#315762]/30 rounded-xl p-4 space-y-3">
-              <div className="text-center border-b border-dashed border-[#315762]/25 pb-2.5">
-                <div className="text-sm font-bold text-[#1B3138]">{sale.shop_name_gu}</div>
+              <div className="text-center border-b border-dashed border-[#315762]/25 pb-2.5 space-y-0.5">
+                <div className="text-sm font-bold text-[#1B3138]">{sale.shop_name_gu || shop?.shop_name_gu}</div>
                 <div className="text-xs text-[#647880]">
-                  {sale.shop_name_en} · {sale.shop_phone}
+                  {sale.shop_name_en || shop?.shop_name_en} · {sale.shop_phone || shop?.phone}
                 </div>
-                <div className="text-[11px] text-[#647880] mt-1">
+                {shopTag && <div className="text-[11px] italic text-[#E9631A]">{shopTag}</div>}
+                {shopAddr && <div className="text-[10px] text-[#647880]">{shopAddr}</div>}
+                {shopGst && <div className="text-[10px] font-mono font-bold text-[#315762]">GSTIN: {shopGst}</div>}
+                <div className="text-[11px] text-[#647880] pt-1">
                   {sale.bill_number} · {sale.customer_name}
                 </div>
               </div>

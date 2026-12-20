@@ -41,6 +41,17 @@ def _format_sale(sale: Sale, shop: ShopProfile | None = None) -> dict:
         "shop_name_gu": shop.shop_name_gu if shop else "પટેલ કિરાણા સ્ટોર",
         "shop_name_en": shop.shop_name_en if shop else "Patel Kirana Store",
         "shop_phone": shop.phone if shop else "",
+        "shop_address": shop.address if shop else "",
+        "shop_upi_id": shop.upi_id if shop else "",
+        "shop_logo_url": shop.logo_url if shop else None,
+        "shop_tagline": shop.tagline if shop else None,
+        "shop_gst_number": shop.gst_number if shop else None,
+        "shop_bill_theme_color": (shop.bill_theme_color if shop and shop.bill_theme_color else "#1E3940"),
+        "shop_bill_footer_note": shop.bill_footer_note if shop else None,
+        "shop_bill_terms": shop.bill_terms if shop else None,
+        "shop_signature_label": shop.signature_label if shop else None,
+        "shop_show_watermark": bool(shop.show_watermark) if shop and shop.show_watermark is not None else True,
+        "shop_show_powered_by": bool(shop.show_powered_by) if shop and shop.show_powered_by is not None else False,
         "items": [
             {
                 "id": it.id,
@@ -188,7 +199,8 @@ def create_sale(payload: SaleCreate, db: Session = Depends(get_db)):
     sale.items = sale_items
     db.add(sale)
     db.flush()
-    bill_number = f"BILL-{1000 + int(sale.id)}"
+    prefix = (shop.bill_prefix if shop and shop.bill_prefix else "BILL").strip().upper()
+    bill_number = f"{prefix}-{1000 + int(sale.id)}"
     sale.bill_number = bill_number
 
     fifo_cost_delta = Decimal("0.00")

@@ -37,6 +37,10 @@ def _ensure_safe_image(value: Optional[str]) -> Optional[str]:
     return clean
 
 
+HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+BILL_PREFIX_RE = re.compile(r"^[A-Za-z0-9\-]{1,12}$")
+
+
 class ShopProfileOut(BaseModel):
     id: int
     shop_name_gu: str
@@ -46,6 +50,16 @@ class ShopProfileOut(BaseModel):
     address: str
     upi_id: str
     monthly_fixed_expense: float
+    logo_url: Optional[str] = None
+    tagline: Optional[str] = None
+    gst_number: Optional[str] = None
+    bill_prefix: Optional[str] = "BILL"
+    bill_theme_color: Optional[str] = "#1E3940"
+    bill_footer_note: Optional[str] = None
+    bill_terms: Optional[str] = None
+    signature_label: Optional[str] = None
+    show_watermark: bool = True
+    show_powered_by: bool = False
 
     model_config = {"from_attributes": True}
 
@@ -58,6 +72,16 @@ class ShopProfileUpdate(BaseModel):
     address: str = Field(min_length=2, max_length=255)
     upi_id: str = Field(min_length=5, max_length=100)
     monthly_fixed_expense: float = Field(ge=0, le=10_000_000)
+    logo_url: Optional[str] = None
+    tagline: Optional[str] = Field(default=None, max_length=160)
+    gst_number: Optional[str] = Field(default=None, max_length=32)
+    bill_prefix: Optional[str] = Field(default="BILL", max_length=16)
+    bill_theme_color: Optional[str] = Field(default="#1E3940", max_length=16)
+    bill_footer_note: Optional[str] = Field(default=None, max_length=300)
+    bill_terms: Optional[str] = Field(default=None, max_length=300)
+    signature_label: Optional[str] = Field(default=None, max_length=120)
+    show_watermark: Optional[bool] = True
+    show_powered_by: Optional[bool] = False
 
     @field_validator("phone")
     @classmethod
@@ -79,6 +103,29 @@ class ShopProfileUpdate(BaseModel):
     @classmethod
     def check_finite_exp(cls, v: float) -> float:
         return _ensure_finite(v)
+
+    @field_validator("logo_url")
+    @classmethod
+    def check_logo(cls, v: Optional[str]) -> Optional[str]:
+        return _ensure_safe_image(v)
+
+    @field_validator("bill_theme_color")
+    @classmethod
+    def check_theme_color(cls, v: Optional[str]) -> str:
+        clean = (v or "#1E3940").strip()
+        if not HEX_COLOR_RE.match(clean):
+            return "#1E3940"
+        return clean
+
+    @field_validator("bill_prefix")
+    @classmethod
+    def check_bill_prefix(cls, v: Optional[str]) -> str:
+        clean = (v or "BILL").strip().upper()
+        if not clean:
+            return "BILL"
+        if not BILL_PREFIX_RE.match(clean):
+            raise ValueError("Bill prefix can only use letters, numbers, or - (max 12 chars)")
+        return clean
 
 
 def _normalize_barcode(value: Optional[str]) -> Optional[str]:
