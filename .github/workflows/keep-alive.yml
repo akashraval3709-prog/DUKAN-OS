@@ -1,0 +1,21 @@
+name: Keep Render API Awake
+
+on:
+  schedule:
+    # Ping every 12 minutes so Render Free tier stays warm before the 15-min idle sleep
+    - cron: '*/12 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping DukaanOS Render health endpoint
+        run: |
+          echo "Pinging https://dukaanos-api.onrender.com/api/shop/health at $(date -u)"
+          curl -fsS --max-time 60 --retry 2 --retry-delay 10 \
+            -A "DukaanOS-KeepAlive-Cron/1.0" \
+            https://dukaanos-api.onrender.com/api/shop/health
+          echo ""
+          echo "Keep-alive ping succeeded."

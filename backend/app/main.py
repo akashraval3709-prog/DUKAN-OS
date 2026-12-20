@@ -1,6 +1,8 @@
+import asyncio
 from contextlib import asynccontextmanager
 import logging
 import os
+from urllib.request import Request as UrlRequest, urlopen
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -51,6 +53,45 @@ MAX_WRITE_BODY_BYTES = 512 * 1024  # 512 KB cap per write request
 write_rate_limiter = SlidingWindowRateLimiter(max_requests=150, window_seconds=60)
 
 
+def _ping_health_sync(url: str) -> int:
+    req = UrlRequest(url, headers={"User-Agent": "DukaanOS-KeepAlive/1.0"})
+    with urlopen(req, timeout=15) as resp:
+        return getattr(resp, "status", 200)
+
+
+async def _keep_alive_loop():
+    """Periodically ping own public /api/shop/health URL on Render to reduce idle spin-down."""
+    enabled = os.getenv("KEEP_ALIVE_ENABLED", "true").strip().lower() not in ("0", "false", "no")
+    if not enabled:
+        logger.info("Keep-alive loop disabled via KEEP_ALIVE_ENABLED")
+        return
+
+    custom_url = os.getenv("KEEP_ALIVE_URL", "").strip()
+    render_url = os.getenv("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+    target_url = custom_url or (f"{render_url}/api/shop/health" if render_url else "")
+    if not target_url or not target_url.startswith(("http://", "https://")):
+        logger.info("Keep-alive loop inactive (no RENDER_EXTERNAL_URL or KEEP_ALIVE_URL set)")
+        return
+
+    try:
+        interval = max(60, int(os.getenv("KEEP_ALIVE_INTERVAL_SECONDS", "780")))
+    except ValueError:
+        interval = 780
+
+    logger.info("Keep-alive loop active: pinging %s every %ss", target_url, interval)
+    try:
+        while True:
+            await asyncio.sleep(interval)
+            try:
+                status = await asyncio.to_thread(_ping_health_sync, target_url)
+                logger.info("Keep-alive ping OK (%s) -> %s", status, target_url)
+            except Exception as exc:
+                logger.warning("Keep-alive ping failed for %s: %s", target_url, exc)
+    except asyncio.CancelledError:
+        logger.info("Keep-alive loop stopped")
+        raise
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
@@ -60,7 +101,15 @@ async def lifespan(app: FastAPI):
         seed_database(db)
     finally:
         db.close()
-    yield
+    keep_alive_task = asyncio.create_task(_keep_alive_loop())
+    try:
+        yield
+    finally:
+        keep_alive_task.cancel()
+        try:
+            await keep_alive_task
+        except asyncio.CancelledError:
+            pass
 
 
 enable_docs = os.getenv("ENABLE_DOCS", "false").strip().lower() == "true"
