@@ -1,34 +1,76 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import {
+  ArrowRight,
   CheckCircle2,
+  Clock,
   Download,
+  MapPin,
   Minus,
+  Phone,
   Plus,
   QrCode,
   RefreshCw,
   Search,
+  ShieldCheck,
   ShoppingBag,
+  Sparkles,
+  Tag,
   Trash2,
   X,
 } from 'lucide-react';
 import { api } from '../api';
 import { encodeCartOrderQr } from '../utils/orderQr';
 import { readStorage, writeStorage } from '../utils/storage';
-import { UNIT_OPTIONS, calcLineTotal, formatINR, formatStock } from '../utils/units';
+import { QUICK_WEIGHTS, UNIT_OPTIONS, calcLineTotal, formatINR, formatStock } from '../utils/units';
 
 const CUSTOMER_PROFILE_KEY = 'dukanos_customer_profile_v1';
 const CUSTOMER_CART_KEY = 'dukanos_storefront_cart_v1';
 const ACTIVE_ORDER_KEY = 'dukanos_storefront_active_qr_v2';
 
 const STATUS_META = {
-  qr_ready: { label: 'QR Ready · Show at Shop Counter to Confirm', color: 'bg-[#FFF8F4] text-[#9A3412] border-[#FED7AA]' },
-  new: { label: 'Received at Counter', color: 'bg-[#EFF6FF] text-[#1E40AF] border-[#BFDBFE]' },
-  accepted: { label: 'Accepted by Store', color: 'bg-[#EFF6FF] text-[#1E40AF] border-[#BFDBFE]' },
-  packing: { label: 'Being Packed & Tallied', color: 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]' },
-  ready: { label: 'Ready for Pickup', color: 'bg-[#F0FDF4] text-[#166534] border-[#BBF7D0]' },
-  completed: { label: 'Completed & Billed', color: 'bg-[#F4F6F8] text-[#315762] border-[#DCE2E7]' },
-  cancelled: { label: 'Cancelled', color: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]' },
+  qr_ready: {
+    label: 'Ready for Counter Scan',
+    sub: 'Not submitted yet — confirmed only when the shopkeeper scans this QR.',
+    badge: 'bg-[#FFF8F4] text-[#C2410C] border-[#FDBA74]',
+    dot: 'bg-[#E9631A]',
+  },
+  new: {
+    label: 'Received at Counter',
+    sub: 'The store has scanned your order and will begin packing shortly.',
+    badge: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]',
+    dot: 'bg-[#3B82F6]',
+  },
+  accepted: {
+    label: 'Accepted by Store',
+    sub: 'Your items are confirmed and queued for packing.',
+    badge: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]',
+    dot: 'bg-[#3B82F6]',
+  },
+  packing: {
+    label: 'Packing in Progress',
+    sub: 'Items are being tallied and checked for MRP at the counter.',
+    badge: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
+    dot: 'bg-[#F59E0B]',
+  },
+  ready: {
+    label: 'Ready for Pickup',
+    sub: 'Your bag is packed and waiting at the counter.',
+    badge: 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]',
+    dot: 'bg-[#22C55E]',
+  },
+  completed: {
+    label: 'Completed & Billed',
+    sub: 'Thank you for shopping with us!',
+    badge: 'bg-[#F4F6F8] text-[#315762] border-[#DCE2E7]',
+    dot: 'bg-[#315762]',
+  },
+  cancelled: {
+    label: 'Cancelled',
+    sub: 'This order was cancelled at the counter.',
+    badge: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]',
+    dot: 'bg-[#DC2626]',
+  },
 };
 
 export default function CustomerStorefront() {
@@ -50,6 +92,7 @@ export default function CustomerStorefront() {
   const [formError, setFormError] = useState('');
 
   const [activeOrder, setActiveOrder] = useState(() => readStorage(ACTIVE_ORDER_KEY, null));
+  const [showTicket, setShowTicket] = useState(() => Boolean(readStorage(ACTIVE_ORDER_KEY, null)));
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [refreshingOrder, setRefreshingOrder] = useState(false);
 
@@ -82,7 +125,6 @@ export default function CustomerStorefront() {
     writeStorage(ACTIVE_ORDER_KEY, activeOrder);
   }, [activeOrder]);
 
-  // Generate crisp self-contained QR encoding the full cart (zero DB entry until shopkeeper scans!)
   useEffect(() => {
     if (!activeOrder?.qr_payload) {
       setQrDataUrl('');
@@ -90,7 +132,7 @@ export default function CustomerStorefront() {
     }
     let alive = true;
     QRCode.toDataURL(activeOrder.qr_payload, {
-      width: 320,
+      width: 340,
       margin: 2,
       errorCorrectionLevel: 'M',
       color: { dark: '#0F1F24', light: '#FFFFFF' },
@@ -111,25 +153,36 @@ export default function CustomerStorefront() {
       const fresh = await api.getOrderByNumber(activeOrder.order_number);
       setActiveOrder((prev) => ({ ...prev, ...fresh, qr_payload: prev?.qr_payload }));
     } catch {
-      // keep existing snapshot
+      // keep snapshot
     } finally {
       setRefreshingOrder(false);
     }
   }, [activeOrder?.order_number, activeOrder?.status]);
 
-  const categories = useMemo(() => {
-    return ['All', ...Array.from(new Set(products.map((p) => p.category)))];
-  }, [products]);
+  const inStockProducts = useMemo(() => products.filter((p) => Number(p.stock_qty) > 0), [products]);
+
+  const categoryCounts = useMemo(() => {
+    const map = { All: inStockProducts.length };
+    inStockProducts.forEach((p) => {
+      map[p.category] = (map[p.category] || 0) + 1;
+    });
+    return map;
+  }, [inStockProducts]);
+
+  const categories = useMemo(() => Object.keys(categoryCounts), [categoryCounts]);
 
   const filteredProducts = useMemo(() => {
-    return products.filter((p) => {
-      if (Number(p.stock_qty) <= 0) return false;
+    return inStockProducts.filter((p) => {
       if (category !== 'All' && p.category !== category) return false;
       if (!search.trim()) return true;
       const q = search.toLowerCase();
-      return p.name_en.toLowerCase().includes(q) || p.name_gu.toLowerCase().includes(q);
+      return (
+        p.name_en.toLowerCase().includes(q) ||
+        p.name_gu.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q)
+      );
     });
-  }, [products, category, search]);
+  }, [inStockProducts, category, search]);
 
   const cartMap = useMemo(() => {
     const map = {};
@@ -173,14 +226,22 @@ export default function CustomerStorefront() {
   };
 
   const cartTotal = useMemo(() => {
-    return Math.round(cart.reduce((sum, c) => sum + calcLineTotal(c.qty_input, c.unit_input, c.product), 0) * 100) / 100;
+    return (
+      Math.round(cart.reduce((sum, c) => sum + calcLineTotal(c.qty_input, c.unit_input, c.product), 0) * 100) / 100
+    );
   }, [cart]);
 
-  const handleBuyNow = async (e) => {
+  const cartPreviewNames = useMemo(() => {
+    const names = cart.slice(0, 2).map((c) => c.product.name_en);
+    if (cart.length > 2) return `${names.join(', ')} +${cart.length - 2} more`;
+    return names.join(', ');
+  }, [cart]);
+
+  const handleBuyNow = (e) => {
     e.preventDefault();
     if (!cart.length) return;
     if (!custName.trim() || custPhone.replace(/\D/g, '').length < 8) {
-      setFormError('Enter your name and valid mobile number to generate your pickup QR.');
+      setFormError('Please enter your name and valid mobile number.');
       return;
     }
     setFormError('');
@@ -195,8 +256,7 @@ export default function CustomerStorefront() {
         items: cart,
       });
 
-      // Strictly NO database entry is created here!
-      // Order is created ONLY when the shopkeeper scans this QR code at the counter.
+      // Zero DB entry until shopkeeper scans this QR at the counter
       setActiveOrder({
         order_number: refCode,
         qr_payload: qrPayload,
@@ -205,8 +265,10 @@ export default function CustomerStorefront() {
         customer_phone: custPhone.trim(),
         pickup_note: pickupNote.trim() || 'Counter QR Pickup',
         total_amount: cartTotal,
+        created_at: new Date().toISOString(),
         items: cart.map((c) => ({
           product_id: c.product.id,
+          emoji: c.product.emoji,
           name_gu: c.product.name_gu,
           name_en: c.product.name_en,
           qty_input: Number(c.qty_input),
@@ -214,11 +276,12 @@ export default function CustomerStorefront() {
           line_total: calcLineTotal(c.qty_input, c.unit_input, c.product),
         })),
       });
+      setShowTicket(true);
       setCart([]);
       setCartOpen(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
-      setFormError(err.message || 'Could not generate QR.');
+      setFormError(err.message || 'Could not generate order QR.');
     } finally {
       setPlacing(false);
     }
@@ -233,377 +296,621 @@ export default function CustomerStorefront() {
   };
 
   const themeColor = shop?.bill_theme_color || '#1E3940';
+  const shopInitials = (shop?.shop_name_en || 'ST')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() || '')
+    .join('');
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F4F6F8] flex flex-col items-center justify-center gap-3 text-xs text-[#5B6B73]">
-        <div className="w-8 h-8 border-2 border-[#E9631A] border-t-transparent rounded-full animate-spin" />
-        <span>Loading store...</span>
+      <div className="min-h-screen bg-[#F5F7F9] flex flex-col items-center justify-center gap-3 text-xs text-[#5B6B73]">
+        <div className="w-9 h-9 rounded-xl bg-white border border-[#E4E8EC] shadow-xs flex items-center justify-center">
+          <div className="w-5 h-5 border-2 border-[#E9631A] border-t-transparent rounded-full animate-spin" />
+        </div>
+        <span className="font-medium">Opening store catalog...</span>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F6F8] text-[#0F1F24] pb-24">
-      {/* Branded Standalone Store Header */}
-      <header className="text-white sticky top-0 z-30 shadow-sm" style={{ backgroundColor: themeColor }}>
-        <div className="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+    <div className="min-h-screen bg-[#F5F7F9] text-[#0F1F24] pb-28">
+      {/* Premium Frosted White Store Header */}
+      <header className="bg-white/95 backdrop-blur-md border-b border-[#E4E8EC] sticky top-0 z-30">
+        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center overflow-hidden shrink-0">
+            <div
+              className="w-10 h-10 rounded-xl bg-white border border-[#E4E8EC] shadow-xs flex items-center justify-center overflow-hidden shrink-0"
+              style={{ boxShadow: `0 0 0 2px ${themeColor}18` }}
+            >
               {shop?.logo_url ? (
                 <img src={shop.logo_url} alt={shop.shop_name_en} className="w-full h-full object-contain p-0.5" />
               ) : (
                 <span className="font-extrabold text-sm" style={{ color: themeColor }}>
-                  {(shop?.shop_name_en || 'S').slice(0, 2).toUpperCase()}
+                  {shopInitials || 'S'}
                 </span>
               )}
             </div>
             <div className="min-w-0">
-              <h1 className="text-sm font-bold leading-tight truncate">{shop?.shop_name_gu || 'Online Store'}</h1>
-              <p className="text-[11px] text-white/75 truncate">
-                {shop?.tagline || shop?.shop_name_en}
-              </p>
+              <div className="flex items-center gap-1.5">
+                <h1 className="text-sm font-bold text-[#0F1F24] truncate leading-tight">
+                  {shop?.shop_name_gu || 'Online Store'}
+                </h1>
+                <span className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#F0FDF4] text-[#15803D] text-[10px] font-semibold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" /> Open
+                </span>
+              </div>
+              <p className="text-[11px] text-[#5B6B73] truncate">{shop?.shop_name_en}</p>
             </div>
           </div>
 
-          {activeOrder && (
+          <div className="flex items-center gap-2 shrink-0">
+            {activeOrder && (
+              <button
+                type="button"
+                onClick={() => setShowTicket((v) => !v)}
+                className="px-2.5 py-1.5 rounded-lg border border-[#E4E8EC] bg-[#FAFBFC] hover:border-[#315762] text-[#0F1F24] text-[11px] font-semibold inline-flex items-center gap-1.5 transition"
+              >
+                <QrCode className="w-3.5 h-3.5 text-[#E9631A]" />
+                <span className="hidden sm:inline">{showTicket ? 'Hide QR' : activeOrder.order_number}</span>
+                <span className="sm:hidden">QR</span>
+              </button>
+            )}
+            {shop?.phone && (
+              <a
+                href={`tel:${shop.phone.replace(/\s+/g, '')}`}
+                className="w-9 h-9 rounded-lg border border-[#E4E8EC] bg-white hover:bg-[#F4F6F8] flex items-center justify-center text-[#315762] transition"
+                title="Call store"
+              >
+                <Phone className="w-4 h-4" />
+              </a>
+            )}
             <button
               type="button"
-              onClick={refreshOrderStatus}
-              className="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] font-semibold inline-flex items-center gap-1 shrink-0"
+              onClick={() => setCartOpen(true)}
+              className="relative h-9 px-3 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
+              style={{ backgroundColor: themeColor }}
             >
-              <QrCode className="w-3.5 h-3.5" />
-              <span>{activeOrder.order_number}</span>
+              <ShoppingBag className="w-4 h-4" />
+              <span className="tabular-nums">{cart.length}</span>
             </button>
-          )}
+          </div>
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
+      <main className="max-w-5xl mx-auto px-4 py-4 sm:py-6 space-y-5">
         {loadError && (
-          <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs font-medium">
+          <div className="p-3.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs font-medium">
             {loadError}
           </div>
         )}
 
-        {/* Active Pickup QR Pass */}
-        {activeOrder && (
-          <section className="surface-card overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#E4E8EC] bg-[#FAFBFC] flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-[#15803D]" />
-                <div>
-                  <div className="text-xs font-bold text-[#0F1F24]">Pickup QR Pass · {activeOrder.order_number}</div>
-                  <div className="text-[10px] text-[#5B6B73]">Show this QR code at the billing counter</div>
+        {/* Store Brand Hero Card */}
+        {!showTicket && (
+          <section
+            className="rounded-2xl text-white p-5 sm:p-6 relative overflow-hidden shadow-sm"
+            style={{
+              background: `linear-gradient(125deg, ${themeColor} 0%, ${themeColor}E8 68%, #0F1F24 100%)`,
+            }}
+          >
+            <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div className="space-y-1.5 max-w-xl">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-medium text-white/95 backdrop-blur-xs">
+                  <Clock className="w-3 h-3 text-[#FDBA74]" />
+                  <span>Quick Counter Pickup</span>
+                </div>
+                <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight leading-snug">
+                  {shop?.shop_name_gu || 'Fresh Grocery Store'}
+                </h2>
+                <p className="text-xs sm:text-sm text-white/80 leading-relaxed">
+                  {shop?.tagline || 'Select your groceries below and show your instant Order QR at the counter for fast packing & billing.'}
+                </p>
+                {shop?.address && (
+                  <div className="pt-1 flex items-center gap-1.5 text-[11px] text-white/70">
+                    <MapPin className="w-3.5 h-3.5 shrink-0 text-[#FDBA74]" />
+                    <span className="truncate">{shop.address}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap sm:flex-col items-start sm:items-end gap-2 text-[11px] text-white/85 shrink-0">
+                <div className="inline-flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg border border-white/10">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#86EFAC]" />
+                  <span>Pay at Counter (Cash / UPI)</span>
+                </div>
+                <div className="inline-flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg border border-white/10">
+                  <Tag className="w-3.5 h-3.5 text-[#FDBA74]" />
+                  <span>{inStockProducts.length} items in stock</span>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={refreshOrderStatus}
-                disabled={refreshingOrder}
-                className="p-1.5 rounded-md border border-[#E4E8EC] bg-white text-[#5B6B73] hover:text-[#0F1F24]"
-                title="Refresh order status"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${refreshingOrder ? 'animate-spin' : ''}`} />
-              </button>
             </div>
+            {/* Subtle architectural accent circle */}
+            <div className="pointer-events-none absolute -right-12 -top-12 w-48 h-48 rounded-full bg-white/5" />
+            <div className="pointer-events-none absolute -right-4 -bottom-16 w-40 h-40 rounded-full bg-[#E9631A]/15" />
+          </section>
+        )}
 
-            <div className="p-4 flex flex-col sm:flex-row items-center gap-5">
-              <div className="p-3 bg-white border-2 border-[#0F1F24]/10 rounded-xl shadow-xs shrink-0">
-                {qrDataUrl ? (
-                  <img src={qrDataUrl} alt={`Pickup QR ${activeOrder.order_number}`} className="w-44 h-44" />
-                ) : (
-                  <div className="w-44 h-44 flex items-center justify-center text-xs text-[#5B6B73]">Generating QR...</div>
-                )}
-                <div className="text-center font-mono text-xs font-extrabold tracking-wider text-[#0F1F24] mt-1">
-                  {activeOrder.order_number}
+        {/* Digital Wallet-Style Pickup QR Ticket */}
+        {activeOrder && showTicket && (
+          <section className="max-w-md mx-auto">
+            <div className="bg-white rounded-2xl border border-[#DCE2E7] shadow-lg overflow-hidden">
+              {/* Ticket Header */}
+              <div className="px-5 py-4 text-white flex items-center justify-between gap-3" style={{ backgroundColor: themeColor }}>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-lg bg-white flex items-center justify-center overflow-hidden shrink-0">
+                    {shop?.logo_url ? (
+                      <img src={shop.logo_url} alt="" className="w-full h-full object-contain p-0.5" />
+                    ) : (
+                      <span className="font-extrabold text-xs" style={{ color: themeColor }}>
+                        {shopInitials}
+                      </span>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[10px] uppercase tracking-wider text-white/70 font-semibold">Pickup QR Pass</div>
+                    <div className="text-sm font-bold truncate">{shop?.shop_name_gu || shop?.shop_name_en}</div>
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="text-[10px] text-white/70">Ref</div>
+                  <div className="font-mono text-sm font-extrabold tracking-wide">{activeOrder.order_number}</div>
                 </div>
               </div>
 
-              <div className="flex-1 w-full space-y-3 text-xs">
-                <div
-                  className={`inline-flex items-center px-2.5 py-1 rounded-md border text-[11px] font-semibold ${
-                    (STATUS_META[activeOrder.status] || STATUS_META.qr_ready).color
-                  }`}
-                >
-                  {(STATUS_META[activeOrder.status] || STATUS_META.qr_ready).label}
-                </div>
-                {activeOrder.status === 'qr_ready' && (
-                  <p className="text-[11px] text-[#5B6B73]">
-                    Your order will be confirmed &amp; billed only after the shopkeeper scans this QR code at the counter.
-                  </p>
-                )}
+              {/* Ticket Body — QR Focus */}
+              <div className="p-5 text-center space-y-3.5">
+                {(() => {
+                  const meta = STATUS_META[activeOrder.status] || STATUS_META.qr_ready;
+                  return (
+                    <div className="space-y-1.5">
+                      <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-bold ${meta.badge}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${meta.dot}`} />
+                        {meta.label}
+                      </span>
+                      <p className="text-[11px] text-[#5B6B73] max-w-xs mx-auto">{meta.sub}</p>
+                    </div>
+                  );
+                })()}
 
-                <div className="space-y-1">
-                  <div className="text-[11px] text-[#5B6B73]">
-                    Customer: <strong className="text-[#0F1F24]">{activeOrder.customer_name}</strong> ({activeOrder.customer_phone})
-                  </div>
-                  <div className="text-[11px] text-[#5B6B73]">
-                    Items: <strong className="text-[#0F1F24]">{(activeOrder.items || []).length} products</strong> · Total:{' '}
-                    <strong className="text-[#0F1F24] tabular-nums">{formatINR(activeOrder.total_amount)}</strong>
-                  </div>
+                <div className="relative inline-block p-4 bg-white rounded-2xl border border-[#E4E8EC] shadow-sm">
+                  {/* Subtle scan corner accents */}
+                  <span className="absolute top-2 left-2 w-4 h-4 border-t-2 border-l-2 border-[#E9631A] rounded-tl" />
+                  <span className="absolute top-2 right-2 w-4 h-4 border-t-2 border-r-2 border-[#E9631A] rounded-tr" />
+                  <span className="absolute bottom-2 left-2 w-4 h-4 border-b-2 border-l-2 border-[#E9631A] rounded-bl" />
+                  <span className="absolute bottom-2 right-2 w-4 h-4 border-b-2 border-r-2 border-[#E9631A] rounded-br" />
+                  {qrDataUrl ? (
+                    <img src={qrDataUrl} alt={`Order QR ${activeOrder.order_number}`} className="w-52 h-52 sm:w-56 sm:h-56 mx-auto" />
+                  ) : (
+                    <div className="w-52 h-52 flex items-center justify-center text-xs text-[#5B6B73]">Generating QR...</div>
+                  )}
+                </div>
+              </div>
+
+              {/* Perforated Ticket Cut */}
+              <div className="relative flex items-center">
+                <span className="w-4 h-8 rounded-r-full bg-[#F5F7F9] border-y border-r border-[#DCE2E7] -ml-px" />
+                <div className="flex-1 border-t-2 border-dashed border-[#DCE2E7] mx-2" />
+                <span className="w-4 h-8 rounded-l-full bg-[#F5F7F9] border-y border-l border-[#DCE2E7] -mr-px" />
+              </div>
+
+              {/* Ticket Summary & Items */}
+              <div className="p-5 pt-3 space-y-3 text-xs">
+                <div className="flex items-center justify-between text-[11px] text-[#5B6B73]">
+                  <span>
+                    <strong className="text-[#0F1F24]">{activeOrder.customer_name}</strong> · {activeOrder.customer_phone}
+                  </span>
+                  <span className="font-semibold">{(activeOrder.items || []).length} items</span>
                 </div>
 
-                <div className="max-h-28 overflow-y-auto divide-y divide-[#EDF0F2] border border-[#E4E8EC] rounded-lg bg-[#FAFBFC]">
-                  {(activeOrder.items || []).map((it, i) => (
-                    <div key={i} className="px-2.5 py-1.5 flex items-center justify-between text-[11px]">
-                      <span className="truncate font-medium">
-                        {it.name_gu} ({it.qty_input} {String(it.unit_input).toUpperCase()})
+                <div className="max-h-36 overflow-y-auto divide-y divide-[#EDF0F2] rounded-xl border border-[#E4E8EC] bg-[#FAFBFC]">
+                  {(activeOrder.items || []).map((it, idx) => (
+                    <div key={idx} className="px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                      <span className="truncate font-medium text-[#0F1F24]">
+                        {it.emoji ? `${it.emoji} ` : ''}
+                        {it.name_gu} <span className="text-[#5B6B73]">× {it.qty_input} {String(it.unit_input).toUpperCase()}</span>
                       </span>
                       <span className="font-semibold tabular-nums shrink-0">{formatINR(it.line_total)}</span>
                     </div>
                   ))}
                 </div>
 
-                <div className="flex flex-wrap gap-2">
+                <div className="flex items-baseline justify-between pt-1">
+                  <span className="text-xs font-medium text-[#5B6B73]">Estimated Payable</span>
+                  <span className="text-xl font-extrabold tabular-nums text-[#0F1F24]">
+                    {formatINR(activeOrder.total_amount)}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-1">
                   <button
                     type="button"
                     onClick={handleDownloadQr}
-                    className="px-3 py-1.5 rounded-lg bg-[#1E3940] text-white text-[11px] font-semibold inline-flex items-center gap-1"
+                    className="py-2.5 rounded-xl bg-[#1E3940] hover:bg-[#162C31] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
                   >
                     <Download className="w-3.5 h-3.5" /> Save QR
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveOrder(null)}
-                    className="px-3 py-1.5 rounded-lg bg-white border border-[#E4E8EC] text-[#5B6B73] text-[11px] font-semibold"
-                  >
-                    Order More Items
-                  </button>
+                  {activeOrder.status !== 'qr_ready' ? (
+                    <button
+                      type="button"
+                      onClick={refreshOrderStatus}
+                      disabled={refreshingOrder}
+                      className="py-2.5 rounded-xl bg-white border border-[#DCE2E7] text-[#0F1F24] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${refreshingOrder ? 'animate-spin' : ''}`} /> Status
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowTicket(false)}
+                      className="py-2.5 rounded-xl bg-white border border-[#DCE2E7] hover:border-[#315762] text-[#0F1F24] text-xs font-semibold"
+                    >
+                      Browse More
+                    </button>
+                  )}
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveOrder(null);
+                    setShowTicket(false);
+                  }}
+                  className="w-full py-1.5 text-[11px] font-medium text-[#5B6B73] hover:text-[#0F1F24]"
+                >
+                  Start a New Order
+                </button>
               </div>
             </div>
           </section>
         )}
 
-        {/* Store Search & Category Bar */}
-        <div className="surface-card p-3 space-y-2.5">
+        {/* Sticky Search & Category Tabs */}
+        <div className="space-y-2.5">
           <div className="relative">
-            <Search className="w-4 h-4 text-[#5B6B73] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#5B6B73] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search grocery items (Gujarati or English)..."
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg bg-[#F4F6F8] border border-[#E4E8EC] focus:bg-white focus:border-[#315762] focus:outline-none"
+              placeholder="Search grocery items (rice, oil, chocolate, soap...)"
+              className="w-full pl-10 pr-9 py-2.5 text-xs sm:text-sm rounded-xl bg-white border border-[#E4E8EC] shadow-2xs focus:border-[#315762] focus:outline-none"
             />
-          </div>
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            {categories.map((cat) => (
+            {search && (
               <button
-                key={cat}
                 type="button"
-                onClick={() => setCategory(cat)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap transition ${
-                  category === cat ? 'bg-[#1E3940] text-white' : 'bg-[#F4F6F8] text-[#5B6B73]'
-                }`}
+                onClick={() => setSearch('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5B6B73] hover:text-[#0F1F24]"
               >
-                {cat}
+                <X className="w-4 h-4" />
               </button>
-            ))}
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {categories.map((cat) => {
+              const active = category === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategory(cat)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
+                    active
+                      ? 'text-white border-transparent shadow-2xs'
+                      : 'bg-white border-[#E4E8EC] text-[#5B6B73] hover:text-[#0F1F24]'
+                  }`}
+                  style={active ? { backgroundColor: themeColor } : undefined}
+                >
+                  {cat}{' '}
+                  <span className={active ? 'text-white/75 ml-0.5' : 'text-[#9AA6AE] ml-0.5'}>
+                    {categoryCounts[cat]}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Product Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+        {/* Modern Grocery Product Grid (2 col mobile / 3 col tablet / 4 col desktop) */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
           {filteredProducts.map((p) => {
             const entry = cartMap[p.id];
             const qtyInCart = entry?.item?.qty_input || 0;
+            const low = Number(p.stock_qty) <= Number(p.min_stock_alert);
+
             return (
-              <div
+              <article
                 key={p.id}
-                className={`surface-card p-3 flex flex-col justify-between gap-2.5 transition ${
-                  qtyInCart > 0 ? 'border-[#E9631A] bg-[#FFF8F4]' : ''
+                className={`bg-white rounded-2xl border overflow-hidden flex flex-col justify-between transition ${
+                  qtyInCart > 0
+                    ? 'border-[#E9631A] shadow-sm ring-1 ring-[#E9631A]/15'
+                    : 'border-[#E4E8EC] hover:border-[#CBD5E1] hover:shadow-sm'
                 }`}
               >
-                <div className="space-y-1.5">
-                  <div className="flex items-start justify-between">
-                    <span className="text-2xl leading-none">{p.emoji}</span>
-                    {p.has_multiple_mrp ? (
-                      <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-[#FDF0E8] text-[#9A3412]">
-                        MRP at counter
-                      </span>
-                    ) : (
-                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#F0FDF4] text-[#15803D] tabular-nums">
-                        {formatStock(p.stock_qty, p.base_unit)}
-                      </span>
+                {/* Visual Product Stage */}
+                <div className="relative h-28 sm:h-32 bg-[#F7F8FA] flex items-center justify-center border-b border-[#EDF0F2]">
+                  <span className="text-5xl sm:text-[52px] select-none transition-transform hover:scale-105">
+                    {p.emoji}
+                  </span>
+
+                  {p.has_multiple_mrp ? (
+                    <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-md bg-white/95 border border-[#FED7AA] text-[#C2410C] text-[9px] font-bold shadow-2xs">
+                      MRP at counter
+                    </span>
+                  ) : low ? (
+                    <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-md bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309] text-[9px] font-bold">
+                      Few left
+                    </span>
+                  ) : null}
+
+                  <span className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded bg-white/90 text-[#5B6B73] text-[9px] font-semibold uppercase tracking-wide">
+                    {p.base_unit}
+                  </span>
+                </div>
+
+                {/* Details + Add Control */}
+                <div className="p-3 flex-1 flex flex-col justify-between gap-2.5">
+                  <div>
+                    <h3 className="text-xs sm:text-[13px] font-bold text-[#0F1F24] leading-snug line-clamp-1">
+                      {p.name_gu}
+                    </h3>
+                    <p className="text-[11px] text-[#5B6B73] truncate mt-0.5">{p.name_en}</p>
+                    {!p.has_multiple_mrp && (
+                      <div className="text-[10px] text-[#15803D] font-medium mt-1 tabular-nums">
+                        {formatStock(p.stock_qty, p.base_unit)} available
+                      </div>
                     )}
                   </div>
-                  <div>
-                    <div className="text-xs font-semibold text-[#0F1F24] leading-snug">{p.name_gu}</div>
-                    <div className="text-[11px] text-[#5B6B73] truncate">{p.name_en}</div>
-                  </div>
-                </div>
 
-                <div className="flex items-center justify-between pt-1.5 border-t border-[#EDF0F2]">
-                  <div>
-                    <span className="text-xs font-bold text-[#0F1F24] tabular-nums">{formatINR(p.selling_price)}</span>
-                    <span className="text-[10px] text-[#5B6B73]">/{p.base_unit}</span>
-                  </div>
-
-                  {qtyInCart > 0 ? (
-                    <div className="inline-flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => stepItem(p.id, -1)}
-                        className="w-6 h-6 rounded bg-white border border-[#E9631A]/40 text-[#E9631A] flex items-center justify-center"
-                      >
-                        <Minus className="w-3 h-3" />
-                      </button>
-                      <span className="text-xs font-bold tabular-nums min-w-[18px] text-center">{qtyInCart}</span>
-                      <button
-                        type="button"
-                        onClick={() => stepItem(p.id, 1)}
-                        className="w-6 h-6 rounded bg-[#E9631A] text-white flex items-center justify-center"
-                      >
-                        <Plus className="w-3 h-3" />
-                      </button>
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#F0F2F4]">
+                    <div>
+                      <span className="text-sm font-extrabold text-[#0F1F24] tabular-nums">
+                        {formatINR(p.selling_price)}
+                      </span>
+                      <span className="text-[10px] text-[#5B6B73]">/{p.base_unit}</span>
                     </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => addToCart(p)}
-                      className="px-2.5 py-1 rounded-md bg-[#1E3940] hover:bg-[#162C31] text-white text-[11px] font-semibold"
-                    >
-                      Add
-                    </button>
-                  )}
+
+                    {qtyInCart > 0 ? (
+                      <div className="inline-flex items-center rounded-lg bg-[#E9631A] text-white shadow-2xs overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => stepItem(p.id, -1)}
+                          className="w-7 h-7 flex items-center justify-center hover:bg-[#D35412] transition"
+                        >
+                          <Minus className="w-3.5 h-3.5 stroke-[2.5]" />
+                        </button>
+                        <span className="min-w-[22px] text-center text-xs font-bold tabular-nums">{qtyInCart}</span>
+                        <button
+                          type="button"
+                          onClick={() => stepItem(p.id, 1)}
+                          className="w-7 h-7 flex items-center justify-center hover:bg-[#D35412] transition"
+                        >
+                          <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => addToCart(p)}
+                        className="h-7 px-3 rounded-lg bg-white border border-[#E9631A] text-[#E9631A] hover:bg-[#E9631A] hover:text-white text-[11px] font-bold tracking-wide transition"
+                      >
+                        ADD
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>
 
-        {shop?.address && (
-          <footer className="pt-4 text-center text-[11px] text-[#5B6B73] space-y-0.5">
-            <div>{shop.address}</div>
-            {shop.phone && <div>Ph: {shop.phone}</div>}
-          </footer>
+        {filteredProducts.length === 0 && (
+          <div className="bg-white rounded-2xl border border-[#E4E8EC] p-10 text-center space-y-1">
+            <div className="text-sm font-bold text-[#0F1F24]">No matching items found</div>
+            <p className="text-xs text-[#5B6B73]">Try another keyword or clear your search filter.</p>
+          </div>
         )}
+
+        {/* Minimal Footer */}
+        <footer className="pt-6 pb-2 text-center text-[11px] text-[#5B6B73] space-y-1">
+          <div className="font-semibold text-[#0F1F24]">{shop?.shop_name_en}</div>
+          {shop?.address && <div>{shop.address}</div>}
+          {shop?.phone && <div>Store Phone: {shop.phone}</div>}
+        </footer>
       </main>
 
-      {/* Sticky Bottom Cart Bar */}
+      {/* Modern Floating Bottom Cart Bar */}
       {cart.length > 0 && !cartOpen && (
-        <div className="fixed bottom-3 inset-x-3 z-40 max-w-3xl mx-auto">
+        <div className="fixed bottom-4 inset-x-4 z-40 max-w-lg mx-auto">
           <button
             type="button"
             onClick={() => setCartOpen(true)}
-            className="w-full px-4 py-3 rounded-xl bg-[#E9631A] hover:bg-[#D35412] text-white shadow-lg flex items-center justify-between text-xs font-bold transition"
+            className="w-full px-4 py-3 rounded-2xl text-white shadow-xl flex items-center justify-between gap-3 transition active:scale-[0.99]"
+            style={{ backgroundColor: themeColor }}
           >
-            <span className="inline-flex items-center gap-2">
-              <ShoppingBag className="w-4 h-4" />
-              <span>
-                {cart.length} item{cart.length > 1 ? 's' : ''} · {formatINR(cartTotal)}
-              </span>
+            <div className="flex items-center gap-3 min-w-0 text-left">
+              <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                <ShoppingBag className="w-4 h-4 text-[#FDBA74]" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold tabular-nums">
+                  {cart.length} item{cart.length > 1 ? 's' : ''} · {formatINR(cartTotal)}
+                </div>
+                <div className="text-[11px] text-white/75 truncate">{cartPreviewNames}</div>
+              </div>
+            </div>
+            <span className="px-3 py-1.5 rounded-xl bg-[#E9631A] text-white text-xs font-bold inline-flex items-center gap-1 shrink-0">
+              View Cart <ArrowRight className="w-3.5 h-3.5" />
             </span>
-            <span>Review &amp; Buy Now →</span>
           </button>
         </div>
       )}
 
-      {/* Checkout Sheet / Modal */}
+      {/* Checkout Drawer (Side sheet on desktop, Bottom sheet on mobile) */}
       {cartOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-stretch sm:justify-end">
           <form
             onSubmit={handleBuyNow}
-            className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-xl border border-[#E4E8EC] shadow-2xl max-h-[90vh] flex flex-col overflow-hidden"
+            className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-none shadow-2xl max-h-[92vh] sm:max-h-full sm:h-full flex flex-col overflow-hidden"
           >
-            <div className="px-4 py-3 border-b border-[#E4E8EC] bg-[#FAFBFC] flex items-center justify-between">
-              <div className="text-sm font-bold text-[#0F1F24]">Your Cart ({cart.length})</div>
-              <button type="button" onClick={() => setCartOpen(false)}>
-                <X className="w-4 h-4 text-[#5B6B73]" />
-              </button>
-            </div>
-
-            <div className="p-4 overflow-y-auto space-y-3 text-xs flex-1">
-              {formError && (
-                <div className="p-2.5 rounded-lg bg-[#FEF2F2] text-[#B91C1C] font-medium">{formError}</div>
-              )}
-
-              <div className="space-y-2">
-                {cart.map((c, idx) => {
-                  const units = UNIT_OPTIONS[c.product.base_unit] || [{ value: c.product.base_unit, label: c.product.base_unit }];
-                  return (
-                    <div key={c.product.id} className="p-2.5 rounded-lg bg-[#F4F6F8] border border-[#E4E8EC] space-y-1.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="font-semibold text-[#0F1F24]">
-                          {c.product.emoji} {c.product.name_gu} ({c.product.name_en})
-                        </div>
-                        <button type="button" onClick={() => removeCartRow(idx)} className="text-[#5B6B73] hover:text-[#B91C1C]">
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            type="number"
-                            min="0.01"
-                            step="any"
-                            value={c.qty_input}
-                            onChange={(e) => updateCartRow(idx, { qty_input: e.target.value })}
-                            className="w-16 rounded border border-[#E4E8EC] bg-white px-2 py-1 text-xs font-semibold tabular-nums"
-                          />
-                          <select
-                            value={c.unit_input}
-                            onChange={(e) => updateCartRow(idx, { unit_input: e.target.value })}
-                            className="rounded border border-[#E4E8EC] bg-white px-2 py-1 text-[11px] font-medium"
-                          >
-                            {units.map((u) => (
-                              <option key={u.value} value={u.value}>
-                                {u.label}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <span className="font-bold tabular-nums">{formatINR(calcLineTotal(c.qty_input, c.unit_input, c.product))}</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="pt-2 border-t border-[#E4E8EC] space-y-2.5">
-                <div className="font-semibold text-[#0F1F24]">Your Details (for Pickup QR)</div>
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    required
-                    value={custName}
-                    onChange={(e) => setCustName(e.target.value)}
-                    placeholder="Full name *"
-                    className="rounded-lg border border-[#E4E8EC] px-2.5 py-2"
-                  />
-                  <input
-                    required
-                    type="tel"
-                    value={custPhone}
-                    onChange={(e) => setCustPhone(e.target.value)}
-                    placeholder="Mobile number *"
-                    className="rounded-lg border border-[#E4E8EC] px-2.5 py-2"
-                  />
-                </div>
-                <input
-                  value={pickupNote}
-                  onChange={(e) => setPickupNote(e.target.value)}
-                  placeholder="Note (e.g. Pickup in 10 mins)"
-                  className="w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
-                />
-              </div>
-            </div>
-
-            <div className="p-4 border-t border-[#E4E8EC] bg-[#FAFBFC] space-y-2">
-              <div className="flex items-baseline justify-between">
-                <span className="text-xs text-[#5B6B73] font-medium">Estimated Total</span>
-                <span className="text-xl font-extrabold tabular-nums text-[#0F1F24]">{formatINR(cartTotal)}</span>
+            <div className="px-5 py-4 border-b border-[#E4E8EC] bg-white flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-bold text-[#0F1F24]">Your Order Bag</h2>
+                <p className="text-[11px] text-[#5B6B73]">
+                  {cart.length} product{cart.length === 1 ? '' : 's'} selected
+                </p>
               </div>
               <button
-                type="submit"
-                disabled={placing}
-                className="w-full py-3 rounded-lg bg-[#E9631A] hover:bg-[#D35412] disabled:opacity-60 text-white text-sm font-bold inline-flex items-center justify-center gap-2"
+                type="button"
+                onClick={() => setCartOpen(false)}
+                className="w-8 h-8 rounded-lg bg-[#F4F6F8] hover:bg-[#E8ECEF] flex items-center justify-center text-[#5B6B73]"
               >
-                <QrCode className="w-4 h-4" />
-                <span>{placing ? 'Generating QR...' : 'Buy Now · Generate Order QR'}</span>
+                <X className="w-4 h-4" />
               </button>
             </div>
+
+            <div className="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs flex-1 bg-[#F5F7F9]">
+              {formError && (
+                <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] font-medium">
+                  {formError}
+                </div>
+              )}
+
+              {cart.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-[#E4E8EC] p-8 text-center space-y-2">
+                  <ShoppingBag className="w-8 h-8 text-[#9AA6AE] mx-auto" />
+                  <div className="text-sm font-bold text-[#0F1F24]">Your bag is empty</div>
+                  <p className="text-xs text-[#5B6B73]">Tap ADD on any grocery item to build your pickup QR.</p>
+                </div>
+              ) : (
+                <>
+                  <div className="bg-white rounded-2xl border border-[#E4E8EC] divide-y divide-[#EDF0F2] overflow-hidden">
+                    {cart.map((c, idx) => {
+                      const units = UNIT_OPTIONS[c.product.base_unit] || [
+                        { value: c.product.base_unit, label: c.product.base_unit },
+                      ];
+                      const quickChips = QUICK_WEIGHTS[c.product.base_unit] || [];
+                      return (
+                        <div key={c.product.id} className="p-3.5 space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-start gap-2.5 min-w-0">
+                              <span className="text-2xl leading-none">{c.product.emoji}</span>
+                              <div className="min-w-0">
+                                <div className="font-bold text-[#0F1F24] truncate">{c.product.name_gu}</div>
+                                <div className="text-[11px] text-[#5B6B73] truncate">
+                                  {c.product.name_en} · {formatINR(c.product.selling_price)}/{c.product.base_unit}
+                                </div>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => removeCartRow(idx)}
+                              className="p-1 text-[#9AA6AE] hover:text-[#B91C1C]"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="number"
+                                min="0.01"
+                                step="any"
+                                value={c.qty_input}
+                                onChange={(e) => updateCartRow(idx, { qty_input: e.target.value })}
+                                className="w-16 rounded-lg border border-[#E4E8EC] bg-[#F4F6F8] px-2 py-1 text-xs font-bold tabular-nums text-center focus:bg-white"
+                              />
+                              <select
+                                value={c.unit_input}
+                                onChange={(e) => updateCartRow(idx, { unit_input: e.target.value })}
+                                className="rounded-lg border border-[#E4E8EC] bg-white px-2 py-1 text-[11px] font-semibold"
+                              >
+                                {units.map((u) => (
+                                  <option key={u.value} value={u.value}>
+                                    {u.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <span className="text-sm font-extrabold tabular-nums text-[#0F1F24]">
+                              {formatINR(calcLineTotal(c.qty_input, c.unit_input, c.product))}
+                            </span>
+                          </div>
+
+                          {quickChips.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {quickChips.map((chip) => (
+                                <button
+                                  key={chip.label}
+                                  type="button"
+                                  onClick={() => updateCartRow(idx, { qty_input: chip.qty, unit_input: chip.unit })}
+                                  className="px-2 py-0.5 rounded-md bg-[#F4F6F8] border border-[#E4E8EC] hover:border-[#315762] text-[10px] font-semibold text-[#315762]"
+                                >
+                                  {chip.label}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Customer Info Card */}
+                  <div className="bg-white rounded-2xl border border-[#E4E8EC] p-4 space-y-2.5">
+                    <div className="font-bold text-[#0F1F24] flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-[#E9631A]" />
+                      <span>Your Pickup Details</span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <input
+                        required
+                        value={custName}
+                        onChange={(e) => setCustName(e.target.value)}
+                        placeholder="Your full name *"
+                        className="rounded-lg border border-[#E4E8EC] bg-[#FAFBFC] px-3 py-2 focus:bg-white focus:border-[#315762] focus:outline-none"
+                      />
+                      <input
+                        required
+                        type="tel"
+                        value={custPhone}
+                        onChange={(e) => setCustPhone(e.target.value)}
+                        placeholder="Mobile number *"
+                        className="rounded-lg border border-[#E4E8EC] bg-[#FAFBFC] px-3 py-2 focus:bg-white focus:border-[#315762] focus:outline-none"
+                      />
+                    </div>
+                    <input
+                      value={pickupNote}
+                      onChange={(e) => setPickupNote(e.target.value)}
+                      placeholder="Optional note (e.g. Coming in 15 min)"
+                      className="w-full rounded-lg border border-[#E4E8EC] bg-[#FAFBFC] px-3 py-2 focus:bg-white focus:border-[#315762] focus:outline-none"
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+
+            {cart.length > 0 && (
+              <div className="p-4 sm:p-5 border-t border-[#E4E8EC] bg-white space-y-2.5">
+                <div className="flex items-baseline justify-between">
+                  <div>
+                    <div className="text-xs font-semibold text-[#5B6B73]">Estimated Total</div>
+                    <div className="text-[10px] text-[#5B6B73]">Pay at counter after packing</div>
+                  </div>
+                  <span className="text-2xl font-extrabold tabular-nums text-[#0F1F24]">{formatINR(cartTotal)}</span>
+                </div>
+                <button
+                  type="submit"
+                  disabled={placing}
+                  className="w-full py-3 rounded-xl bg-[#E9631A] hover:bg-[#D35412] disabled:opacity-60 text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm transition"
+                >
+                  <QrCode className="w-4 h-4" />
+                  <span>{placing ? 'Generating QR...' : `Buy Now · Generate Order QR`}</span>
+                </button>
+              </div>
+            )}
           </form>
         </div>
       )}
