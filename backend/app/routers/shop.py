@@ -1,7 +1,7 @@
 from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
-from ..database import get_db, IS_SQLITE
+from ..database import DB_ENGINE_TYPE, get_db
 from ..models import AppVersionConfig, ShopProfile
 from ..schemas import AppVersionOut, AppVersionUpdate, ShopProfileOut, ShopProfileUpdate
 from ..security import require_admin_key, verify_reset_request
@@ -98,7 +98,7 @@ def update_shop_profile(payload: ShopProfileUpdate, db: Session = Depends(get_db
 
 @router.get("/health")
 def health_check():
-    return {"status": "ok", "database_engine": "sqlite" if IS_SQLITE else "tidb_mysql"}
+    return {"status": "ok", "database_engine": DB_ENGINE_TYPE}
 
 
 @router.post("/demo-reset")

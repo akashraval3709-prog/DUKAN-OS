@@ -140,7 +140,12 @@ export default function ProfileView({ shop, health, products = [], customers = [
             </div>
             {health && (
               <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-[#ECFDF5] text-[#15803D]">
-                DB: {health.database_engine === 'tidb_mysql' ? 'TiDB Cloud' : 'Local SQLite'}
+                DB:{' '}
+                {health.database_engine === 'hostinger_mysql'
+                  ? 'Hostinger MySQL'
+                  : health.database_engine === 'tidb_mysql'
+                    ? 'TiDB Cloud'
+                    : 'Local SQLite'}
               </span>
             )}
           </div>

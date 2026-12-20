@@ -12,7 +12,7 @@ services:
         value: "3.11.11"
       - key: DATABASE_URL
         sync: false
-      - key: TIDB_SSL
-        value: "true"
+      - key: DB_SSL
+        value: "false"
       - key: ALLOWED_ORIGINS
-        value: "*"
+        value: "https://dukan-os.pages.dev,https://localhost,http://localhost,http://localhost:5173,capacitor://localhost"
