@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import { playScanFeedback } from '../utils/barcodeSound';
+import { lookupOpenFoodFacts } from '../utils/openFoodFacts';
 import { readStorage, writeStorage } from '../utils/storage';
 import { UNIT_OPTIONS, calcLineTotal, formatINR, formatStock } from '../utils/units';
 import BarcodeCameraScanner from './BarcodeCameraScanner';
@@ -84,6 +85,10 @@ export default function BarcodeBillingView({
   const [linkSearch, setLinkSearch] = useState('');
   const [modalError, setModalError] = useState('');
   const [savingModal, setSavingModal] = useState(false);
+  const [offLoading, setOffLoading] = useState(false);
+  const [offNote, setOffNote] = useState(''); // '' | 'found' | 'not_found'
+  const [offSuggestedName, setOffSuggestedName] = useState('');
+  const nameEditedRef = useRef(false);
   const [newProdForm, setNewProdForm] = useState({
     name_gu: '',
     name_en: '',
@@ -182,6 +187,9 @@ export default function BarcodeBillingView({
     setModalError('');
     setLinkSearch('');
     setUnknownTab('create');
+    setOffNote('');
+    setOffSuggestedName('');
+    nameEditedRef.current = false;
     setNewProdForm({
       name_gu: '',
       name_en: '',
@@ -194,6 +202,27 @@ export default function BarcodeBillingView({
       emoji: '🛒',
     });
     setUnknownCode(code);
+
+    // Non-blocking Open Food Facts auto-suggestion (user always enters MRP/selling price)
+    setOffLoading(true);
+    lookupOpenFoodFacts(code)
+      .then((suggestion) => {
+        if (!suggestion) {
+          setOffNote('not_found');
+          return;
+        }
+        setOffSuggestedName(suggestion.name_en);
+        setOffNote('found');
+        setNewProdForm((prev) => ({
+          ...prev,
+          name_en: nameEditedRef.current || prev.name_en ? prev.name_en : suggestion.name_en,
+          category: suggestion.category || prev.category,
+          emoji: suggestion.emoji || prev.emoji,
+          base_unit: suggestion.base_unit || prev.base_unit,
+        }));
+      })
+      .catch(() => setOffNote('not_found'))
+      .finally(() => setOffLoading(false));
   }, []);
 
   const processBarcode = useCallback(
@@ -1247,6 +1276,21 @@ export default function BarcodeBillingView({
 
               {unknownTab === 'create' ? (
                 <form onSubmit={handleCreateFromBarcode} className="space-y-3">
+                  {offLoading && (
+                    <div className="p-2.5 rounded-xl bg-[#EFF6FF] border border-[#3B82F6]/25 text-[#1D4ED8] text-[11px] font-semibold">
+                      Checking Open Food Facts for product name suggestion...
+                    </div>
+                  )}
+                  {!offLoading && offNote === 'found' && (
+                    <div className="p-2.5 rounded-xl bg-[#ECFDF5] border border-[#15803D]/25 text-[#14532D] text-[11px] font-semibold">
+                      Suggested from Open Food Facts: <strong>{offSuggestedName}</strong> — verify name &amp; enter Indian MRP/selling price below.
+                    </div>
+                  )}
+                  {!offLoading && offNote === 'not_found' && (
+                    <div className="p-2 rounded-xl bg-[#EFEFEF]/80 text-[#647880] text-[11px] font-medium">
+                      No online suggestion found for this barcode — enter product details manually.
+                    </div>
+                  )}
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="font-semibold text-[#647880]">Gujarati Name</label>
@@ -1263,7 +1307,10 @@ export default function BarcodeBillingView({
                         required
                         autoFocus
                         value={newProdForm.name_en}
-                        onChange={(e) => setNewProdForm({ ...newProdForm, name_en: e.target.value })}
+                        onChange={(e) => {
+                          nameEditedRef.current = true;
+                          setNewProdForm({ ...newProdForm, name_en: e.target.value });
+                        }}
                         placeholder="e.g. Maggi Noodles"
                         className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2"
                       />

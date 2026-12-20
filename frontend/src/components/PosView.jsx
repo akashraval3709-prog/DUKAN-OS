@@ -18,6 +18,8 @@ import { api } from '../api';
 import { QUICK_WEIGHTS, UNIT_OPTIONS, calcLineTotal, formatINR, formatStock } from '../utils/units';
 import { readStorage, writeStorage } from '../utils/storage';
 import { parseVoiceOrder } from '../utils/voiceParser';
+import { playScanFeedback } from '../utils/barcodeSound';
+import BarcodeCameraScanner from './BarcodeCameraScanner';
 import PaymentModal from './PaymentModal';
 
 const POS_DRAFT_KEY = 'dukanos_pos_draft_v1';
@@ -76,8 +78,6 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
   const [scanCode, setScanCode] = useState('');
   const [cameraActive, setCameraActive] = useState(false);
   const [scanFeedback, setScanFeedback] = useState('');
-  const videoRef = useRef(null);
-  const streamRef = useRef(null);
 
   const categories = useMemo(() => {
     const cats = Array.from(new Set(products.map((p) => p.category)));
@@ -260,49 +260,23 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
 
   // Stop camera cleanly when scan modal closes
   useEffect(() => {
-    if (!scanOpen && streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
+    if (!scanOpen) {
       setCameraActive(false);
     }
   }, [scanOpen]);
 
-  const handleStartCameraScan = async () => {
-    setScanFeedback('');
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setScanFeedback('Camera API unavailable here. Enter product ID/name below.');
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      streamRef.current = stream;
-      setCameraActive(true);
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-      }
-      if ('BarcodeDetector' in window) {
-        const detector = new window.BarcodeDetector();
-        const interval = setInterval(async () => {
-          if (!videoRef.current || !streamRef.current) {
-            clearInterval(interval);
-            return;
-          }
-          try {
-            const codes = await detector.detect(videoRef.current);
-            if (codes.length > 0) {
-              const raw = codes[0].rawValue;
-              setScanCode(raw);
-              setScanFeedback(`Scanned code: ${raw}`);
-            }
-          } catch {
-            // ignore frame detection miss
-          }
-        }, 500);
-      } else {
-        setScanFeedback('Camera preview active! Enter item ID or name below to add.');
-      }
-    } catch {
-      setScanFeedback('Camera permission denied. Type item ID (e.g. 1, 2) or name below.');
+  const handlePosBarcodeScan = (rawCode) => {
+    const clean = String(rawCode || '').trim();
+    if (!clean) return;
+    setScanCode(clean);
+    const exact = products.find((p) => p.barcode && String(p.barcode).trim() === clean);
+    if (exact) {
+      addToCart(exact, 1);
+      playScanFeedback('success', true);
+      setScanFeedback(`Added: ${exact.emoji} ${exact.name_gu} (₹${exact.selling_price})`);
+    } else {
+      playScanFeedback('warn', true);
+      setScanFeedback(`Scanned ${clean} — not linked yet. Select item below or open Barcode Billing tab.`);
     }
   };
 
@@ -848,34 +822,20 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-5 space-y-3 text-xs">
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={handleStartCameraScan}
-                  className="px-3.5 py-2 rounded-xl bg-[#315762] text-white font-bold inline-flex items-center gap-1.5"
-                >
-                  <Camera className="w-4 h-4" /> {cameraActive ? 'Camera On' : 'Open Camera Scanner'}
-                </button>
-                <span className="text-[11px] text-[#647880]">or type SKU / ID / Name</span>
-              </div>
-
-              {cameraActive && (
-                <video
-                  ref={videoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  className="w-full h-36 object-cover rounded-xl bg-black"
-                />
-              )}
+            <div className="p-5 space-y-3 text-xs max-h-[82vh] overflow-y-auto">
+              <BarcodeCameraScanner
+                active={cameraActive}
+                compact={true}
+                onActiveChange={setCameraActive}
+                onScan={handlePosBarcodeScan}
+              />
               {scanFeedback && <div className="text-[11px] font-semibold text-[#E9631A]">{scanFeedback}</div>}
 
               <input
-                autoFocus
                 type="text"
                 value={scanCode}
                 onChange={(e) => setScanCode(e.target.value)}
-                placeholder="Type Item ID (e.g. 1, 22) or Name (e.g. Kaju, Soap)..."
+                placeholder="Type Barcode, Item ID (e.g. 1, 22) or Name (e.g. Kaju, Soap)..."
                 className="w-full rounded-xl border border-[#E2E6E8] px-3 py-2.5 font-semibold"
               />
 

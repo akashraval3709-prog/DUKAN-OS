@@ -467,6 +467,7 @@ export default function App() {
         {[
           { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
           { id: 'pos', label: 'POS', icon: ShoppingBag },
+          { id: 'barcode', label: 'Scan', icon: ScanBarcode },
           { id: 'udhar', label: 'Udhar', icon: Wallet },
           { id: 'orders', label: 'Orders', icon: ClipboardList },
           { id: 'products', label: 'Stock', icon: Package },
