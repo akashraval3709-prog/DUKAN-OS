@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import QRCode from 'qrcode';
 import {
   ArrowRight,
-  CheckCircle2,
   Clock,
   Download,
   MapPin,
@@ -14,7 +13,6 @@ import {
   Search,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
   Tag,
   Trash2,
   X,
@@ -23,6 +21,7 @@ import { api } from '../api';
 import { encodeCartOrderQr } from '../utils/orderQr';
 import { readStorage, writeStorage } from '../utils/storage';
 import { QUICK_WEIGHTS, UNIT_OPTIONS, calcLineTotal, formatINR, formatStock } from '../utils/units';
+import ProductVisual from './ProductVisual';
 
 const CUSTOMER_PROFILE_KEY = 'dukanos_customer_profile_v1';
 const CUSTOMER_CART_KEY = 'dukanos_storefront_cart_v1';
@@ -268,9 +267,9 @@ export default function CustomerStorefront() {
         created_at: new Date().toISOString(),
         items: cart.map((c) => ({
           product_id: c.product.id,
-          emoji: c.product.emoji,
           name_gu: c.product.name_gu,
           name_en: c.product.name_en,
+          category: c.product.category,
           qty_input: Number(c.qty_input),
           unit_input: c.unit_input,
           line_total: calcLineTotal(c.qty_input, c.unit_input, c.product),
@@ -303,6 +302,162 @@ export default function CustomerStorefront() {
     .map((w) => w[0]?.toUpperCase() || '')
     .join('');
 
+  // Reusable Cart & Checkout content (renders inline on PC xl+, inside drawer on Phone & Tablet)
+  const renderBagForm = (isDrawer = false) => (
+    <form onSubmit={handleBuyNow} className="flex flex-col h-full">
+      <div className="px-4 py-3.5 border-b border-[#E4E8EC] bg-white flex items-center justify-between">
+        <div>
+          <h2 className="text-sm font-bold text-[#0F1F24]">Order Bag ({cart.length})</h2>
+          <p className="text-[11px] text-[#5B6B73]">Pay at counter after packing</p>
+        </div>
+        {isDrawer && (
+          <button
+            type="button"
+            onClick={() => setCartOpen(false)}
+            className="w-8 h-8 rounded-lg bg-[#F4F6F8] hover:bg-[#E8ECEF] flex items-center justify-center text-[#5B6B73]"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      <div className={`p-4 overflow-y-auto space-y-3 text-xs flex-1 ${isDrawer ? 'bg-[#F5F7F9]' : 'bg-[#FAFBFC] max-h-[520px]'}`}>
+        {formError && (
+          <div className="p-2.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] font-medium">
+            {formError}
+          </div>
+        )}
+
+        {cart.length === 0 ? (
+          <div className="py-10 px-4 text-center space-y-2 border border-dashed border-[#DCE2E7] rounded-xl bg-white">
+            <ShoppingBag className="w-7 h-7 text-[#9AA6AE] mx-auto" />
+            <div className="text-xs font-bold text-[#0F1F24]">Your bag is empty</div>
+            <p className="text-[11px] text-[#5B6B73]">Select items to generate your instant Pickup QR.</p>
+          </div>
+        ) : (
+          <>
+            <div className="bg-white rounded-xl border border-[#E4E8EC] divide-y divide-[#EDF0F2] overflow-hidden">
+              {cart.map((c, idx) => {
+                const units = UNIT_OPTIONS[c.product.base_unit] || [
+                  { value: c.product.base_unit, label: c.product.base_unit },
+                ];
+                const quickChips = QUICK_WEIGHTS[c.product.base_unit] || [];
+                return (
+                  <div key={c.product.id} className="p-3 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <ProductVisual product={c.product} size="thumb" />
+                        <div className="min-w-0">
+                          <div className="font-semibold text-[#0F1F24] truncate">{c.product.name_gu}</div>
+                          <div className="text-[11px] text-[#5B6B73] truncate">
+                            {c.product.name_en} · {formatINR(c.product.selling_price)}/{c.product.base_unit}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeCartRow(idx)}
+                        className="p-1 text-[#9AA6AE] hover:text-[#B91C1C]"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          min="0.01"
+                          step="any"
+                          value={c.qty_input}
+                          onChange={(e) => updateCartRow(idx, { qty_input: e.target.value })}
+                          className="w-16 rounded-md border border-[#E4E8EC] bg-[#F4F6F8] px-2 py-1 text-xs font-semibold tabular-nums text-center focus:bg-white"
+                        />
+                        <select
+                          value={c.unit_input}
+                          onChange={(e) => updateCartRow(idx, { unit_input: e.target.value })}
+                          className="rounded-md border border-[#E4E8EC] bg-white px-2 py-1 text-[11px] font-medium"
+                        >
+                          {units.map((u) => (
+                            <option key={u.value} value={u.value}>
+                              {u.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <span className="text-xs font-bold tabular-nums text-[#0F1F24]">
+                        {formatINR(calcLineTotal(c.qty_input, c.unit_input, c.product))}
+                      </span>
+                    </div>
+
+                    {quickChips.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {quickChips.map((chip) => (
+                          <button
+                            key={chip.label}
+                            type="button"
+                            onClick={() => updateCartRow(idx, { qty_input: chip.qty, unit_input: chip.unit })}
+                            className="px-2 py-0.5 rounded bg-[#F4F6F8] border border-[#E4E8EC] hover:border-[#315762] text-[10px] font-medium text-[#315762]"
+                          >
+                            {chip.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="bg-white rounded-xl border border-[#E4E8EC] p-3.5 space-y-2.5">
+              <div className="font-semibold text-[#0F1F24]">Pickup Details</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-2">
+                <input
+                  required
+                  value={custName}
+                  onChange={(e) => setCustName(e.target.value)}
+                  placeholder="Your name *"
+                  className="rounded-lg border border-[#E4E8EC] bg-[#FAFBFC] px-3 py-2 focus:bg-white focus:border-[#315762] focus:outline-none"
+                />
+                <input
+                  required
+                  type="tel"
+                  value={custPhone}
+                  onChange={(e) => setCustPhone(e.target.value)}
+                  placeholder="Mobile number *"
+                  className="rounded-lg border border-[#E4E8EC] bg-[#FAFBFC] px-3 py-2 focus:bg-white focus:border-[#315762] focus:outline-none"
+                />
+              </div>
+              <input
+                value={pickupNote}
+                onChange={(e) => setPickupNote(e.target.value)}
+                placeholder="Note (e.g. Pickup in 15 min)"
+                className="w-full rounded-lg border border-[#E4E8EC] bg-[#FAFBFC] px-3 py-2 focus:bg-white focus:border-[#315762] focus:outline-none"
+              />
+            </div>
+          </>
+        )}
+      </div>
+
+      {cart.length > 0 && (
+        <div className="p-4 border-t border-[#E4E8EC] bg-white space-y-2.5">
+          <div className="flex items-baseline justify-between">
+            <span className="text-xs font-medium text-[#5B6B73]">Estimated Total</span>
+            <span className="text-xl font-extrabold tabular-nums text-[#0F1F24]">{formatINR(cartTotal)}</span>
+          </div>
+          <button
+            type="submit"
+            disabled={placing}
+            className="w-full py-2.5 rounded-xl bg-[#E9631A] hover:bg-[#D35412] disabled:opacity-60 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm transition"
+          >
+            <QrCode className="w-4 h-4" />
+            <span>{placing ? 'Generating QR...' : 'Buy Now · Generate Order QR'}</span>
+          </button>
+        </div>
+      )}
+    </form>
+  );
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#F5F7F9] flex flex-col items-center justify-center gap-3 text-xs text-[#5B6B73]">
@@ -315,13 +470,13 @@ export default function CustomerStorefront() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F7F9] text-[#0F1F24] pb-28">
-      {/* Premium Frosted White Store Header */}
+    <div className="min-h-screen bg-[#F5F7F9] text-[#0F1F24] pb-24 xl:pb-10">
+      {/* Frosted Responsive Header (Phone / Tablet / PC) */}
       <header className="bg-white/95 backdrop-blur-md border-b border-[#E4E8EC] sticky top-0 z-30">
-        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div
-              className="w-10 h-10 rounded-xl bg-white border border-[#E4E8EC] shadow-xs flex items-center justify-center overflow-hidden shrink-0"
+              className="w-10 h-10 rounded-xl bg-white border border-[#E4E8EC] flex items-center justify-center overflow-hidden shrink-0"
               style={{ boxShadow: `0 0 0 2px ${themeColor}18` }}
             >
               {shop?.logo_url ? (
@@ -333,11 +488,11 @@ export default function CustomerStorefront() {
               )}
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <h1 className="text-sm font-bold text-[#0F1F24] truncate leading-tight">
                   {shop?.shop_name_gu || 'Online Store'}
                 </h1>
-                <span className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#F0FDF4] text-[#15803D] text-[10px] font-semibold">
+                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F0FDF4] text-[#15803D] text-[10px] font-semibold">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" /> Open
                 </span>
               </div>
@@ -350,7 +505,7 @@ export default function CustomerStorefront() {
               <button
                 type="button"
                 onClick={() => setShowTicket((v) => !v)}
-                className="px-2.5 py-1.5 rounded-lg border border-[#E4E8EC] bg-[#FAFBFC] hover:border-[#315762] text-[#0F1F24] text-[11px] font-semibold inline-flex items-center gap-1.5 transition"
+                className="px-2.5 sm:px-3 py-1.5 rounded-lg border border-[#E4E8EC] bg-[#FAFBFC] hover:border-[#315762] text-[#0F1F24] text-[11px] font-semibold inline-flex items-center gap-1.5 transition"
               >
                 <QrCode className="w-3.5 h-3.5 text-[#E9631A]" />
                 <span className="hidden sm:inline">{showTicket ? 'Hide QR' : activeOrder.order_number}</span>
@@ -360,16 +515,17 @@ export default function CustomerStorefront() {
             {shop?.phone && (
               <a
                 href={`tel:${shop.phone.replace(/\s+/g, '')}`}
-                className="w-9 h-9 rounded-lg border border-[#E4E8EC] bg-white hover:bg-[#F4F6F8] flex items-center justify-center text-[#315762] transition"
+                className="h-9 px-2.5 rounded-lg border border-[#E4E8EC] bg-white hover:bg-[#F4F6F8] inline-flex items-center gap-1.5 text-xs font-medium text-[#315762] transition"
                 title="Call store"
               >
                 <Phone className="w-4 h-4" />
+                <span className="hidden md:inline">{shop.phone}</span>
               </a>
             )}
             <button
               type="button"
               onClick={() => setCartOpen(true)}
-              className="relative h-9 px-3 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
+              className="xl:hidden relative h-9 px-3 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
               style={{ backgroundColor: themeColor }}
             >
               <ShoppingBag className="w-4 h-4" />
@@ -379,32 +535,32 @@ export default function CustomerStorefront() {
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 py-4 sm:py-6 space-y-5">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5">
         {loadError && (
           <div className="p-3.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs font-medium">
             {loadError}
           </div>
         )}
 
-        {/* Store Brand Hero Card */}
+        {/* Brand Hero Strip (Clean & Architectural) */}
         {!showTicket && (
           <section
             className="rounded-2xl text-white p-5 sm:p-6 relative overflow-hidden shadow-sm"
             style={{
-              background: `linear-gradient(125deg, ${themeColor} 0%, ${themeColor}E8 68%, #0F1F24 100%)`,
+              background: `linear-gradient(125deg, ${themeColor} 0%, ${themeColor}EB 68%, #0F1F24 100%)`,
             }}
           >
-            <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-              <div className="space-y-1.5 max-w-xl">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-medium text-white/95 backdrop-blur-xs">
+            <div className="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div className="space-y-1.5 max-w-2xl">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-medium text-white/95">
                   <Clock className="w-3 h-3 text-[#FDBA74]" />
                   <span>Quick Counter Pickup</span>
                 </div>
-                <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight leading-snug">
-                  {shop?.shop_name_gu || 'Fresh Grocery Store'}
+                <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+                  {shop?.shop_name_gu || 'Grocery Store'}
                 </h2>
                 <p className="text-xs sm:text-sm text-white/80 leading-relaxed">
-                  {shop?.tagline || 'Select your groceries below and show your instant Order QR at the counter for fast packing & billing.'}
+                  {shop?.tagline || 'Select items, generate your instant Order QR, and show it at the billing counter.'}
                 </p>
                 {shop?.address && (
                   <div className="pt-1 flex items-center gap-1.5 text-[11px] text-white/70">
@@ -414,18 +570,17 @@ export default function CustomerStorefront() {
                 )}
               </div>
 
-              <div className="flex flex-wrap sm:flex-col items-start sm:items-end gap-2 text-[11px] text-white/85 shrink-0">
+              <div className="flex flex-wrap md:flex-col items-start md:items-end gap-2 text-[11px] text-white/85 shrink-0">
                 <div className="inline-flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg border border-white/10">
                   <ShieldCheck className="w-3.5 h-3.5 text-[#86EFAC]" />
                   <span>Pay at Counter (Cash / UPI)</span>
                 </div>
                 <div className="inline-flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg border border-white/10">
                   <Tag className="w-3.5 h-3.5 text-[#FDBA74]" />
-                  <span>{inStockProducts.length} items in stock</span>
+                  <span>{inStockProducts.length} items available</span>
                 </div>
               </div>
             </div>
-            {/* Subtle architectural accent circle */}
             <div className="pointer-events-none absolute -right-12 -top-12 w-48 h-48 rounded-full bg-white/5" />
             <div className="pointer-events-none absolute -right-4 -bottom-16 w-40 h-40 rounded-full bg-[#E9631A]/15" />
           </section>
@@ -435,7 +590,6 @@ export default function CustomerStorefront() {
         {activeOrder && showTicket && (
           <section className="max-w-md mx-auto">
             <div className="bg-white rounded-2xl border border-[#DCE2E7] shadow-lg overflow-hidden">
-              {/* Ticket Header */}
               <div className="px-5 py-4 text-white flex items-center justify-between gap-3" style={{ backgroundColor: themeColor }}>
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-9 h-9 rounded-lg bg-white flex items-center justify-center overflow-hidden shrink-0">
@@ -458,7 +612,6 @@ export default function CustomerStorefront() {
                 </div>
               </div>
 
-              {/* Ticket Body — QR Focus */}
               <div className="p-5 text-center space-y-3.5">
                 {(() => {
                   const meta = STATUS_META[activeOrder.status] || STATUS_META.qr_ready;
@@ -474,7 +627,6 @@ export default function CustomerStorefront() {
                 })()}
 
                 <div className="relative inline-block p-4 bg-white rounded-2xl border border-[#E4E8EC] shadow-sm">
-                  {/* Subtle scan corner accents */}
                   <span className="absolute top-2 left-2 w-4 h-4 border-t-2 border-l-2 border-[#E9631A] rounded-tl" />
                   <span className="absolute top-2 right-2 w-4 h-4 border-t-2 border-r-2 border-[#E9631A] rounded-tr" />
                   <span className="absolute bottom-2 left-2 w-4 h-4 border-b-2 border-l-2 border-[#E9631A] rounded-bl" />
@@ -487,14 +639,12 @@ export default function CustomerStorefront() {
                 </div>
               </div>
 
-              {/* Perforated Ticket Cut */}
               <div className="relative flex items-center">
                 <span className="w-4 h-8 rounded-r-full bg-[#F5F7F9] border-y border-r border-[#DCE2E7] -ml-px" />
                 <div className="flex-1 border-t-2 border-dashed border-[#DCE2E7] mx-2" />
                 <span className="w-4 h-8 rounded-l-full bg-[#F5F7F9] border-y border-l border-[#DCE2E7] -mr-px" />
               </div>
 
-              {/* Ticket Summary & Items */}
               <div className="p-5 pt-3 space-y-3 text-xs">
                 <div className="flex items-center justify-between text-[11px] text-[#5B6B73]">
                   <span>
@@ -507,7 +657,6 @@ export default function CustomerStorefront() {
                   {(activeOrder.items || []).map((it, idx) => (
                     <div key={idx} className="px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
                       <span className="truncate font-medium text-[#0F1F24]">
-                        {it.emoji ? `${it.emoji} ` : ''}
                         {it.name_gu} <span className="text-[#5B6B73]">× {it.qty_input} {String(it.unit_input).toUpperCase()}</span>
                       </span>
                       <span className="font-semibold tabular-nums shrink-0">{formatINR(it.line_total)}</span>
@@ -565,154 +714,160 @@ export default function CustomerStorefront() {
           </section>
         )}
 
-        {/* Sticky Search & Category Tabs */}
-        <div className="space-y-2.5">
-          <div className="relative">
-            <Search className="w-4 h-4 text-[#5B6B73] absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search grocery items (rice, oil, chocolate, soap...)"
-              className="w-full pl-10 pr-9 py-2.5 text-xs sm:text-sm rounded-xl bg-white border border-[#E4E8EC] shadow-2xs focus:border-[#315762] focus:outline-none"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5B6B73] hover:text-[#0F1F24]"
-              >
-                <X className="w-4 h-4" />
-              </button>
+        {/* Responsive PC/Tablet/Phone Workspace Grid */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          {/* MAIN CATALOG (full width on Phone & Tablet, 8 cols on PC xl+) */}
+          <div className="xl:col-span-8 space-y-4">
+            {/* Search & Categories */}
+            <div className="space-y-2.5">
+              <div className="relative">
+                <Search className="w-4 h-4 text-[#5B6B73] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search rice, oil, chocolate, soap..."
+                  className="w-full pl-10 pr-9 py-2.5 text-xs sm:text-sm rounded-xl bg-white border border-[#E4E8EC] shadow-2xs focus:border-[#315762] focus:outline-none"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5B6B73] hover:text-[#0F1F24]"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                {categories.map((cat) => {
+                  const active = category === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setCategory(cat)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
+                        active
+                          ? 'text-white border-transparent shadow-2xs'
+                          : 'bg-white border-[#E4E8EC] text-[#5B6B73] hover:text-[#0F1F24]'
+                      }`}
+                      style={active ? { backgroundColor: themeColor } : undefined}
+                    >
+                      {cat}{' '}
+                      <span className={active ? 'text-white/75 ml-0.5' : 'text-[#9AA6AE] ml-0.5'}>
+                        {categoryCounts[cat]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Product Grid: 2-col Phone, 3-col Tablet Portrait, 4-col Tablet Landscape, 3-col PC (with right bag panel) */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-3 gap-3 sm:gap-4">
+              {filteredProducts.map((p) => {
+                const entry = cartMap[p.id];
+                const qtyInCart = entry?.item?.qty_input || 0;
+                const low = Number(p.stock_qty) <= Number(p.min_stock_alert);
+
+                return (
+                  <article
+                    key={p.id}
+                    className={`group bg-white rounded-2xl border overflow-hidden flex flex-col justify-between transition ${
+                      qtyInCart > 0
+                        ? 'border-[#E9631A] shadow-sm ring-1 ring-[#E9631A]/15'
+                        : 'border-[#E4E8EC] hover:border-[#CBD5E1] hover:shadow-sm'
+                    }`}
+                  >
+                    <div className="relative h-28 sm:h-32 overflow-hidden border-b border-[#EDF0F2]">
+                      <ProductVisual product={p} size="card" />
+
+                      {p.has_multiple_mrp ? (
+                        <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-white/95 border border-[#FED7AA] text-[#C2410C] text-[9px] font-bold shadow-2xs">
+                          MRP at counter
+                        </span>
+                      ) : low ? (
+                        <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309] text-[9px] font-bold">
+                          Few left
+                        </span>
+                      ) : null}
+
+                      <span className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded bg-white/90 text-[#5B6B73] text-[9px] font-semibold uppercase tracking-wide border border-[#E4E8EC]/60">
+                        {p.base_unit}
+                      </span>
+                    </div>
+
+                    <div className="p-3 flex-1 flex flex-col justify-between gap-2.5">
+                      <div>
+                        <h3 className="text-xs sm:text-[13px] font-bold text-[#0F1F24] leading-snug line-clamp-1">
+                          {p.name_gu}
+                        </h3>
+                        <p className="text-[11px] text-[#5B6B73] truncate mt-0.5">{p.name_en}</p>
+                        {!p.has_multiple_mrp && (
+                          <div className="text-[10px] text-[#15803D] font-medium mt-1 tabular-nums">
+                            {formatStock(p.stock_qty, p.base_unit)} available
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#F0F2F4]">
+                        <div>
+                          <span className="text-sm font-extrabold text-[#0F1F24] tabular-nums">
+                            {formatINR(p.selling_price)}
+                          </span>
+                          <span className="text-[10px] text-[#5B6B73]">/{p.base_unit}</span>
+                        </div>
+
+                        {qtyInCart > 0 ? (
+                          <div className="inline-flex items-center rounded-lg bg-[#E9631A] text-white shadow-2xs overflow-hidden">
+                            <button
+                              type="button"
+                              onClick={() => stepItem(p.id, -1)}
+                              className="w-7 h-7 flex items-center justify-center hover:bg-[#D35412] transition"
+                            >
+                              <Minus className="w-3.5 h-3.5 stroke-[2.5]" />
+                            </button>
+                            <span className="min-w-[22px] text-center text-xs font-bold tabular-nums">{qtyInCart}</span>
+                            <button
+                              type="button"
+                              onClick={() => stepItem(p.id, 1)}
+                              className="w-7 h-7 flex items-center justify-center hover:bg-[#D35412] transition"
+                            >
+                              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => addToCart(p)}
+                            className="h-7 px-3 rounded-lg bg-white border border-[#E9631A] text-[#E9631A] hover:bg-[#E9631A] hover:text-white text-[11px] font-bold tracking-wide transition"
+                          >
+                            ADD
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            {filteredProducts.length === 0 && (
+              <div className="bg-white rounded-2xl border border-[#E4E8EC] p-10 text-center space-y-1">
+                <div className="text-sm font-bold text-[#0F1F24]">No matching items found</div>
+                <p className="text-xs text-[#5B6B73]">Try another keyword or clear your search filter.</p>
+              </div>
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-            {categories.map((cat) => {
-              const active = category === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategory(cat)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
-                    active
-                      ? 'text-white border-transparent shadow-2xs'
-                      : 'bg-white border-[#E4E8EC] text-[#5B6B73] hover:text-[#0F1F24]'
-                  }`}
-                  style={active ? { backgroundColor: themeColor } : undefined}
-                >
-                  {cat}{' '}
-                  <span className={active ? 'text-white/75 ml-0.5' : 'text-[#9AA6AE] ml-0.5'}>
-                    {categoryCounts[cat]}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          {/* STICKY PC ORDER BAG PANEL (Desktop xl+ only) */}
+          <aside className="hidden xl:block xl:col-span-4 sticky top-20 surface-card overflow-hidden">
+            {renderBagForm(false)}
+          </aside>
         </div>
 
-        {/* Modern Grocery Product Grid (2 col mobile / 3 col tablet / 4 col desktop) */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-          {filteredProducts.map((p) => {
-            const entry = cartMap[p.id];
-            const qtyInCart = entry?.item?.qty_input || 0;
-            const low = Number(p.stock_qty) <= Number(p.min_stock_alert);
-
-            return (
-              <article
-                key={p.id}
-                className={`bg-white rounded-2xl border overflow-hidden flex flex-col justify-between transition ${
-                  qtyInCart > 0
-                    ? 'border-[#E9631A] shadow-sm ring-1 ring-[#E9631A]/15'
-                    : 'border-[#E4E8EC] hover:border-[#CBD5E1] hover:shadow-sm'
-                }`}
-              >
-                {/* Visual Product Stage */}
-                <div className="relative h-28 sm:h-32 bg-[#F7F8FA] flex items-center justify-center border-b border-[#EDF0F2]">
-                  <span className="text-5xl sm:text-[52px] select-none transition-transform hover:scale-105">
-                    {p.emoji}
-                  </span>
-
-                  {p.has_multiple_mrp ? (
-                    <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-md bg-white/95 border border-[#FED7AA] text-[#C2410C] text-[9px] font-bold shadow-2xs">
-                      MRP at counter
-                    </span>
-                  ) : low ? (
-                    <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-md bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309] text-[9px] font-bold">
-                      Few left
-                    </span>
-                  ) : null}
-
-                  <span className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded bg-white/90 text-[#5B6B73] text-[9px] font-semibold uppercase tracking-wide">
-                    {p.base_unit}
-                  </span>
-                </div>
-
-                {/* Details + Add Control */}
-                <div className="p-3 flex-1 flex flex-col justify-between gap-2.5">
-                  <div>
-                    <h3 className="text-xs sm:text-[13px] font-bold text-[#0F1F24] leading-snug line-clamp-1">
-                      {p.name_gu}
-                    </h3>
-                    <p className="text-[11px] text-[#5B6B73] truncate mt-0.5">{p.name_en}</p>
-                    {!p.has_multiple_mrp && (
-                      <div className="text-[10px] text-[#15803D] font-medium mt-1 tabular-nums">
-                        {formatStock(p.stock_qty, p.base_unit)} available
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#F0F2F4]">
-                    <div>
-                      <span className="text-sm font-extrabold text-[#0F1F24] tabular-nums">
-                        {formatINR(p.selling_price)}
-                      </span>
-                      <span className="text-[10px] text-[#5B6B73]">/{p.base_unit}</span>
-                    </div>
-
-                    {qtyInCart > 0 ? (
-                      <div className="inline-flex items-center rounded-lg bg-[#E9631A] text-white shadow-2xs overflow-hidden">
-                        <button
-                          type="button"
-                          onClick={() => stepItem(p.id, -1)}
-                          className="w-7 h-7 flex items-center justify-center hover:bg-[#D35412] transition"
-                        >
-                          <Minus className="w-3.5 h-3.5 stroke-[2.5]" />
-                        </button>
-                        <span className="min-w-[22px] text-center text-xs font-bold tabular-nums">{qtyInCart}</span>
-                        <button
-                          type="button"
-                          onClick={() => stepItem(p.id, 1)}
-                          className="w-7 h-7 flex items-center justify-center hover:bg-[#D35412] transition"
-                        >
-                          <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => addToCart(p)}
-                        className="h-7 px-3 rounded-lg bg-white border border-[#E9631A] text-[#E9631A] hover:bg-[#E9631A] hover:text-white text-[11px] font-bold tracking-wide transition"
-                      >
-                        ADD
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-
-        {filteredProducts.length === 0 && (
-          <div className="bg-white rounded-2xl border border-[#E4E8EC] p-10 text-center space-y-1">
-            <div className="text-sm font-bold text-[#0F1F24]">No matching items found</div>
-            <p className="text-xs text-[#5B6B73]">Try another keyword or clear your search filter.</p>
-          </div>
-        )}
-
-        {/* Minimal Footer */}
         <footer className="pt-6 pb-2 text-center text-[11px] text-[#5B6B73] space-y-1">
           <div className="font-semibold text-[#0F1F24]">{shop?.shop_name_en}</div>
           {shop?.address && <div>{shop.address}</div>}
@@ -720,9 +875,9 @@ export default function CustomerStorefront() {
         </footer>
       </main>
 
-      {/* Modern Floating Bottom Cart Bar */}
+      {/* Floating Bottom Cart Bar (Phone & Tablet only — PC has sticky right bag!) */}
       {cart.length > 0 && !cartOpen && (
-        <div className="fixed bottom-4 inset-x-4 z-40 max-w-lg mx-auto">
+        <div className="xl:hidden fixed bottom-4 inset-x-4 z-40 max-w-lg mx-auto">
           <button
             type="button"
             onClick={() => setCartOpen(true)}
@@ -741,177 +896,18 @@ export default function CustomerStorefront() {
               </div>
             </div>
             <span className="px-3 py-1.5 rounded-xl bg-[#E9631A] text-white text-xs font-bold inline-flex items-center gap-1 shrink-0">
-              View Cart <ArrowRight className="w-3.5 h-3.5" />
+              View Bag <ArrowRight className="w-3.5 h-3.5" />
             </span>
           </button>
         </div>
       )}
 
-      {/* Checkout Drawer (Side sheet on desktop, Bottom sheet on mobile) */}
+      {/* Checkout Drawer (Phone bottom sheet / Tablet side sheet) */}
       {cartOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-stretch sm:justify-end">
-          <form
-            onSubmit={handleBuyNow}
-            className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-none shadow-2xl max-h-[92vh] sm:max-h-full sm:h-full flex flex-col overflow-hidden"
-          >
-            <div className="px-5 py-4 border-b border-[#E4E8EC] bg-white flex items-center justify-between">
-              <div>
-                <h2 className="text-base font-bold text-[#0F1F24]">Your Order Bag</h2>
-                <p className="text-[11px] text-[#5B6B73]">
-                  {cart.length} product{cart.length === 1 ? '' : 's'} selected
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCartOpen(false)}
-                className="w-8 h-8 rounded-lg bg-[#F4F6F8] hover:bg-[#E8ECEF] flex items-center justify-center text-[#5B6B73]"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs flex-1 bg-[#F5F7F9]">
-              {formError && (
-                <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] font-medium">
-                  {formError}
-                </div>
-              )}
-
-              {cart.length === 0 ? (
-                <div className="bg-white rounded-2xl border border-[#E4E8EC] p-8 text-center space-y-2">
-                  <ShoppingBag className="w-8 h-8 text-[#9AA6AE] mx-auto" />
-                  <div className="text-sm font-bold text-[#0F1F24]">Your bag is empty</div>
-                  <p className="text-xs text-[#5B6B73]">Tap ADD on any grocery item to build your pickup QR.</p>
-                </div>
-              ) : (
-                <>
-                  <div className="bg-white rounded-2xl border border-[#E4E8EC] divide-y divide-[#EDF0F2] overflow-hidden">
-                    {cart.map((c, idx) => {
-                      const units = UNIT_OPTIONS[c.product.base_unit] || [
-                        { value: c.product.base_unit, label: c.product.base_unit },
-                      ];
-                      const quickChips = QUICK_WEIGHTS[c.product.base_unit] || [];
-                      return (
-                        <div key={c.product.id} className="p-3.5 space-y-2">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-start gap-2.5 min-w-0">
-                              <span className="text-2xl leading-none">{c.product.emoji}</span>
-                              <div className="min-w-0">
-                                <div className="font-bold text-[#0F1F24] truncate">{c.product.name_gu}</div>
-                                <div className="text-[11px] text-[#5B6B73] truncate">
-                                  {c.product.name_en} · {formatINR(c.product.selling_price)}/{c.product.base_unit}
-                                </div>
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => removeCartRow(idx)}
-                              className="p-1 text-[#9AA6AE] hover:text-[#B91C1C]"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5">
-                              <input
-                                type="number"
-                                min="0.01"
-                                step="any"
-                                value={c.qty_input}
-                                onChange={(e) => updateCartRow(idx, { qty_input: e.target.value })}
-                                className="w-16 rounded-lg border border-[#E4E8EC] bg-[#F4F6F8] px-2 py-1 text-xs font-bold tabular-nums text-center focus:bg-white"
-                              />
-                              <select
-                                value={c.unit_input}
-                                onChange={(e) => updateCartRow(idx, { unit_input: e.target.value })}
-                                className="rounded-lg border border-[#E4E8EC] bg-white px-2 py-1 text-[11px] font-semibold"
-                              >
-                                {units.map((u) => (
-                                  <option key={u.value} value={u.value}>
-                                    {u.label}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                            <span className="text-sm font-extrabold tabular-nums text-[#0F1F24]">
-                              {formatINR(calcLineTotal(c.qty_input, c.unit_input, c.product))}
-                            </span>
-                          </div>
-
-                          {quickChips.length > 0 && (
-                            <div className="flex flex-wrap gap-1">
-                              {quickChips.map((chip) => (
-                                <button
-                                  key={chip.label}
-                                  type="button"
-                                  onClick={() => updateCartRow(idx, { qty_input: chip.qty, unit_input: chip.unit })}
-                                  className="px-2 py-0.5 rounded-md bg-[#F4F6F8] border border-[#E4E8EC] hover:border-[#315762] text-[10px] font-semibold text-[#315762]"
-                                >
-                                  {chip.label}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Customer Info Card */}
-                  <div className="bg-white rounded-2xl border border-[#E4E8EC] p-4 space-y-2.5">
-                    <div className="font-bold text-[#0F1F24] flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-[#E9631A]" />
-                      <span>Your Pickup Details</span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <input
-                        required
-                        value={custName}
-                        onChange={(e) => setCustName(e.target.value)}
-                        placeholder="Your full name *"
-                        className="rounded-lg border border-[#E4E8EC] bg-[#FAFBFC] px-3 py-2 focus:bg-white focus:border-[#315762] focus:outline-none"
-                      />
-                      <input
-                        required
-                        type="tel"
-                        value={custPhone}
-                        onChange={(e) => setCustPhone(e.target.value)}
-                        placeholder="Mobile number *"
-                        className="rounded-lg border border-[#E4E8EC] bg-[#FAFBFC] px-3 py-2 focus:bg-white focus:border-[#315762] focus:outline-none"
-                      />
-                    </div>
-                    <input
-                      value={pickupNote}
-                      onChange={(e) => setPickupNote(e.target.value)}
-                      placeholder="Optional note (e.g. Coming in 15 min)"
-                      className="w-full rounded-lg border border-[#E4E8EC] bg-[#FAFBFC] px-3 py-2 focus:bg-white focus:border-[#315762] focus:outline-none"
-                    />
-                  </div>
-                </>
-              )}
-            </div>
-
-            {cart.length > 0 && (
-              <div className="p-4 sm:p-5 border-t border-[#E4E8EC] bg-white space-y-2.5">
-                <div className="flex items-baseline justify-between">
-                  <div>
-                    <div className="text-xs font-semibold text-[#5B6B73]">Estimated Total</div>
-                    <div className="text-[10px] text-[#5B6B73]">Pay at counter after packing</div>
-                  </div>
-                  <span className="text-2xl font-extrabold tabular-nums text-[#0F1F24]">{formatINR(cartTotal)}</span>
-                </div>
-                <button
-                  type="submit"
-                  disabled={placing}
-                  className="w-full py-3 rounded-xl bg-[#E9631A] hover:bg-[#D35412] disabled:opacity-60 text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm transition"
-                >
-                  <QrCode className="w-4 h-4" />
-                  <span>{placing ? 'Generating QR...' : `Buy Now · Generate Order QR`}</span>
-                </button>
-              </div>
-            )}
-          </form>
+        <div className="xl:hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-stretch sm:justify-end">
+          <div className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-none shadow-2xl max-h-[92vh] sm:max-h-full sm:h-full overflow-hidden">
+            {renderBagForm(true)}
+          </div>
         </div>
       )}
     </div>
