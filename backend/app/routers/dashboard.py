@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends
 from sqlalchemy import func
 from sqlalchemy.orm import Session
-from ..database import IS_SQLITE, get_db
+from ..database import DB_ENGINE_TYPE, get_db
 from ..models import AppVersionConfig, Customer, CustomerOrder, Expense, Product, Sale, SaleItem, ShopProfile
 
 router = APIRouter(prefix="/api", tags=["Dashboard & Bootstrap"])
@@ -213,7 +213,7 @@ def get_bootstrap(db: Session = Depends(get_db)):
     )
 
     return {
-        "health": {"status": "ok", "database_engine": "sqlite" if IS_SQLITE else "tidb_mysql"},
+        "health": {"status": "ok", "database_engine": DB_ENGINE_TYPE},
         "app_version": {
             "latest_version_code": app_ver.latest_version_code if app_ver else 2,
             "min_supported_version_code": app_ver.min_supported_version_code if app_ver else 2,
