@@ -6,10 +6,8 @@ import {
   Menu,
   Package,
   Receipt,
-  ScanBarcode,
   ShoppingBag,
   Smartphone,
-  Sparkles,
   Store,
   Wallet,
   X,
@@ -17,7 +15,6 @@ import {
 import { api } from './api';
 import AnalyticsView from './components/AnalyticsView';
 import AppDownloadView from './components/AppDownloadView';
-import BarcodeBillingView from './components/BarcodeBillingView';
 import CustomerAppDemo from './components/CustomerAppDemo';
 import DashboardView from './components/DashboardView';
 import ExpensesModal from './components/ExpensesModal';
@@ -33,60 +30,37 @@ import { readStorage, writeStorage } from './utils/storage';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', labelGu: 'ડેશબોર્ડ', icon: LayoutDashboard },
-  { id: 'pos', label: 'New Bill (POS)', labelGu: 'બિલિંગ', icon: ShoppingBag },
-  { id: 'products', label: 'Products & Stock', labelGu: 'વસ્તુઓ / સ્ટોક', icon: Package },
-  { id: 'udhar', label: 'Udhar List', labelGu: 'ઉધાર લિસ્ટ', icon: Wallet },
-  { id: 'orders', label: 'Order List', labelGu: 'ઓર્ડર લિસ્ટ', icon: ClipboardList },
-  { id: 'analytics', label: 'Demand & Sales', labelGu: 'વેચાણ / માંગ', icon: BarChart3 },
-  { id: 'app-download', label: 'Download App', labelGu: 'એપ ડાઉનલોડ', icon: Smartphone },
-  { id: 'profile', label: 'Shop Profile', labelGu: 'પ્રોફાઇલ', icon: Store },
+  { id: 'pos', label: 'Billing & POS', labelGu: 'બિલિંગ', icon: ShoppingBag },
+  { id: 'products', label: 'Inventory', labelGu: 'વસ્તુઓ', icon: Package },
+  { id: 'udhar', label: 'Udhar Khata', labelGu: 'ઉધાર', icon: Wallet },
+  { id: 'orders', label: 'Orders', labelGu: 'ઓર્ડર', icon: ClipboardList },
+  { id: 'analytics', label: 'Reports', labelGu: 'વેચાણ', icon: BarChart3 },
+  { id: 'app-download', label: 'Mobile App', labelGu: 'એપ', icon: Smartphone },
+  { id: 'profile', label: 'Settings', labelGu: 'સેટિંગ્સ', icon: Store },
 ];
 
 const APP_VERSION_CODE = Number(import.meta.env.VITE_APP_VERSION_CODE || 7);
-const VALID_TABS = new Set([...NAV_ITEMS.map((n) => n.id), 'barcode', 'customer-demo']);
+const VALID_TABS = new Set([...NAV_ITEMS.map((n) => n.id), 'customer-demo']);
 const ACTIVE_TAB_KEY = 'dukanos_active_tab_v1';
 const CACHE_KEY = 'dukanos_bootstrap_cache_v2';
 
 function DukaanSplashOverlay({ shopName }) {
   return (
-    <div className="fixed inset-0 z-[90] bg-gradient-to-b from-[#315762] via-[#284952] to-[#1E3940] text-white flex flex-col items-center justify-between px-6 py-12 select-none">
-      <div className="text-[11px] font-bold tracking-widest uppercase text-[#FDBA74]/80">
-        Smart Kirana &amp; Grocery OS
-      </div>
-
-      <div className="flex flex-col items-center text-center space-y-5 max-w-xs w-full">
-        {/* Branded DukaanOS Emblem */}
-        <div className="relative">
-          <div className="w-24 h-24 rounded-3xl bg-[#24424B] shadow-2xl border border-white/15 flex items-center justify-center p-2">
-            <div className="w-full h-full rounded-2xl bg-[#E9631A] flex flex-col items-center justify-center relative overflow-hidden shadow-inner">
-              <div className="absolute top-1.5 inset-x-2.5 h-2 rounded-full bg-[#FDBA74]" />
-              <span className="text-4xl font-extrabold text-white mt-2 tracking-tight">D</span>
-            </div>
-          </div>
+    <div className="fixed inset-0 z-[90] bg-[#1E3940] text-white flex flex-col items-center justify-center px-6 select-none">
+      <div className="flex flex-col items-center text-center space-y-4 max-w-xs w-full">
+        <div className="w-16 h-16 rounded-2xl bg-[#E9631A] flex items-center justify-center shadow-lg">
+          <span className="text-3xl font-extrabold text-white tracking-tight">D</span>
         </div>
-
-        <div className="space-y-1">
-          <h1 className="text-3xl font-extrabold tracking-tight text-white">
-            Dukaan<span className="text-[#FDBA74]">OS</span>
-          </h1>
-          <p className="text-xs text-white/75 font-medium">
-            {shopName || 'પટેલ કિરાણા સ્ટોર'} · Billing, Stock &amp; Udhar
-          </p>
+        <div className="space-y-0.5">
+          <h1 className="text-2xl font-bold tracking-tight text-white">DukaanOS</h1>
+          <p className="text-xs text-white/65">{shopName || 'પટેલ કિરાણા સ્ટોર'}</p>
         </div>
-
-        {/* Animated App Loading Line */}
-        <div className="w-full max-w-[220px] space-y-2 pt-2">
-          <div className="h-1.5 w-full rounded-full bg-[#1B3138] overflow-hidden border border-white/10">
-            <div className="h-full w-3/4 rounded-full bg-gradient-to-r from-[#E9631A] via-[#FDBA74] to-[#E9631A] dukan-loading-bar" />
-          </div>
-          <div className="text-[11px] font-semibold text-white/70 tracking-wide">
-            App loading... સ્ટોર ડેટા લોડ થઈ રહ્યો છે
-          </div>
+        <div className="w-36 h-1 rounded-full bg-white/15 overflow-hidden">
+          <div className="h-full w-2/3 rounded-full bg-[#E9631A] dukan-loading-bar" />
         </div>
       </div>
-
-      <div className="text-[10px] text-white/45 font-medium">
-        v2.4.1 · Secure Cloud Sync
+      <div className="absolute bottom-8 text-[11px] text-white/40 font-medium">
+        v2.4.1
       </div>
     </div>
   );
@@ -94,8 +68,10 @@ function DukaanSplashOverlay({ shopName }) {
 
 function getInitialTab() {
   const hashTab = window.location.hash.replace(/^#\/?/, '').trim();
+  if (hashTab === 'barcode') return 'pos';
   if (VALID_TABS.has(hashTab)) return hashTab;
   const saved = readStorage(ACTIVE_TAB_KEY, 'dashboard');
+  if (saved === 'barcode') return 'pos';
   return VALID_TABS.has(saved) ? saved : 'dashboard';
 }
 
@@ -106,6 +82,9 @@ function readCachedBootstrap() {
 export default function App() {
   const cached = readCachedBootstrap();
   const [tab, setTab] = useState(getInitialTab);
+  const [posInitialMode, setPosInitialMode] = useState(() =>
+    window.location.hash.replace(/^#\/?/, '').trim() === 'barcode' ? 'scan' : 'catalog'
+  );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [shop, setShop] = useState(cached?.shop || null);
@@ -123,7 +102,7 @@ export default function App() {
   const [apiError, setApiError] = useState('');
 
   useEffect(() => {
-    const t = setTimeout(() => setSplashMinHold(false), 950);
+    const t = setTimeout(() => setSplashMinHold(false), 450);
     return () => clearTimeout(t);
   }, []);
 
@@ -178,6 +157,12 @@ export default function App() {
   useEffect(() => {
     const onHashChange = () => {
       const h = window.location.hash.replace(/^#\/?/, '').trim();
+      if (h === 'barcode') {
+        setPosInitialMode('scan');
+        setTab('pos');
+        writeStorage(ACTIVE_TAB_KEY, 'pos');
+        return;
+      }
       if (VALID_TABS.has(h)) {
         setTab(h);
         writeStorage(ACTIVE_TAB_KEY, h);
@@ -188,6 +173,14 @@ export default function App() {
   }, []);
 
   const navigate = (nextTab) => {
+    if (nextTab === 'barcode' || nextTab === 'pos-scan') {
+      setPosInitialMode('scan');
+      setTab('pos');
+      writeStorage(ACTIVE_TAB_KEY, 'pos');
+      if (window.location.hash !== '#pos') window.location.hash = 'pos';
+      setMobileMenuOpen(false);
+      return;
+    }
     setTab(nextTab);
     writeStorage(ACTIVE_TAB_KEY, nextTab);
     if (window.location.hash !== `#${nextTab}`) {
@@ -199,27 +192,32 @@ export default function App() {
   const pendingOrdersCount = orders.filter((o) => ['new', 'accepted', 'packing'].includes(o.status)).length;
   const showSplashScreen = splashMinHold || initialLoading;
 
+  const dbEngineLabel =
+    health?.database_engine === 'hostinger_mysql'
+      ? 'Hostinger MySQL'
+      : health?.database_engine === 'tidb_mysql'
+      ? 'TiDB Cloud'
+      : 'Local SQLite';
+
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-[#EFEFEF] text-[#1B3138]">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-[#F4F6F8] text-[#0F1F24]">
       {showSplashScreen && <DukaanSplashOverlay shopName={shop?.shop_name_gu} />}
-      {/* Desktop Sidebar (#315762 Dark Slate) */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-[#315762] text-white justify-between p-4 shadow-xl z-30">
-        <div className="space-y-5">
-          <div className="flex items-center gap-3 pb-4 border-b border-white/15">
-            <div className="w-10 h-10 rounded-xl bg-[#E9631A] flex items-center justify-center font-extrabold text-lg shadow-md">
+      {/* Enterprise Desktop Sidebar */}
+      <aside className="hidden lg:flex lg:w-60 lg:flex-col lg:fixed lg:inset-y-0 bg-[#1E3940] text-white justify-between p-3.5 border-r border-black/10 z-30">
+        <div className="space-y-4">
+          <div className="flex items-center gap-2.5 px-1.5 pb-3.5 border-b border-white/10">
+            <div className="w-8 h-8 rounded-lg bg-[#E9631A] flex items-center justify-center font-extrabold text-sm shrink-0">
               D
             </div>
             <div className="min-w-0">
-              <div className="font-extrabold text-sm tracking-tight truncate">
-                DukaanOS <span className="text-[#86EFAC] text-[10px] font-bold">FULL</span>
-              </div>
-              <div className="text-[11px] text-white/75 truncate">
+              <div className="font-bold text-sm tracking-tight leading-tight truncate">DukaanOS</div>
+              <div className="text-[11px] text-white/60 truncate">
                 {shop?.shop_name_gu || 'પટેલ કિરાણા સ્ટોર'}
               </div>
             </div>
           </div>
 
-          <nav className="space-y-1">
+          <nav className="space-y-0.5">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
@@ -227,10 +225,10 @@ export default function App() {
                 <button
                   key={item.id}
                   onClick={() => navigate(item.id)}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
+                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition ${
                     active
-                      ? 'bg-[#E9631A] text-white shadow-sm'
-                      : 'text-white/80 hover:bg-white/10 hover:text-white'
+                      ? 'bg-[#E9631A] text-white font-semibold'
+                      : 'text-white/75 hover:bg-white/8 hover:text-white'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
@@ -239,158 +237,122 @@ export default function App() {
                   </span>
                   {item.id === 'orders' && pendingOrdersCount > 0 ? (
                     <span
-                      className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${
+                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums ${
                         active ? 'bg-white text-[#E9631A]' : 'bg-[#E9631A] text-white'
                       }`}
                     >
                       {pendingOrdersCount}
                     </span>
                   ) : (
-                    <span className="text-[10px] text-white/55">{item.labelGu}</span>
+                    <span className={`text-[10px] ${active ? 'text-white/85' : 'text-white/40'}`}>
+                      {item.labelGu}
+                    </span>
                   )}
                 </button>
               );
             })}
           </nav>
 
-          <div className="pt-2 border-t border-white/15 space-y-2">
+          <div className="pt-3 border-t border-white/10 space-y-1">
             <button
               onClick={() => navigate('customer-demo')}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold border transition ${
+              className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition ${
                 tab === 'customer-demo'
-                  ? 'bg-white text-[#315762] border-white'
-                  : 'bg-[#24424B] text-[#FDBA74] border-white/10 hover:bg-white/10'
+                  ? 'bg-white text-[#1E3940] font-semibold'
+                  : 'text-white/75 hover:bg-white/8 hover:text-white'
               }`}
             >
-              <span className="flex items-center gap-2">
-                <Smartphone className="w-4 h-4" />
-                <span>Customer App</span>
+              <span className="flex items-center gap-2.5">
+                <Smartphone className="w-4 h-4 shrink-0" />
+                <span>Customer Store</span>
               </span>
-              <span>→</span>
+              <span className="text-[11px] opacity-60">→</span>
             </button>
 
             <button
               onClick={() => setExpensesOpen(true)}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold bg-[#24424B]/80 text-white/90 hover:bg-white/10 transition"
+              className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-white/75 hover:bg-white/8 hover:text-white transition"
             >
-              <span className="flex items-center gap-2">
-                <Receipt className="w-4 h-4 text-[#86EFAC]" />
-                <span>Daily Expenses</span>
-              </span>
-              <span className="text-[10px] text-[#86EFAC]">Active</span>
-            </button>
-
-            <button
-              onClick={() => navigate('barcode')}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold border transition ${
-                tab === 'barcode'
-                  ? 'bg-[#E9631A] text-white border-[#E9631A] shadow-md'
-                  : 'bg-[#1F3A42] text-white border-[#FDBA74]/30 hover:bg-[#24424B]'
-              }`}
-            >
-              <span className="flex items-center gap-2">
-                <ScanBarcode className={`w-4 h-4 ${tab === 'barcode' ? 'text-white' : 'text-[#FDBA74]'}`} />
-                <span>Barcode Billing</span>
-              </span>
-              <span
-                className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-full uppercase ${
-                  tab === 'barcode' ? 'bg-white text-[#E9631A]' : 'bg-[#E9631A] text-white'
-                }`}
-              >
-                New
+              <span className="flex items-center gap-2.5">
+                <Receipt className="w-4 h-4 shrink-0" />
+                <span>Expenses</span>
               </span>
             </button>
           </div>
         </div>
 
-        {/* Bottom Active Suite Badge */}
-        <div className="text-left bg-[#24424B] rounded-2xl p-3.5 border border-white/10 space-y-1">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-[#86EFAC] flex items-center gap-1">
-              <Sparkles className="w-3 h-3" /> All Features Active
-            </span>
-            <span className="text-[10px] bg-[#15803D] px-2 py-0.5 rounded-full font-bold">Live</span>
+        {/* Clean System Status Footer */}
+        <div className="px-2.5 py-2.5 rounded-lg bg-black/20 border border-white/8 text-[11px] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-2 h-2 rounded-full bg-[#22C55E] shrink-0" />
+            <span className="text-white/80 truncate font-medium">{dbEngineLabel}</span>
           </div>
-          <p className="text-[11px] text-white/75 leading-snug">
-            Voice Bill, Barcode, Live UPI QR, PNG Share, Expenses & Reorder Planner unlocked!
-          </p>
+          <span className="text-[10px] text-white/45 font-mono shrink-0">v2.4.1</span>
         </div>
       </aside>
 
       {/* Mobile Top Bar */}
-      <header className="lg:hidden bg-[#315762] text-white px-4 py-3 flex items-center justify-between sticky top-0 z-30 shadow-md">
+      <header className="lg:hidden bg-[#1E3940] text-white px-4 py-2.5 flex items-center justify-between sticky top-0 z-30 border-b border-black/10">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[#E9631A] flex items-center justify-center font-extrabold text-sm">
+          <div className="w-7 h-7 rounded-md bg-[#E9631A] flex items-center justify-center font-extrabold text-xs">
             D
           </div>
           <div>
-            <div className="text-sm font-extrabold leading-tight">DukaanOS</div>
-            <div className="text-[10px] text-white/75">{shop?.shop_name_gu || 'Patel Kirana'}</div>
+            <div className="text-sm font-bold leading-tight">DukaanOS</div>
+            <div className="text-[10px] text-white/60 leading-tight">{shop?.shop_name_gu || 'Patel Kirana'}</div>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={() => navigate('customer-demo')}
-            className="px-2.5 py-1.5 rounded-lg bg-[#E9631A] text-white text-[11px] font-bold flex items-center gap-1"
+            className="px-2.5 py-1.5 rounded-md bg-white/10 hover:bg-white/15 text-white text-[11px] font-medium flex items-center gap-1"
           >
-            <Smartphone className="w-3.5 h-3.5" /> Customer App
+            <Smartphone className="w-3.5 h-3.5" /> Store
           </button>
-          <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="p-1.5 rounded-lg bg-white/10">
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="p-1.5 rounded-md bg-white/10">
+            {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>
         </div>
       </header>
 
       {/* Mobile Dropdown Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden bg-[#24424B] text-white px-4 py-3 space-y-1 border-b border-white/10 z-20">
+        <div className="lg:hidden bg-[#1A3137] text-white px-3 py-2.5 space-y-0.5 border-b border-white/10 z-20">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             return (
               <button
                 key={item.id}
                 onClick={() => navigate(item.id)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold ${
-                  tab === item.id ? 'bg-[#E9631A] text-white' : 'text-white/85'
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium ${
+                  tab === item.id ? 'bg-[#E9631A] text-white font-semibold' : 'text-white/80'
                 }`}
               >
                 <span className="flex items-center gap-2.5">
                   <Icon className="w-4 h-4" />
                   <span>{item.label}</span>
                 </span>
-                <span className="text-[10px] opacity-75">{item.labelGu}</span>
+                <span className="text-[10px] opacity-65">{item.labelGu}</span>
               </button>
             );
           })}
-          <button
-            onClick={() => navigate('barcode')}
-            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold ${
-              tab === 'barcode' ? 'bg-[#E9631A] text-white' : 'text-[#FDBA74] bg-white/5'
-            }`}
-          >
-            <span className="flex items-center gap-2.5">
-              <ScanBarcode className="w-4 h-4" />
-              <span>Barcode Billing</span>
-            </span>
-            <span className="text-[10px] opacity-85">બારકોડ બિલ</span>
-          </button>
           <button
             onClick={() => {
               setMobileMenuOpen(false);
               setExpensesOpen(true);
             }}
-            className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-[#86EFAC]"
+            className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-white/80"
           >
             <span className="flex items-center gap-2.5">
               <Receipt className="w-4 h-4" />
-              <span>Daily Expenses & CA Report</span>
+              <span>Daily Expenses</span>
             </span>
           </button>
         </div>
       )}
 
       {/* Main Content Area */}
-      <main className="flex-1 lg:pl-64 pb-20 lg:pb-8">
+      <main className="flex-1 lg:pl-60 pb-20 lg:pb-8">
         <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-4">
           {syncing && !initialLoading && (
             <div className="fixed bottom-16 lg:bottom-4 right-4 z-40 bg-[#315762] text-white text-[11px] font-semibold px-3 py-1.5 rounded-full shadow-md flex items-center gap-1.5">
@@ -413,13 +375,12 @@ export default function App() {
             <DashboardView data={dashboard} onNavigate={navigate} onOpenExpenses={() => setExpensesOpen(true)} />
           )}
           {tab === 'pos' && (
-            <PosView products={products} customers={customers} shop={shop} onSaleCompleted={handleSaleCompleted} />
-          )}
-          {tab === 'barcode' && (
-            <BarcodeBillingView
+            <PosView
               products={products}
               customers={customers}
               shop={shop}
+              initialMode={posInitialMode}
+              onModeConsumed={() => setPosInitialMode('catalog')}
               onSaleCompleted={handleSaleCompleted}
               onRefresh={refreshAll}
             />
@@ -462,12 +423,11 @@ export default function App() {
         </div>
       </main>
 
-      {/* Mobile Bottom Quick Bar */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-[#E2E6E8] flex items-center justify-around py-2 px-1 z-30">
+      {/* Mobile Bottom Quick Bar (5 clean tabs) */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-[#E4E8EC] flex items-center justify-around py-1.5 px-1 z-30">
         {[
           { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
-          { id: 'pos', label: 'POS', icon: ShoppingBag },
-          { id: 'barcode', label: 'Scan', icon: ScanBarcode },
+          { id: 'pos', label: 'Bill', icon: ShoppingBag },
           { id: 'udhar', label: 'Udhar', icon: Wallet },
           { id: 'orders', label: 'Orders', icon: ClipboardList },
           { id: 'products', label: 'Stock', icon: Package },

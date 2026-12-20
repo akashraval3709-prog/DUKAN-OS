@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -17,6 +17,7 @@ def _compute_dashboard_and_analytics(
     month_sales_rows: list[Sale],
     sale_stats,
     month_expenses_rows: list[Expense] | None = None,
+    expiring_batches: list[dict] | None = None,
 ):
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     start_of_today = now.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -112,6 +113,7 @@ def _compute_dashboard_and_analytics(
             "low_stock": low_stock_items,
             "total_alerts": len(out_of_stock_items) + len(low_stock_items),
         },
+        "expiring_batches": expiring_batches or [],
         "recent_orders": [
             {
                 "id": o.id,
@@ -209,11 +211,32 @@ def get_bootstrap(db: Session = Depends(get_db)):
         .all()
     )
 
-    dashboard_data, analytics_data = _compute_dashboard_and_analytics(
-        shop, products, customers, orders, month_sales_rows, sale_stats, month_expenses_rows
-    )
-
     batch_map = attach_active_batches_to_products(db, products)
+    cutoff_date = (datetime.now(timezone.utc) + timedelta(days=30)).strftime("%Y-%m-%d")
+    today_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    expiring_batches = []
+    for p in products:
+        for b in batch_map.get(p.id, []):
+            exp = b.get("expiry_date")
+            if exp and exp <= cutoff_date:
+                expiring_batches.append({
+                    "batch_id": b["id"],
+                    "product_id": p.id,
+                    "name_gu": p.name_gu,
+                    "name_en": p.name_en,
+                    "emoji": p.emoji,
+                    "batch_label": b["batch_label"],
+                    "selling_price": b["selling_price"],
+                    "stock_qty": b["stock_qty"],
+                    "base_unit": p.base_unit,
+                    "expiry_date": exp,
+                    "is_expired": exp < today_date,
+                })
+    expiring_batches.sort(key=lambda x: x["expiry_date"])
+
+    dashboard_data, analytics_data = _compute_dashboard_and_analytics(
+        shop, products, customers, orders, month_sales_rows, sale_stats, month_expenses_rows, expiring_batches
+    )
     return {
         "health": {"status": "ok", "database_engine": DB_ENGINE_TYPE},
         "app_version": {

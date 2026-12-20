@@ -6,6 +6,7 @@ import {
   Download,
   PackagePlus,
   Receipt,
+  ScanBarcode,
   ShoppingBag,
   Smartphone,
   TrendingUp,
@@ -47,40 +48,62 @@ export default function DashboardView({ data, onNavigate, onOpenExpenses }) {
       {/* Top Action Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold text-[#1B3138] tracking-tight">
-            Shop Dashboard <span className="text-sm font-medium text-[#647880]">· દુકાન હિસાબ</span>
+          <h1 className="text-lg font-bold text-[#0F1F24] tracking-tight">
+            Dashboard <span className="text-sm font-medium text-[#5B6B73]">· દુકાન હિસાબ</span>
           </h1>
-          <p className="text-xs text-[#647880] mt-0.5">
-            Live overview of sales, monthly profit & loss, daily expenses, customers, and pending udhar.
+          <p className="text-xs text-[#5B6B73] mt-0.5">
+            Sales, profit &amp; loss, expenses, pending udhar, and inventory health.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {!window.Capacitor?.isNativePlatform?.() && (
-            <button
-              onClick={() => onNavigate('app-download')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#315762] hover:bg-[#24424B] text-white text-xs font-bold transition shadow-2xs"
-            >
-              <Download className="w-3.5 h-3.5 text-[#FDBA74]" />
-              <span>Download App (APK)</span>
-            </button>
-          )}
           <button
-            onClick={() => onNavigate('customer-demo')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#E2E6E8] hover:border-[#315762] text-xs font-semibold text-[#315762] transition shadow-2xs"
+            onClick={() => onNavigate('pos-scan')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E3940] hover:bg-[#162C31] text-white text-xs font-semibold transition"
           >
-            <Smartphone className="w-3.5 h-3.5 text-[#E9631A]" />
-            <span>Customer App</span>
+            <ScanBarcode className="w-3.5 h-3.5 text-[#FDBA74]" />
+            <span>Scan Bill</span>
           </button>
           <button
             onClick={() => onNavigate('pos')}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#E9631A] hover:bg-[#D35412] text-white text-xs font-bold shadow-sm transition"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E9631A] hover:bg-[#D35412] text-white text-xs font-semibold transition"
           >
             <ShoppingBag className="w-3.5 h-3.5" />
-            <span>+ New Bill (POS)</span>
+            <span>New Bill</span>
           </button>
         </div>
       </div>
+
+      {/* Expiring Soon Batches Banner (only shown when batches expire within 30 days) */}
+      {Array.isArray(data.expiring_batches) && data.expiring_batches.length > 0 && (
+        <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <AlertTriangle className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />
+            <div className="text-xs min-w-0">
+              <div className="font-bold text-[#92400E]">
+                {data.expiring_batches.length} batch{data.expiring_batches.length > 1 ? 'es' : ''} expiring within 30 days
+              </div>
+              <div className="text-[11px] text-[#B45309] truncate mt-0.5">
+                {data.expiring_batches
+                  .slice(0, 3)
+                  .map(
+                    (b) =>
+                      `${b.name_en} (${b.batch_label}: ${b.stock_qty} ${b.base_unit}, ${
+                        b.is_expired ? 'Expired ' : 'Exp '
+                      }${b.expiry_date})`
+                  )
+                  .join(' · ')}
+              </div>
+            </div>
+          </div>
+          <button
+            onClick={() => onNavigate('products')}
+            className="px-3 py-1.5 rounded-lg bg-white border border-[#FCD34D] text-[#92400E] text-[11px] font-semibold shrink-0 hover:bg-[#FEF3C7] transition"
+          >
+            Review Inventory →
+          </button>
+        </div>
+      )}
 
       {/* Top 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

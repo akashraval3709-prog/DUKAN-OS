@@ -1,27 +1,67 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Barcode, Layers, PackagePlus, Plus, ScanBarcode, Search, X } from 'lucide-react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Barcode,
+  CalendarDays,
+  Check,
+  Copy,
+  Layers,
+  PackagePlus,
+  Pencil,
+  Plus,
+  ScanBarcode,
+  Search,
+  X,
+} from 'lucide-react';
 import { api } from '../api';
 import { playScanFeedback } from '../utils/barcodeSound';
+import { lookupOpenFoodFacts } from '../utils/openFoodFacts';
 import { readStorage, writeStorage } from '../utils/storage';
 import { UNIT_OPTIONS, formatINR, formatStock } from '../utils/units';
-import BarcodeCameraScanner from './BarcodeCameraScanner';
+
+const BarcodeCameraScanner = lazy(() => import('./BarcodeCameraScanner'));
 
 const EMOJIS = ['🍚', '🌾', '🧂', '🫗', '🥣', '🟡', '🥖', '🧡', '🌶️', '🍵', '🧈', '🥛', '🍪', '🧼', '🪥', '🛒'];
+const CATEGORIES = [
+  'Grains & Dal',
+  'Oil & Ghee',
+  'Spices & Staples',
+  'Dry Fruits',
+  'Sweets & Snacks',
+  'Dairy & Daily',
+];
 const PRODUCTS_STATE_KEY = 'dukanos_products_state_v1';
 
-export default function ProductsView({ products, onRefresh }) {
+function isBatchExpiringSoon(batch) {
+  if (!batch?.expiry_date) return false;
+  const exp = new Date(`${batch.expiry_date}T00:00:00`);
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() + 30);
+  return exp <= cutoff;
+}
+
+export default function ProductsView({ products = [], onRefresh }) {
   const savedState = useRef(readStorage(PRODUCTS_STATE_KEY, null)).current;
   const [search, setSearch] = useState(savedState?.search || '');
-  const [stockFilter, setStockFilter] = useState(savedState?.stockFilter || 'all'); // all, low, out
+  const [stockFilter, setStockFilter] = useState(savedState?.stockFilter || 'all'); // all | low | out | no_barcode | expiring
 
   useEffect(() => {
     writeStorage(PRODUCTS_STATE_KEY, { search, stockFilter });
   }, [search, stockFilter]);
+
   const [showAddModal, setShowAddModal] = useState(false);
   const [addScanActive, setAddScanActive] = useState(false);
+  const [addOffNote, setAddOffNote] = useState('');
+  const [addOffLoading, setAddOffLoading] = useState(false);
+
+  const [editTarget, setEditTarget] = useState(null);
+  const [editForm, setEditForm] = useState(null);
+  const [editScanActive, setEditScanActive] = useState(false);
+  const [editOffNote, setEditOffNote] = useState('');
+
   const [stockInTarget, setStockInTarget] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [copiedCode, setCopiedCode] = useState('');
 
   const [form, setForm] = useState({
     barcode: '',
@@ -39,7 +79,7 @@ export default function ProductsView({ products, onRefresh }) {
   const [stockInForm, setStockInForm] = useState({
     qty: '',
     unit: 'kg',
-    price_mode: 'same', // 'same' | 'new_batch'
+    price_mode: 'same',
     purchase_price: '',
     selling_price: '',
     expiry_date: '',
@@ -47,12 +87,30 @@ export default function ProductsView({ products, onRefresh }) {
     note: 'New supplier stock arrival',
   });
 
+  const counts = useMemo(() => {
+    let low = 0;
+    let out = 0;
+    let noBc = 0;
+    let exp = 0;
+    products.forEach((p) => {
+      const q = Number(p.stock_qty);
+      if (q <= 0) out += 1;
+      else if (q <= Number(p.min_stock_alert)) low += 1;
+      if (!p.barcode || !String(p.barcode).trim()) noBc += 1;
+      if ((p.batches || []).some((b) => Number(b.stock_qty) > 0 && isBatchExpiringSoon(b))) exp += 1;
+    });
+    return { all: products.length, low, out, noBc, exp };
+  }, [products]);
+
   const filtered = useMemo(() => {
     return products.filter((p) => {
-      if (stockFilter === 'low' && !(Number(p.stock_qty) > 0 && Number(p.stock_qty) <= Number(p.min_stock_alert))) {
+      const qty = Number(p.stock_qty);
+      if (stockFilter === 'low' && !(qty > 0 && qty <= Number(p.min_stock_alert))) return false;
+      if (stockFilter === 'out' && qty > 0) return false;
+      if (stockFilter === 'no_barcode' && p.barcode && String(p.barcode).trim()) return false;
+      if (stockFilter === 'expiring' && !(p.batches || []).some((b) => Number(b.stock_qty) > 0 && isBatchExpiringSoon(b))) {
         return false;
       }
-      if (stockFilter === 'out' && Number(p.stock_qty) > 0) return false;
       if (!search.trim()) return true;
       const q = search.toLowerCase();
       return (
@@ -64,6 +122,27 @@ export default function ProductsView({ products, onRefresh }) {
     });
   }, [products, stockFilter, search]);
 
+  const handleBarcodeLookupForAdd = async (code) => {
+    setForm((prev) => ({ ...prev, barcode: code }));
+    playScanFeedback('success', true);
+    setAddOffLoading(true);
+    setAddOffNote('');
+    const suggestion = await lookupOpenFoodFacts(code);
+    setAddOffLoading(false);
+    if (!suggestion) {
+      setAddOffNote('No online name suggestion — enter details manually.');
+      return;
+    }
+    setAddOffNote(`Suggested: ${suggestion.name_en} (verify name & enter MRP/price)`);
+    setForm((prev) => ({
+      ...prev,
+      name_en: prev.name_en.trim() ? prev.name_en : suggestion.name_en,
+      category: suggestion.category || prev.category,
+      emoji: suggestion.emoji || prev.emoji,
+      base_unit: suggestion.base_unit || prev.base_unit,
+    }));
+  };
+
   const handleAddProduct = async (e) => {
     e.preventDefault();
     setError('');
@@ -72,6 +151,7 @@ export default function ProductsView({ products, onRefresh }) {
       await api.createProduct({
         ...form,
         barcode: form.barcode.trim() || null,
+        name_gu: form.name_gu.trim() || form.name_en.trim(),
         selling_price: Number(form.selling_price),
         purchase_price: Number(form.purchase_price || 0),
         stock_qty: Number(form.stock_qty || 0),
@@ -79,6 +159,7 @@ export default function ProductsView({ products, onRefresh }) {
       });
       setAddScanActive(false);
       setShowAddModal(false);
+      setAddOffNote('');
       setForm({
         barcode: '',
         name_gu: '',
@@ -91,6 +172,50 @@ export default function ProductsView({ products, onRefresh }) {
         min_stock_alert: '5',
         emoji: '🛒',
       });
+      onRefresh();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openEditModal = (prod) => {
+    setError('');
+    setEditOffNote('');
+    setEditScanActive(false);
+    setEditTarget(prod);
+    setEditForm({
+      barcode: prod.barcode || '',
+      name_gu: prod.name_gu || '',
+      name_en: prod.name_en || '',
+      category: prod.category || 'Grains & Dal',
+      purchase_price: String(prod.purchase_price),
+      selling_price: String(prod.selling_price),
+      min_stock_alert: String(prod.min_stock_alert),
+      emoji: prod.emoji || '🛒',
+    });
+  };
+
+  const handleSaveEdit = async (e) => {
+    e.preventDefault();
+    if (!editTarget || !editForm) return;
+    setError('');
+    setSaving(true);
+    try {
+      await api.updateProduct(editTarget.id, {
+        barcode: editForm.barcode.trim() || null,
+        name_gu: editForm.name_gu.trim(),
+        name_en: editForm.name_en.trim(),
+        category: editForm.category,
+        purchase_price: Number(editForm.purchase_price || 0),
+        selling_price: Number(editForm.selling_price),
+        min_stock_alert: Number(editForm.min_stock_alert || 0),
+        emoji: editForm.emoji,
+      });
+      setEditScanActive(false);
+      setEditTarget(null);
+      setEditForm(null);
       onRefresh();
     } catch (err) {
       setError(err.message);
@@ -142,60 +267,72 @@ export default function ProductsView({ products, onRefresh }) {
     }
   };
 
+  const copyBarcode = async (code) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(code);
+      setTimeout(() => setCopiedCode(''), 1200);
+    } catch {
+      // ignore
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold text-[#1B3138]">
-            Products & Stock <span className="text-sm font-medium text-[#647880]">· વસ્તુઓ અને સ્ટોક</span>
+          <h1 className="text-lg font-bold tracking-tight text-[#0F1F24]">
+            Inventory &amp; Products <span className="text-sm font-medium text-[#5B6B73]">· વસ્તુઓ અને સ્ટોક</span>
           </h1>
-          <p className="text-xs text-[#647880]">
-            Add items with KG / Gram / Litre / Piece rates. Stock auto-deducts when you bill!
+          <p className="text-xs text-[#5B6B73] mt-0.5">
+            Manage products, barcodes, MRP batches, expiry dates, and stock levels.
           </p>
         </div>
 
         <button
           onClick={() => {
             setError('');
+            setAddOffNote('');
+            setAddScanActive(false);
             setShowAddModal(true);
           }}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#E9631A] hover:bg-[#D35412] text-white text-xs font-bold shadow-sm transition"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E9631A] hover:bg-[#D35412] text-white text-xs font-semibold transition"
         >
           <Plus className="w-4 h-4" />
-          <span>Add New Item</span>
+          <span>Add Product</span>
         </button>
       </div>
 
-      {/* Filters */}
-      <div className="bg-white rounded-2xl p-3.5 border border-[#E2E6E8] flex flex-wrap items-center justify-between gap-3">
+      {/* Filters Toolbar */}
+      <div className="surface-card p-3 flex flex-wrap items-center justify-between gap-2.5">
         <div className="relative flex-1 min-w-[220px]">
-          <Search className="w-4 h-4 text-[#647880] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#5B6B73] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search products..."
-            className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-[#EFEFEF]/70 border border-[#E2E6E8] focus:outline-none focus:border-[#E9631A]"
+            placeholder="Search name, category, or barcode..."
+            className="w-full pl-9 pr-3 py-2 text-xs rounded-lg bg-[#F4F6F8] border border-[#E4E8EC] focus:bg-white focus:border-[#315762] focus:outline-none"
           />
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1">
           {[
-            { id: 'all', label: `All (${products.length})` },
-            {
-              id: 'low',
-              label: `Low Stock (${products.filter((p) => Number(p.stock_qty) > 0 && Number(p.stock_qty) <= Number(p.min_stock_alert)).length})`,
-            },
-            {
-              id: 'out',
-              label: `Out of Stock (${products.filter((p) => Number(p.stock_qty) <= 0).length})`,
-            },
+            { id: 'all', label: `All (${counts.all})` },
+            { id: 'low', label: `Low (${counts.low})` },
+            { id: 'out', label: `Out (${counts.out})` },
+            { id: 'no_barcode', label: `No Barcode (${counts.noBc})` },
+            ...(counts.exp > 0 ? [{ id: 'expiring', label: `Expiring (${counts.exp})` }] : []),
           ].map((t) => (
             <button
               key={t.id}
               onClick={() => setStockFilter(t.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
-                stockFilter === t.id ? 'bg-[#315762] text-white' : 'bg-[#EFEFEF] text-[#647880] hover:text-[#1B3138]'
+              className={`px-2.5 py-1.5 rounded-md text-[11px] font-semibold transition ${
+                stockFilter === t.id
+                  ? t.id === 'expiring'
+                    ? 'bg-[#B45309] text-white'
+                    : 'bg-[#1E3940] text-white'
+                  : 'bg-[#F4F6F8] text-[#5B6B73] hover:text-[#0F1F24]'
               }`}
             >
               {t.label}
@@ -204,129 +341,181 @@ export default function ProductsView({ products, onRefresh }) {
         </div>
       </div>
 
-      {/* Products Table */}
-      <div className="bg-white rounded-2xl border border-[#E2E6E8] overflow-hidden shadow-2xs">
+      {/* Clean Enterprise Inventory Table */}
+      <div className="surface-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-[#EFEFEF]/70 border-b border-[#E2E6E8] text-[#647880] uppercase text-[11px]">
-                <th className="py-3 px-4 font-bold">Item (Bilingual)</th>
-                <th className="py-3 px-4 font-bold">Category</th>
-                <th className="py-3 px-4 font-bold">Buy / Sell Rate</th>
-                <th className="py-3 px-4 font-bold">Available Stock</th>
-                <th className="py-3 px-4 font-bold text-right">Stock Action</th>
+              <tr className="bg-[#FAFBFC] border-b border-[#E4E8EC] text-[#5B6B73] uppercase text-[10px] tracking-wider">
+                <th className="py-2.5 px-4 font-semibold">Product</th>
+                <th className="py-2.5 px-3 font-semibold">Barcode</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Buy / Sell Rate</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Stock</th>
+                <th className="py-2.5 px-4 font-semibold text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EFEFEF]">
+            <tbody className="divide-y divide-[#EDF0F2]">
               {filtered.map((p) => {
                 const qty = Number(p.stock_qty);
                 const minA = Number(p.min_stock_alert);
                 const isOut = qty <= 0;
                 const isLow = !isOut && qty <= minA;
+                const activeBatches = (p.batches || []).filter((b) => Number(b.stock_qty) > 0);
 
                 return (
-                  <tr key={p.id} className="hover:bg-[#EFEFEF]/35 transition">
-                    <td className="py-3 px-4">
+                  <tr key={p.id} className="hover:bg-[#F8FAFB] transition">
+                    <td className="py-2.5 px-4">
                       <div className="flex items-center gap-2.5">
-                        <span className="text-xl">{p.emoji}</span>
-                        <div>
-                          <div className="font-bold text-[#1B3138]">{p.name_gu}</div>
-                          <div className="text-[11px] text-[#647880] flex flex-wrap items-center gap-1.5">
-                            <span>{p.name_en}</span>
-                            {p.barcode && (
-                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#ECFDF5] text-[#15803D] font-mono text-[10px] font-bold">
-                                <Barcode className="w-2.5 h-2.5" />
-                                {p.barcode}
-                              </span>
-                            )}
+                        <span className="text-lg leading-none">{p.emoji}</span>
+                        <div className="min-w-0">
+                          <div className="font-semibold text-[#0F1F24]">{p.name_gu}</div>
+                          <div className="text-[11px] text-[#5B6B73]">
+                            {p.name_en} <span className="opacity-50">·</span> {p.category}
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-[#647880]">{p.category}</td>
-                    <td className="py-3 px-4 tabular-nums">
+
+                    <td className="py-2.5 px-3">
+                      {p.barcode ? (
+                        <button
+                          type="button"
+                          onClick={() => copyBarcode(p.barcode)}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F4F6F8] border border-[#E4E8EC] font-mono text-[11px] font-medium text-[#0F1F24] hover:border-[#315762]"
+                          title="Click to copy barcode"
+                        >
+                          <Barcode className="w-3 h-3 text-[#5B6B73]" />
+                          <span>{p.barcode}</span>
+                          {copiedCode === p.barcode ? (
+                            <Check className="w-3 h-3 text-[#15803D]" />
+                          ) : (
+                            <Copy className="w-2.5 h-2.5 text-[#5B6B73]" />
+                          )}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(p)}
+                          className="text-[11px] text-[#5B6B73] hover:text-[#E9631A] underline underline-offset-2"
+                        >
+                          + Link barcode
+                        </button>
+                      )}
+                    </td>
+
+                    <td className="py-2.5 px-3 text-right tabular-nums">
                       <div>
-                        <span className="text-[#647880]">{formatINR(p.purchase_price)}</span>
-                        <span className="mx-1 text-[#647880]">→</span>
-                        <span className="font-bold text-[#1B3138]">
-                          {formatINR(p.selling_price)} / {p.base_unit.toUpperCase()}
-                        </span>
+                        <span className="text-[#5B6B73]">{formatINR(p.purchase_price)}</span>
+                        <span className="mx-1 text-[#9AA6AE]">→</span>
+                        <span className="font-bold text-[#0F1F24]">{formatINR(p.selling_price)}</span>
+                        <span className="text-[10px] text-[#5B6B73]"> /{p.base_unit}</span>
                       </div>
-                      {Array.isArray(p.batches) && p.batches.length > 1 && (
-                        <div className="mt-1 flex flex-wrap gap-1">
-                          {p.batches.map((b) => (
-                            <span
-                              key={b.id}
-                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#FDF0E8] border border-[#E9631A]/20 text-[#9A3412] text-[10px] font-bold"
-                              title={`Buy: ${formatINR(b.purchase_price)}${b.expiry_date ? ` · Exp: ${b.expiry_date}` : ''}`}
-                            >
-                              <Layers className="w-2.5 h-2.5" />
-                              {b.batch_label}: {formatINR(b.selling_price)} ({b.stock_qty})
-                            </span>
-                          ))}
+                      {activeBatches.length > 0 && (activeBatches.length > 1 || activeBatches[0].expiry_date) && (
+                        <div className="mt-1 flex flex-wrap justify-end gap-1">
+                          {activeBatches.map((b) => {
+                            const expiring = isBatchExpiringSoon(b);
+                            return (
+                              <span
+                                key={b.id}
+                                className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
+                                  expiring
+                                    ? 'bg-[#FFFBEB] border-[#FCD34D] text-[#92400E]'
+                                    : 'bg-[#F4F6F8] border-[#E4E8EC] text-[#315762]'
+                                }`}
+                              >
+                                <Layers className="w-2.5 h-2.5" />
+                                {b.batch_label}: {formatINR(b.selling_price)} ({b.stock_qty})
+                                {b.expiry_date && (
+                                  <span className="ml-0.5 inline-flex items-center gap-0.5">
+                                    <CalendarDays className="w-2.5 h-2.5" />
+                                    {b.expiry_date}
+                                  </span>
+                                )}
+                              </span>
+                            );
+                          })}
                         </div>
                       )}
                     </td>
-                    <td className="py-3 px-4">
+
+                    <td className="py-2.5 px-3 text-right tabular-nums">
                       <span
-                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums ${
+                        className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold ${
                           isOut
-                            ? 'bg-[#FEF2F2] text-[#DC2626]'
+                            ? 'bg-[#FEF2F2] text-[#B91C1C]'
                             : isLow
-                            ? 'bg-[#FFFBEB] text-[#D97706]'
-                            : 'bg-[#ECFDF5] text-[#15803D]'
+                            ? 'bg-[#FFFBEB] text-[#B45309]'
+                            : 'bg-[#F0FDF4] text-[#15803D]'
                         }`}
                       >
                         {formatStock(p.stock_qty, p.base_unit)}
-                        {isOut ? ' · Out' : isLow ? ' · Low' : ''}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-right">
-                      <button
-                        onClick={() => openStockIn(p)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#315762] hover:bg-[#24424B] text-white text-[11px] font-semibold transition"
-                      >
-                        <PackagePlus className="w-3.5 h-3.5" />
-                        <span>+ Stock In</span>
-                      </button>
+
+                    <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(p)}
+                          className="p-1.5 rounded-md border border-[#E4E8EC] bg-white hover:border-[#315762] text-[#5B6B73] hover:text-[#0F1F24] transition"
+                          title="Edit product & barcode"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openStockIn(p)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#1E3940] hover:bg-[#162C31] text-white text-[11px] font-semibold transition"
+                        >
+                          <PackagePlus className="w-3.5 h-3.5" />
+                          <span>Stock In</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
               })}
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="py-10 text-center text-xs text-[#5B6B73]">
+                    No products match this filter.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* Modal: Add New Item */}
+      {/* Modal: Add New Product */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
           <form
             onSubmit={handleAddProduct}
-            className="bg-white rounded-2xl max-w-md w-full border border-[#E2E6E8] shadow-2xl overflow-hidden"
+            className="bg-white rounded-xl max-w-md w-full border border-[#E4E8EC] shadow-xl overflow-hidden"
           >
-            <div className="bg-[#315762] text-white px-5 py-3.5 flex items-center justify-between">
-              <h3 className="text-sm font-bold">Add New Grocery Item</h3>
+            <div className="px-4 py-3 border-b border-[#E4E8EC] bg-[#FAFBFC] flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[#0F1F24]">Add Product</h3>
               <button
                 type="button"
                 onClick={() => {
                   setAddScanActive(false);
                   setShowAddModal(false);
                 }}
-                className="text-white/75 hover:text-white"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4 text-[#5B6B73]" />
               </button>
             </div>
-            <div className="p-5 space-y-3 text-xs max-h-[82vh] overflow-y-auto">
-              {error && <div className="p-2.5 rounded-lg bg-[#FEF2F2] text-[#DC2626] font-semibold">{error}</div>}
+            <div className="p-4 space-y-3 text-xs max-h-[82vh] overflow-y-auto">
+              {error && <div className="p-2.5 rounded-lg bg-[#FEF2F2] text-[#B91C1C] font-medium">{error}</div>}
+
               <div>
                 <div className="flex items-center justify-between">
-                  <label className="font-semibold text-[#647880]">Barcode (Optional · for Scan Billing)</label>
+                  <label className="font-medium text-[#5B6B73]">Barcode (Optional)</label>
                   <button
                     type="button"
                     onClick={() => setAddScanActive((v) => !v)}
-                    className="text-[11px] font-bold text-[#E9631A] inline-flex items-center gap-1 hover:underline"
+                    className="text-[11px] font-semibold text-[#E9631A] inline-flex items-center gap-1 hover:underline"
                   >
                     <ScanBarcode className="w-3.5 h-3.5" />
                     <span>{addScanActive ? 'Hide Camera' : 'Scan Barcode'}</span>
@@ -335,69 +524,75 @@ export default function ProductsView({ products, onRefresh }) {
                 <input
                   value={form.barcode}
                   onChange={(e) => setForm({ ...form, barcode: e.target.value })}
-                  placeholder="Scan or type e.g. 8901030895210"
-                  className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2 font-mono font-semibold"
+                  placeholder="Scan or type e.g. 8901058852424"
+                  className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-3 py-2 font-mono font-semibold"
                 />
+                {addOffLoading && (
+                  <div className="mt-1.5 text-[11px] text-[#1E40AF] font-medium">
+                    Checking Open Food Facts for product name...
+                  </div>
+                )}
+                {!addOffLoading && addOffNote && (
+                  <div className="mt-1.5 text-[11px] text-[#166534] bg-[#F0FDF4] border border-[#BBF7D0] px-2 py-1 rounded">
+                    {addOffNote}
+                  </div>
+                )}
                 {addScanActive && (
                   <div className="mt-2">
-                    <BarcodeCameraScanner
-                      active={addScanActive}
-                      singleShot={true}
-                      compact={true}
-                      onActiveChange={setAddScanActive}
-                      onScan={(code) => {
-                        setForm((prev) => ({ ...prev, barcode: code }));
-                        playScanFeedback('success', true);
-                      }}
-                    />
+                    <Suspense fallback={<div className="py-6 text-center text-[11px] text-[#5B6B73]">Loading scanner...</div>}>
+                      <BarcodeCameraScanner
+                        active={addScanActive}
+                        singleShot={true}
+                        compact={true}
+                        onActiveChange={setAddScanActive}
+                        onScan={handleBarcodeLookupForAdd}
+                      />
+                    </Suspense>
                   </div>
                 )}
               </div>
-              <div className="grid grid-cols-2 gap-3">
+
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="font-semibold text-[#647880]">Gujarati Name *</label>
+                  <label className="font-medium text-[#5B6B73]">Gujarati Name</label>
                   <input
-                    required
                     value={form.name_gu}
                     onChange={(e) => setForm({ ...form, name_gu: e.target.value })}
                     placeholder="દા.ત. સિંગદાણા"
-                    className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2"
+                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
                   />
                 </div>
                 <div>
-                  <label className="font-semibold text-[#647880]">English Name *</label>
+                  <label className="font-medium text-[#5B6B73]">English Name *</label>
                   <input
                     required
                     value={form.name_en}
                     onChange={(e) => setForm({ ...form, name_en: e.target.value })}
                     placeholder="e.g. Peanuts"
-                    className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2"
+                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="font-semibold text-[#647880]">Category</label>
+                  <label className="font-medium text-[#5B6B73]">Category</label>
                   <select
                     value={form.category}
                     onChange={(e) => setForm({ ...form, category: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2 bg-white"
+                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2 bg-white"
                   >
-                    <option>Grains & Dal</option>
-                    <option>Oil & Ghee</option>
-                    <option>Spices & Staples</option>
-                    <option>Dry Fruits</option>
-                    <option>Sweets & Snacks</option>
-                    <option>Dairy & Daily</option>
+                    {CATEGORIES.map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
                   </select>
                 </div>
                 <div>
-                  <label className="font-semibold text-[#647880]">Base Unit</label>
+                  <label className="font-medium text-[#5B6B73]">Base Unit</label>
                   <select
                     value={form.base_unit}
                     onChange={(e) => setForm({ ...form, base_unit: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2 bg-white"
+                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2 bg-white"
                   >
                     <option value="kg">KG (supports Gram)</option>
                     <option value="litre">Litre (supports ML)</option>
@@ -407,165 +602,308 @@ export default function ProductsView({ products, onRefresh }) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="font-semibold text-[#647880]">Purchase Price (₹)</label>
+                  <label className="font-medium text-[#5B6B73]">Purchase Price (₹)</label>
                   <input
                     type="number"
                     step="0.01"
                     required
                     value={form.purchase_price}
                     onChange={(e) => setForm({ ...form, purchase_price: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2"
+                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
                   />
                 </div>
                 <div>
-                  <label className="font-semibold text-[#647880]">Selling Price (₹) *</label>
+                  <label className="font-medium text-[#5B6B73]">Selling Price / MRP (₹) *</label>
                   <input
                     type="number"
                     step="0.01"
                     required
                     value={form.selling_price}
                     onChange={(e) => setForm({ ...form, selling_price: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2"
+                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2 font-semibold"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="font-semibold text-[#647880]">Opening Stock ({form.base_unit})</label>
+                  <label className="font-medium text-[#5B6B73]">Opening Stock ({form.base_unit})</label>
                   <input
                     type="number"
                     step="0.01"
                     required
                     value={form.stock_qty}
                     onChange={(e) => setForm({ ...form, stock_qty: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2"
+                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
                   />
                 </div>
                 <div>
-                  <label className="font-semibold text-[#647880]">Low Stock Alert</label>
+                  <label className="font-medium text-[#5B6B73]">Low Stock Alert</label>
                   <input
                     type="number"
                     step="0.1"
                     value={form.min_stock_alert}
                     onChange={(e) => setForm({ ...form, min_stock_alert: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2"
+                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="font-semibold text-[#647880]">Icon</label>
-                <div className="flex flex-wrap gap-1.5 mt-1">
-                  {EMOJIS.map((em) => (
-                    <button
-                      type="button"
-                      key={em}
-                      onClick={() => setForm({ ...form, emoji: em })}
-                      className={`w-8 h-8 rounded-lg border text-base ${
-                        form.emoji === em ? 'border-[#E9631A] bg-[#FDF0E8]' : 'border-[#E2E6E8]'
-                      }`}
-                    >
-                      {em}
-                    </button>
-                  ))}
-                </div>
+              <div className="flex flex-wrap gap-1.5">
+                {EMOJIS.map((em) => (
+                  <button
+                    type="button"
+                    key={em}
+                    onClick={() => setForm({ ...form, emoji: em })}
+                    className={`w-7 h-7 rounded-md border text-sm ${
+                      form.emoji === em ? 'border-[#E9631A] bg-[#FFF8F4]' : 'border-[#E4E8EC]'
+                    }`}
+                  >
+                    {em}
+                  </button>
+                ))}
               </div>
 
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full py-2.5 rounded-xl bg-[#E9631A] hover:bg-[#D35412] text-white font-bold shadow-sm transition"
+                className="w-full py-2.5 rounded-lg bg-[#E9631A] hover:bg-[#D35412] text-white font-semibold transition"
               >
-                {saving ? 'Saving...' : 'Save Item'}
+                {saving ? 'Saving...' : 'Save Product'}
               </button>
             </div>
           </form>
         </div>
       )}
 
-      {/* Modal: Stock In */}
-      {stockInTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4">
+      {/* Modal: Edit Product & Barcode */}
+      {editTarget && editForm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
           <form
-            onSubmit={handleStockIn}
-            className="bg-white rounded-2xl max-w-sm w-full border border-[#E2E6E8] shadow-2xl overflow-hidden"
+            onSubmit={handleSaveEdit}
+            className="bg-white rounded-xl max-w-md w-full border border-[#E4E8EC] shadow-xl overflow-hidden"
           >
-            <div className="bg-[#315762] text-white px-5 py-3.5 flex items-center justify-between">
-              <div>
-                <div className="text-[11px] text-white/75">Add New Stock (Stock In)</div>
-                <div className="text-sm font-bold">
-                  {stockInTarget.emoji} {stockInTarget.name_gu} ({stockInTarget.name_en})
-                </div>
-              </div>
-              <button type="button" onClick={() => setStockInTarget(null)} className="text-white/75 hover:text-white">
-                <X className="w-4 h-4" />
+            <div className="px-4 py-3 border-b border-[#E4E8EC] bg-[#FAFBFC] flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[#0F1F24]">Edit Product</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditScanActive(false);
+                  setEditTarget(null);
+                  setEditForm(null);
+                }}
+              >
+                <X className="w-4 h-4 text-[#5B6B73]" />
               </button>
             </div>
-            <div className="p-5 space-y-3 text-xs">
-              {error && <div className="p-2.5 rounded-lg bg-[#FEF2F2] text-[#DC2626] font-semibold">{error}</div>}
-              <div className="p-2.5 rounded-xl bg-[#EFEFEF] text-[#315762] flex items-center justify-between gap-2">
-                <span>
-                  Current Stock: <strong>{formatStock(stockInTarget.stock_qty, stockInTarget.base_unit)}</strong>
-                </span>
-                <span className="font-bold">MRP: {formatINR(stockInTarget.selling_price)}</span>
-              </div>
+            <div className="p-4 space-y-3 text-xs max-h-[82vh] overflow-y-auto">
+              {error && <div className="p-2.5 rounded-lg bg-[#FEF2F2] text-[#B91C1C] font-medium">{error}</div>}
 
-              {/* Price Mode Toggle: Same Price vs New Price / New Batch */}
-              <div className="space-y-1.5">
-                <label className="font-semibold text-[#647880]">Price for this new stock?</label>
-                <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#EFEFEF] rounded-xl">
+              <div>
+                <div className="flex items-center justify-between">
+                  <label className="font-medium text-[#5B6B73]">Barcode (blank to unlink)</label>
                   <button
                     type="button"
-                    onClick={() => setStockInForm((prev) => ({ ...prev, price_mode: 'same' }))}
-                    className={`py-2 px-2 rounded-lg text-[11px] font-bold transition ${
-                      stockInForm.price_mode === 'same'
-                        ? 'bg-white text-[#315762] shadow-2xs'
-                        : 'text-[#647880]'
-                    }`}
+                    onClick={() => setEditScanActive((v) => !v)}
+                    className="text-[11px] font-semibold text-[#E9631A] inline-flex items-center gap-1 hover:underline"
                   >
-                    Same Price ({formatINR(stockInTarget.selling_price)})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStockInForm((prev) => ({ ...prev, price_mode: 'new_batch' }))}
-                    className={`py-2 px-2 rounded-lg text-[11px] font-bold transition inline-flex items-center justify-center gap-1 ${
-                      stockInForm.price_mode === 'new_batch'
-                        ? 'bg-[#E9631A] text-white shadow-2xs'
-                        : 'text-[#647880]'
-                    }`}
-                  >
-                    <Layers className="w-3 h-3" />
-                    <span>New Price / Batch</span>
+                    <ScanBarcode className="w-3.5 h-3.5" />
+                    <span>{editScanActive ? 'Hide Camera' : 'Scan Barcode'}</span>
                   </button>
                 </div>
-                {stockInForm.price_mode === 'new_batch' && (
-                  <div className="p-2 rounded-lg bg-[#FDF0E8] border border-[#E9631A]/20 text-[10px] text-[#9A3412] font-semibold">
-                    Old stock ({formatINR(stockInTarget.selling_price)}) stays safe! Scan/POS will ask which MRP batch to pick until old batch finishes.
+                <input
+                  value={editForm.barcode}
+                  onChange={(e) => setEditForm({ ...editForm, barcode: e.target.value })}
+                  placeholder="Scan or type barcode"
+                  className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-3 py-2 font-mono font-semibold"
+                />
+                {editOffNote && (
+                  <div className="mt-1.5 text-[11px] text-[#5B6B73]">{editOffNote}</div>
+                )}
+                {editScanActive && (
+                  <div className="mt-2">
+                    <Suspense fallback={<div className="py-6 text-center text-[11px] text-[#5B6B73]">Loading scanner...</div>}>
+                      <BarcodeCameraScanner
+                        active={editScanActive}
+                        singleShot={true}
+                        compact={true}
+                        onActiveChange={setEditScanActive}
+                        onScan={async (code) => {
+                          setEditForm((prev) => ({ ...prev, barcode: code }));
+                          playScanFeedback('success', true);
+                          const sug = await lookupOpenFoodFacts(code);
+                          if (sug) setEditOffNote(`Open Food Facts match: ${sug.name_en}`);
+                        }}
+                      />
+                    </Suspense>
                   </div>
                 )}
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="font-semibold text-[#647880]">Quantity Added *</label>
+                  <label className="font-medium text-[#5B6B73]">Gujarati Name *</label>
+                  <input
+                    required
+                    value={editForm.name_gu}
+                    onChange={(e) => setEditForm({ ...editForm, name_gu: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="font-medium text-[#5B6B73]">English Name *</label>
+                  <input
+                    required
+                    value={editForm.name_en}
+                    onChange={(e) => setEditForm({ ...editForm, name_en: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="font-medium text-[#5B6B73]">Category</label>
+                  <select
+                    value={editForm.category}
+                    onChange={(e) => setEditForm({ ...editForm, category: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2 bg-white"
+                  >
+                    {CATEGORIES.map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="font-medium text-[#5B6B73]">Low Stock Alert</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={editForm.min_stock_alert}
+                    onChange={(e) => setEditForm({ ...editForm, min_stock_alert: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="font-medium text-[#5B6B73]">Purchase Price (₹)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={editForm.purchase_price}
+                    onChange={(e) => setEditForm({ ...editForm, purchase_price: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="font-medium text-[#5B6B73]">Selling Price (₹) *</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    required
+                    value={editForm.selling_price}
+                    onChange={(e) => setEditForm({ ...editForm, selling_price: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2 font-semibold"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={saving}
+                className="w-full py-2.5 rounded-lg bg-[#1E3940] hover:bg-[#162C31] text-white font-semibold transition"
+              >
+                {saving ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Modal: Stock In (Same Price vs New Price / New Batch) */}
+      {stockInTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+          <form
+            onSubmit={handleStockIn}
+            className="bg-white rounded-xl max-w-sm w-full border border-[#E4E8EC] shadow-xl overflow-hidden"
+          >
+            <div className="px-4 py-3 border-b border-[#E4E8EC] bg-[#FAFBFC] flex items-center justify-between">
+              <div>
+                <div className="text-[10px] font-semibold text-[#5B6B73] uppercase tracking-wider">Stock In</div>
+                <div className="text-sm font-bold text-[#0F1F24]">
+                  {stockInTarget.emoji} {stockInTarget.name_gu} ({stockInTarget.name_en})
+                </div>
+              </div>
+              <button type="button" onClick={() => setStockInTarget(null)}>
+                <X className="w-4 h-4 text-[#5B6B73]" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3 text-xs">
+              {error && <div className="p-2.5 rounded-lg bg-[#FEF2F2] text-[#B91C1C] font-medium">{error}</div>}
+              <div className="p-2.5 rounded-lg bg-[#F4F6F8] text-[#0F1F24] flex items-center justify-between">
+                <span>
+                  Stock: <strong>{formatStock(stockInTarget.stock_qty, stockInTarget.base_unit)}</strong>
+                </span>
+                <span className="font-semibold">MRP: {formatINR(stockInTarget.selling_price)}</span>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="font-medium text-[#5B6B73]">Price for this new stock</label>
+                <div className="grid grid-cols-2 gap-1 p-1 bg-[#F4F6F8] rounded-lg border border-[#E4E8EC]">
+                  <button
+                    type="button"
+                    onClick={() => setStockInForm((prev) => ({ ...prev, price_mode: 'same' }))}
+                    className={`py-1.5 px-2 rounded-md text-[11px] font-semibold transition ${
+                      stockInForm.price_mode === 'same'
+                        ? 'bg-white text-[#0F1F24] shadow-2xs'
+                        : 'text-[#5B6B73]'
+                    }`}
+                  >
+                    Same ({formatINR(stockInTarget.selling_price)})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStockInForm((prev) => ({ ...prev, price_mode: 'new_batch' }))}
+                    className={`py-1.5 px-2 rounded-md text-[11px] font-semibold transition inline-flex items-center justify-center gap-1 ${
+                      stockInForm.price_mode === 'new_batch'
+                        ? 'bg-[#E9631A] text-white'
+                        : 'text-[#5B6B73]'
+                    }`}
+                  >
+                    <Layers className="w-3 h-3" /> New Batch
+                  </button>
+                </div>
+                {stockInForm.price_mode === 'new_batch' && (
+                  <div className="p-2 rounded-lg bg-[#FFF8F4] border border-[#FED7AA] text-[10px] text-[#9A3412] font-medium">
+                    Existing batch ({formatINR(stockInTarget.selling_price)}) stays unchanged. Billing prompts for MRP until old batch sells out.
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="font-medium text-[#5B6B73]">Qty Added *</label>
                   <input
                     type="number"
                     step="0.01"
                     required
                     value={stockInForm.qty}
                     onChange={(e) => setStockInForm({ ...stockInForm, qty: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2"
+                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
                   />
                 </div>
                 <div>
-                  <label className="font-semibold text-[#647880]">Unit</label>
+                  <label className="font-medium text-[#5B6B73]">Unit</label>
                   <select
                     value={stockInForm.unit}
                     onChange={(e) => setStockInForm({ ...stockInForm, unit: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2 bg-white"
+                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2 bg-white"
                   >
                     {(UNIT_OPTIONS[stockInTarget.base_unit] || []).map((u) => (
                       <option key={u.value} value={u.value}>
@@ -579,7 +917,7 @@ export default function ProductsView({ products, onRefresh }) {
               {stockInForm.price_mode === 'new_batch' ? (
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="font-semibold text-[#647880]">New Purchase (₹)</label>
+                    <label className="font-medium text-[#5B6B73]">New Buy (₹)</label>
                     <input
                       type="number"
                       step="0.01"
@@ -587,11 +925,11 @@ export default function ProductsView({ products, onRefresh }) {
                       required
                       value={stockInForm.purchase_price}
                       onChange={(e) => setStockInForm({ ...stockInForm, purchase_price: e.target.value })}
-                      className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2"
+                      className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
                     />
                   </div>
                   <div>
-                    <label className="font-semibold text-[#E9631A]">New MRP / Sell (₹) *</label>
+                    <label className="font-medium text-[#E9631A]">New MRP / Sell (₹) *</label>
                     <input
                       type="number"
                       step="0.01"
@@ -599,58 +937,59 @@ export default function ProductsView({ products, onRefresh }) {
                       required
                       value={stockInForm.selling_price}
                       onChange={(e) => setStockInForm({ ...stockInForm, selling_price: e.target.value })}
-                      className="mt-1 w-full rounded-xl border border-[#E9631A]/50 px-3 py-2 font-bold"
+                      className="mt-1 w-full rounded-lg border border-[#E9631A]/50 px-2.5 py-2 font-semibold"
                     />
                   </div>
                   <div>
-                    <label className="font-semibold text-[#647880]">Expiry Date (Optional)</label>
+                    <label className="font-medium text-[#5B6B73]">Expiry (Optional)</label>
                     <input
                       type="date"
                       value={stockInForm.expiry_date}
                       onChange={(e) => setStockInForm({ ...stockInForm, expiry_date: e.target.value })}
-                      className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2"
+                      className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
                     />
                   </div>
                   <div>
-                    <label className="font-semibold text-[#647880]">Batch Label (Optional)</label>
+                    <label className="font-medium text-[#5B6B73]">Label (Optional)</label>
                     <input
                       value={stockInForm.batch_label}
                       onChange={(e) => setStockInForm({ ...stockInForm, batch_label: e.target.value })}
-                      placeholder="Auto (e.g. B2)"
-                      className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2"
+                      placeholder="Auto (B2)"
+                      className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
                     />
                   </div>
                 </div>
               ) : (
                 <div>
-                  <label className="font-semibold text-[#647880]">Purchase Rate (₹ / {stockInTarget.base_unit})</label>
+                  <label className="font-medium text-[#5B6B73]">Purchase Rate (₹ / {stockInTarget.base_unit})</label>
                   <input
                     type="number"
                     step="0.01"
                     value={stockInForm.purchase_price}
                     onChange={(e) => setStockInForm({ ...stockInForm, purchase_price: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2"
+                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
                   />
                 </div>
               )}
 
               <div>
-                <label className="font-semibold text-[#647880]">Note</label>
+                <label className="font-medium text-[#5B6B73]">Note</label>
                 <input
                   value={stockInForm.note}
                   onChange={(e) => setStockInForm({ ...stockInForm, note: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2"
+                  className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
                 />
               </div>
+
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full py-2.5 rounded-xl bg-[#E9631A] hover:bg-[#D35412] text-white font-bold transition"
+                className="w-full py-2.5 rounded-lg bg-[#E9631A] hover:bg-[#D35412] text-white font-semibold transition"
               >
                 {saving
                   ? 'Updating...'
                   : stockInForm.price_mode === 'new_batch'
-                  ? 'Save New Batch Stock'
+                  ? 'Save New Batch'
                   : 'Confirm Stock In'}
               </button>
             </div>

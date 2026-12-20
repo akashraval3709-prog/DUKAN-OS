@@ -3,14 +3,33 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    font-family: 'Plus Jakarta Sans', 'Noto Sans Gujarati', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
   body {
-    background-color: #EFEFEF;
-    color: #1B3138;
+    background-color: #F4F6F8;
+    color: #0F1F24;
+  }
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid rgba(233, 99, 26, 0.35);
+    outline-offset: 1px;
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.surface-card {
+  background-color: #ffffff;
+  border: 1px solid #E4E8EC;
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px rgba(15, 31, 36, 0.04);
 }
 
 /* Custom thin scrollbar for POS & tables */

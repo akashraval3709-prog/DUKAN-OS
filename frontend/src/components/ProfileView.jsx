@@ -69,9 +69,10 @@ export default function ProfileView({ shop, health, products = [], customers = [
   const handleExportInventory = () => {
     downloadCsv(
       'DukaanOS-Inventory.csv',
-      ['ID', 'Gujarati Name', 'English Name', 'Category', 'Unit', 'Buy Price', 'Sell Price', 'Stock Qty', 'Min Alert'],
+      ['ID', 'Barcode', 'Gujarati Name', 'English Name', 'Category', 'Unit', 'Buy Price', 'Sell Price', 'Stock Qty', 'Min Alert', 'Active Batches'],
       products.map((p) => [
         p.id,
+        p.barcode || '',
         p.name_gu,
         p.name_en,
         p.category,
@@ -80,6 +81,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
         p.selling_price,
         p.stock_qty,
         p.min_stock_alert,
+        (p.batches || []).map((b) => `${b.batch_label}: Rs.${b.selling_price} (${b.stock_qty})${b.expiry_date ? ` Exp ${b.expiry_date}` : ''}`).join(' | '),
       ])
     );
   };
