@@ -386,8 +386,8 @@ function OwnerAdminApp() {
       )}
 
       {/* Main Content Area */}
-      <main className="flex-1 lg:pl-60 pb-20 lg:pb-8">
-        <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-4">
+      <main className="flex-1 lg:pl-60 pb-24 lg:pb-8">
+        <div className="max-w-7xl mx-auto px-3 py-3.5 sm:p-6 space-y-4">
           {syncing && !initialLoading && (
             <div className="fixed bottom-16 lg:bottom-4 right-4 z-40 bg-[#315762] text-white text-[11px] font-semibold px-3 py-1.5 rounded-full shadow-md flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-[#E9631A] animate-pulse" />

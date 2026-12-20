@@ -56,17 +56,17 @@ export default function DashboardView({ data, onNavigate, onOpenExpenses }) {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
           <button
             onClick={() => onNavigate('pos-scan')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E3940] hover:bg-[#162C31] text-white text-xs font-semibold transition"
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-lg bg-[#1E3940] hover:bg-[#162C31] text-white text-xs font-semibold transition"
           >
             <ScanBarcode className="w-3.5 h-3.5 text-[#FDBA74]" />
             <span>Scan Bill</span>
           </button>
           <button
             onClick={() => onNavigate('pos')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E9631A] hover:bg-[#D35412] text-white text-xs font-semibold transition"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-lg bg-[#E9631A] hover:bg-[#D35412] text-white text-xs font-semibold transition"
           >
             <ShoppingBag className="w-3.5 h-3.5" />
             <span>New Bill</span>
@@ -105,46 +105,48 @@ export default function DashboardView({ data, onNavigate, onOpenExpenses }) {
         </div>
       )}
 
-      {/* Top 4 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      {/* Top KPI Grid: 2×2 compact on Phone, 4-col row on Laptop */}
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         {/* Card 1: Today's Sales */}
-        <div className="bg-white rounded-2xl p-4 border border-[#E2E6E8] shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#647880]">Today's Sales (આજનું વેચાણ)</span>
-            <span className="w-8 h-8 rounded-xl bg-[#ECFDF5] text-[#15803D] flex items-center justify-center">
-              <TrendingUp className="w-4 h-4" />
+        <div className="surface-card p-3.5 sm:p-4">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] sm:text-xs font-semibold text-[#5B6B73] truncate">Today's Sales</span>
+            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#F0FDF4] text-[#15803D] flex items-center justify-center shrink-0">
+              <TrendingUp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </span>
           </div>
-          <div className="text-2xl font-extrabold text-[#1B3138] tabular-nums mt-2">
+          <div className="text-lg sm:text-2xl font-extrabold text-[#0F1F24] tabular-nums mt-1.5 sm:mt-2 truncate">
             {formatINR(data.today_sales)}
           </div>
-          <div className="mt-2 flex items-center justify-between text-[11px]">
-            <span className="px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#15803D] font-semibold">
-              {data.month_bills_count} bills this month
+          <div className="mt-1.5 sm:mt-2 flex items-center justify-between text-[10px] sm:text-[11px]">
+            <span className="px-1.5 sm:px-2 py-0.5 rounded bg-[#F0FDF4] text-[#15803D] font-semibold">
+              {data.month_bills_count} bills
             </span>
-            <button onClick={() => onNavigate('analytics')} className="text-[#315762] font-semibold hover:underline">
+            <button onClick={() => onNavigate('analytics')} className="hidden sm:inline text-[#315762] font-semibold hover:underline">
               Reports →
             </button>
           </div>
         </div>
 
         {/* Card 2: Customers Breakdown */}
-        <div className="bg-white rounded-2xl p-4 border border-[#E2E6E8] shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#647880]">Customers (ગ્રાહકો)</span>
-            <span className="w-8 h-8 rounded-xl bg-[#EFEFEF] text-[#315762] flex items-center justify-center">
-              <Users className="w-4 h-4" />
+        <div className="surface-card p-3.5 sm:p-4">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] sm:text-xs font-semibold text-[#5B6B73] truncate">Customers</span>
+            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#F4F6F8] text-[#315762] flex items-center justify-center shrink-0">
+              <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </span>
           </div>
-          <div className="text-2xl font-extrabold text-[#1B3138] tabular-nums mt-2">{data.customers.total}</div>
-          <div className="mt-2 flex items-center gap-1.5 flex-wrap text-[11px]">
-            <span className="px-2 py-0.5 rounded-full bg-[#EFEFEF] text-[#315762] font-semibold">
+          <div className="text-lg sm:text-2xl font-extrabold text-[#0F1F24] tabular-nums mt-1.5 sm:mt-2">
+            {data.customers.total}
+          </div>
+          <div className="mt-1.5 sm:mt-2 flex items-center gap-1 flex-wrap text-[10px] sm:text-[11px]">
+            <span className="px-1.5 py-0.5 rounded bg-[#F4F6F8] text-[#315762] font-semibold">
               Old: {data.customers.old}
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#15803D] font-semibold">
-              Regular: {data.customers.regular}
+            <span className="px-1.5 py-0.5 rounded bg-[#F0FDF4] text-[#15803D] font-semibold">
+              Reg: {data.customers.regular}
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-[#FDF0E8] text-[#E9631A] font-semibold">
+            <span className="hidden sm:inline px-1.5 py-0.5 rounded bg-[#FFF8F4] text-[#E9631A] font-semibold">
               New: {data.customers.new}
             </span>
           </div>
@@ -153,23 +155,23 @@ export default function DashboardView({ data, onNavigate, onOpenExpenses }) {
         {/* Card 3: Clickable Total Udhar Card */}
         <button
           onClick={() => onNavigate('udhar')}
-          className="text-left bg-white hover:border-[#E9631A] rounded-2xl p-4 border border-[#E2E6E8] shadow-2xs transition group"
+          className="text-left surface-card hover:border-[#E9631A] p-3.5 sm:p-4 transition group"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#647880]">Total Udhar (બાકી ઉધાર)</span>
-            <span className="w-8 h-8 rounded-xl bg-[#FFFBEB] text-[#D97706] flex items-center justify-center">
-              <Wallet className="w-4 h-4" />
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] sm:text-xs font-semibold text-[#5B6B73] truncate">Total Udhar</span>
+            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#FFFBEB] text-[#B45309] flex items-center justify-center shrink-0">
+              <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </span>
           </div>
-          <div className="text-2xl font-extrabold text-[#D97706] tabular-nums mt-2">
+          <div className="text-lg sm:text-2xl font-extrabold text-[#B45309] tabular-nums mt-1.5 sm:mt-2 truncate">
             {formatINR(data.udhar.total_pending)}
           </div>
-          <div className="mt-2 flex items-center justify-between text-[11px]">
-            <span className="px-2 py-0.5 rounded-full bg-[#FFFBEB] text-[#D97706] font-semibold">
-              {data.udhar.pending_customers} customers pending
+          <div className="mt-1.5 sm:mt-2 flex items-center justify-between text-[10px] sm:text-[11px]">
+            <span className="px-1.5 sm:px-2 py-0.5 rounded bg-[#FFFBEB] text-[#B45309] font-semibold">
+              {data.udhar.pending_customers} due
             </span>
-            <span className="inline-flex items-center gap-1 font-bold text-[#E9631A] group-hover:translate-x-0.5 transition">
-              Open List <ArrowRight className="w-3 h-3" />
+            <span className="hidden sm:inline-flex items-center gap-1 font-semibold text-[#E9631A] group-hover:translate-x-0.5 transition">
+              Open <ArrowRight className="w-3 h-3" />
             </span>
           </div>
         </button>
@@ -177,23 +179,23 @@ export default function DashboardView({ data, onNavigate, onOpenExpenses }) {
         {/* Card 4: Stock Alerts */}
         <button
           onClick={() => onNavigate('products')}
-          className="text-left bg-white hover:border-[#315762] rounded-2xl p-4 border border-[#E2E6E8] shadow-2xs transition group"
+          className="text-left surface-card hover:border-[#315762] p-3.5 sm:p-4 transition group"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#647880]">Stock Alerts (સ્ટોક એલર્ટ)</span>
-            <span className="w-8 h-8 rounded-xl bg-[#FEF2F2] text-[#DC2626] flex items-center justify-center">
-              <AlertTriangle className="w-4 h-4" />
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] sm:text-xs font-semibold text-[#5B6B73] truncate">Stock Alerts</span>
+            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#FEF2F2] text-[#B91C1C] flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </span>
           </div>
-          <div className="text-2xl font-extrabold text-[#DC2626] tabular-nums mt-2">
-            {data.stock_alerts.total_alerts} Items
+          <div className="text-lg sm:text-2xl font-extrabold text-[#B91C1C] tabular-nums mt-1.5 sm:mt-2">
+            {data.stock_alerts.total_alerts}
           </div>
-          <div className="mt-2 flex items-center justify-between text-[11px]">
-            <span className="text-[#647880]">
-              Out: <strong className="text-[#DC2626]">{data.stock_alerts.out_of_stock.length}</strong> · Low:{' '}
-              <strong className="text-[#D97706]">{data.stock_alerts.low_stock.length}</strong>
+          <div className="mt-1.5 sm:mt-2 flex items-center justify-between text-[10px] sm:text-[11px]">
+            <span className="text-[#5B6B73]">
+              Out: <strong className="text-[#B91C1C]">{data.stock_alerts.out_of_stock.length}</strong> · Low:{' '}
+              <strong className="text-[#B45309]">{data.stock_alerts.low_stock.length}</strong>
             </span>
-            <span className="font-bold text-[#315762] group-hover:underline">Manage →</span>
+            <span className="hidden sm:inline font-semibold text-[#315762] group-hover:underline">Manage →</span>
           </div>
         </button>
       </div>
@@ -201,11 +203,11 @@ export default function DashboardView({ data, onNavigate, onOpenExpenses }) {
       {/* Middle Bento Grid: Circular Profit & Loss Ring + Home Orders with Photos */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Round Profit & Loss Ring */}
-        <div className="lg:col-span-5 bg-white rounded-2xl p-5 border border-[#E2E6E8] shadow-2xs flex flex-col justify-between">
+        <div className="lg:col-span-5 surface-card p-4 sm:p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-bold text-[#1B3138]">Monthly Profit & Loss</h2>
-              <p className="text-[11px] text-[#647880]">માસિક નફો અને ખર્ચ (Round View)</p>
+              <h2 className="text-sm font-bold text-[#0F1F24]">Monthly Profit &amp; Loss</h2>
+              <p className="text-[11px] text-[#5B6B73]">માસિક નફો અને ખર્ચ</p>
             </div>
             <span
               className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
@@ -216,9 +218,9 @@ export default function DashboardView({ data, onNavigate, onOpenExpenses }) {
             </span>
           </div>
 
-          <div className="my-4 flex flex-col sm:flex-row items-center gap-6 justify-center">
-            <div className="relative w-40 h-40 shrink-0 flex items-center justify-center">
-              <svg className="w-40 h-40 -rotate-90" viewBox="0 0 132 132">
+          <div className="my-4 flex flex-col sm:flex-row items-center gap-4 sm:gap-6 justify-center">
+            <div className="relative w-36 h-36 sm:w-40 sm:h-40 shrink-0 flex items-center justify-center">
+              <svg className="w-full h-full -rotate-90" viewBox="0 0 132 132">
                 <circle cx="66" cy="66" r="52" fill="none" stroke="#EFEFEF" strokeWidth="14" />
                 <circle
                   cx="66"
@@ -291,7 +293,7 @@ export default function DashboardView({ data, onNavigate, onOpenExpenses }) {
         </div>
 
         {/* Right: Incoming Home Orders with Customer Photos */}
-        <div className="lg:col-span-7 bg-white rounded-2xl p-5 border border-[#E2E6E8] shadow-2xs flex flex-col justify-between space-y-4">
+        <div className="lg:col-span-7 surface-card p-4 sm:p-5 flex flex-col justify-between space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-sm font-bold text-[#1B3138]">Home Orders (ઘરેથી આવેલા ઓર્ડર)</h2>

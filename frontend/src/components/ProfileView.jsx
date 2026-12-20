@@ -81,6 +81,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
   const [savedMsg, setSavedMsg] = useState('');
   const [errMsg, setErrMsg] = useState('');
   const [previewUrl, setPreviewUrl] = useState('');
+  const [mobilePane, setMobilePane] = useState('form'); // 'form' | 'preview' (mobile < xl only)
   const logoInputRef = useRef(null);
 
   useEffect(() => {
@@ -299,9 +300,31 @@ export default function ProfileView({ shop, health, products = [], customers = [
         </div>
       )}
 
+      {/* Mobile Pane Toggle (< xl): Edit Settings vs Live Bill Preview */}
+      <div className="xl:hidden grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#E8ECEF] border border-[#DCE2E7] text-xs font-semibold">
+        <button
+          type="button"
+          onClick={() => setMobilePane('form')}
+          className={`py-2 rounded-md transition ${
+            mobilePane === 'form' ? 'bg-white text-[#0F1F24] shadow-2xs' : 'text-[#5B6B73]'
+          }`}
+        >
+          Shop &amp; Brand Settings
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobilePane('preview')}
+          className={`py-2 rounded-md transition ${
+            mobilePane === 'preview' ? 'bg-[#1E3940] text-white shadow-2xs' : 'text-[#5B6B73]'
+          }`}
+        >
+          Live Bill Preview
+        </button>
+      </div>
+
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         {/* LEFT: Store Details + Custom Trademark Bill Form */}
-        <form onSubmit={handleSave} className="xl:col-span-7 space-y-4 text-xs">
+        <form onSubmit={handleSave} className={`xl:col-span-7 space-y-4 text-xs ${mobilePane === 'preview' ? 'hidden xl:block' : 'block'}`}>
           {/* Card 1: Store Details */}
           <div className="surface-card p-4 space-y-3">
             <div className="flex items-center gap-2 pb-2 border-b border-[#EDF0F2]">
@@ -572,7 +595,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
         </form>
 
         {/* RIGHT: Live Bill Preview + Backups */}
-        <div className="xl:col-span-5 space-y-4 xl:sticky xl:top-4">
+        <div className={`xl:col-span-5 space-y-4 xl:sticky xl:top-4 ${mobilePane === 'form' ? 'hidden xl:block' : 'block'}`}>
           <div className="surface-card overflow-hidden">
             <div className="px-4 py-2.5 border-b border-[#E4E8EC] bg-[#FAFBFC] flex items-center justify-between">
               <span className="text-xs font-bold text-[#0F1F24]">Live Bill Preview</span>

@@ -163,32 +163,32 @@ export default function UdharView({ customers, shop, onRefresh }) {
       </div>
 
       {/* Summary Banner */}
-      <div className="bg-[#315762] text-white rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-[#1E3940] text-white rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-[#E9631A] flex items-center justify-center">
+          <div className="w-10 h-10 rounded-lg bg-[#E9631A] flex items-center justify-center shrink-0">
             <Wallet className="w-5 h-5 text-white" />
           </div>
           <div>
-            <div className="text-xs text-white/75">Total Market Udhar Pending</div>
+            <div className="text-[11px] text-white/70">Total Market Udhar Pending</div>
             <div className="text-2xl font-extrabold tabular-nums">{formatINR(totalPending)}</div>
           </div>
         </div>
-        <div className="flex items-center gap-2 text-xs">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2 text-xs">
           <button
             onClick={() => setFilterMode('udhar')}
-            className={`px-3.5 py-2 rounded-xl font-bold transition ${
+            className={`px-3 py-2 rounded-lg font-semibold transition ${
               filterMode === 'udhar' ? 'bg-[#E9631A] text-white' : 'bg-white/10 text-white/80 hover:bg-white/20'
             }`}
           >
-            Pending Udhar ({pendingCustomers.length})
+            Pending ({pendingCustomers.length})
           </button>
           <button
             onClick={() => setFilterMode('all')}
-            className={`px-3.5 py-2 rounded-xl font-bold transition ${
+            className={`px-3 py-2 rounded-lg font-semibold transition ${
               filterMode === 'all' ? 'bg-[#E9631A] text-white' : 'bg-white/10 text-white/80 hover:bg-white/20'
             }`}
           >
-            All Customers ({customers.length})
+            All ({customers.length})
           </button>
         </div>
       </div>
@@ -208,7 +208,7 @@ export default function UdharView({ customers, shop, onRefresh }) {
       </div>
 
       {/* Customer Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
         {filtered.length === 0 ? (
           <div className="md:col-span-2 xl:col-span-3 bg-white rounded-2xl border border-[#E2E6E8] p-8 text-center text-xs text-[#647880]">
             No {filterMode === 'udhar' ? 'pending udhar accounts' : 'customers'} yet. Create a bill on Udhar or click{' '}

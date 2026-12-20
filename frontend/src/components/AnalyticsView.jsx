@@ -73,7 +73,39 @@ export default function AnalyticsView({ analytics }) {
             </button>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Mobile Cards (< md) */}
+          <div className="md:hidden space-y-2">
+            {margins.slice(0, 12).map((m) => (
+              <div key={m.id} className="p-3 rounded-lg bg-[#F4F6F8] border border-[#E4E8EC] text-xs space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-[#0F1F24] truncate">
+                    {m.emoji} {m.name_gu} <span className="font-normal text-[#5B6B73]">({m.name_en})</span>
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-[#F0FDF4] text-[#15803D] font-bold text-[10px] shrink-0">
+                    {m.margin_pct}%
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[11px] tabular-nums text-[#5B6B73]">
+                  <span>
+                    {formatINR(m.purchase_price)} → <strong className="text-[#0F1F24]">{formatINR(m.selling_price)}</strong>
+                  </span>
+                  <span>Stock: {formatStock(m.stock_qty, m.base_unit)}</span>
+                </div>
+                <div className="text-[11px]">
+                  {m.suggested_reorder > 0 ? (
+                    <span className="px-2 py-0.5 rounded bg-[#FFF8F4] text-[#E9631A] font-semibold">
+                      Reorder +{formatStock(m.suggested_reorder, m.base_unit)} ({formatINR(m.reorder_cost)})
+                    </span>
+                  ) : (
+                    <span className="text-[#15803D] font-semibold">Stock Sufficient</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Laptop / Desktop Table (md+) */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-[#EFEFEF]/75 border-b border-[#E2E6E8] text-[11px] text-[#647880] uppercase">

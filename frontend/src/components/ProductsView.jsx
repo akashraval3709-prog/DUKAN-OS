@@ -304,8 +304,8 @@ export default function ProductsView({ products = [], onRefresh }) {
       </div>
 
       {/* Filters Toolbar */}
-      <div className="surface-card p-3 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="relative flex-1 min-w-[220px]">
+      <div className="surface-card p-3 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+        <div className="relative flex-1 min-w-0 md:min-w-[220px]">
           <Search className="w-4 h-4 text-[#5B6B73] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -316,7 +316,7 @@ export default function ProductsView({ products = [], onRefresh }) {
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5 md:pb-0">
           {[
             { id: 'all', label: `All (${counts.all})` },
             { id: 'low', label: `Low (${counts.low})` },
@@ -341,8 +341,118 @@ export default function ProductsView({ products = [], onRefresh }) {
         </div>
       </div>
 
-      {/* Clean Enterprise Inventory Table */}
-      <div className="surface-card overflow-hidden">
+      {/* Mobile Product Cards (< md) — Zero Horizontal Scroll */}
+      <div className="md:hidden space-y-2.5">
+        {filtered.length === 0 ? (
+          <div className="surface-card p-8 text-center text-xs text-[#5B6B73]">
+            No products match this filter.
+          </div>
+        ) : (
+          filtered.map((p) => {
+            const qty = Number(p.stock_qty);
+            const minA = Number(p.min_stock_alert);
+            const isOut = qty <= 0;
+            const isLow = !isOut && qty <= minA;
+            const activeBatches = (p.batches || []).filter((b) => Number(b.stock_qty) > 0);
+            return (
+              <div key={p.id} className="surface-card p-3.5 space-y-2.5 text-xs">
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <span className="text-2xl leading-none mt-0.5">{p.emoji}</span>
+                    <div className="min-w-0">
+                      <div className="font-bold text-[#0F1F24] truncate">{p.name_gu}</div>
+                      <div className="text-[11px] text-[#5B6B73] truncate">
+                        {p.name_en} · {p.category}
+                      </div>
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 px-2 py-0.5 rounded text-[10px] font-bold tabular-nums ${
+                      isOut
+                        ? 'bg-[#FEF2F2] text-[#B91C1C]'
+                        : isLow
+                        ? 'bg-[#FFFBEB] text-[#B45309]'
+                        : 'bg-[#F0FDF4] text-[#15803D]'
+                    }`}
+                  >
+                    {formatStock(p.stock_qty, p.base_unit)}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#EDF0F2]">
+                  <div className="tabular-nums">
+                    <span className="text-[#5B6B73] text-[11px]">{formatINR(p.purchase_price)}</span>
+                    <span className="mx-1 text-[#9AA6AE]">→</span>
+                    <span className="font-bold text-[#0F1F24]">{formatINR(p.selling_price)}</span>
+                    <span className="text-[10px] text-[#5B6B73]"> /{p.base_unit}</span>
+                  </div>
+
+                  {p.barcode ? (
+                    <button
+                      type="button"
+                      onClick={() => copyBarcode(p.barcode)}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F4F6F8] border border-[#E4E8EC] font-mono text-[10px] font-medium text-[#0F1F24]"
+                    >
+                      <Barcode className="w-3 h-3 text-[#5B6B73]" />
+                      <span>{p.barcode}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(p)}
+                      className="text-[10px] font-semibold text-[#5B6B73] underline underline-offset-2"
+                    >
+                      + Link barcode
+                    </button>
+                  )}
+                </div>
+
+                {activeBatches.length > 0 && (activeBatches.length > 1 || activeBatches[0].expiry_date) && (
+                  <div className="flex flex-wrap gap-1">
+                    {activeBatches.map((b) => {
+                      const expiring = isBatchExpiringSoon(b);
+                      return (
+                        <span
+                          key={b.id}
+                          className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
+                            expiring
+                              ? 'bg-[#FFFBEB] border-[#FCD34D] text-[#92400E]'
+                              : 'bg-[#F4F6F8] border-[#E4E8EC] text-[#315762]'
+                          }`}
+                        >
+                          <Layers className="w-2.5 h-2.5" />
+                          {b.batch_label}: {formatINR(b.selling_price)} ({b.stock_qty})
+                          {b.expiry_date ? ` · ${b.expiry_date}` : ''}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(p)}
+                    className="py-2 rounded-lg border border-[#E4E8EC] bg-white text-[#0F1F24] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5"
+                  >
+                    <Pencil className="w-3.5 h-3.5 text-[#5B6B73]" /> Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openStockIn(p)}
+                    className="py-2 rounded-lg bg-[#1E3940] text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1.5"
+                  >
+                    <PackagePlus className="w-3.5 h-3.5" /> Stock In
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop / Laptop Enterprise Inventory Table (md+) */}
+      <div className="hidden md:block surface-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>

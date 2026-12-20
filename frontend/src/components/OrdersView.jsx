@@ -150,7 +150,7 @@ export default function OrdersView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-3 sm:flex items-center gap-2 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => {
@@ -159,24 +159,24 @@ export default function OrdersView({
               setQrScanOpen(true);
               setQrCamActive(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E9631A] hover:bg-[#D35412] text-white text-xs font-semibold transition"
+            className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2.5 sm:py-2 rounded-lg bg-[#E9631A] hover:bg-[#D35412] text-white text-[11px] sm:text-xs font-semibold transition"
           >
-            <ScanBarcode className="w-4 h-4" />
-            <span>Scan Pickup QR</span>
+            <ScanBarcode className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <span>Scan QR</span>
           </button>
           <button
             type="button"
             onClick={() => setShareOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-[#DCE2E7] hover:border-[#315762] text-[#0F1F24] text-xs font-semibold transition"
+            className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2.5 sm:py-2 rounded-lg bg-white border border-[#DCE2E7] hover:border-[#315762] text-[#0F1F24] text-[11px] sm:text-xs font-semibold transition"
           >
-            <QrCode className="w-4 h-4 text-[#315762]" />
-            <span>Customer URL / QR</span>
+            <QrCode className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#315762] shrink-0" />
+            <span>Store QR</span>
           </button>
           <button
             onClick={onOpenCustomerDemo}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E3940] hover:bg-[#162C31] text-white text-xs font-semibold transition"
+            className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2.5 sm:py-2 rounded-lg bg-[#1E3940] hover:bg-[#162C31] text-white text-[11px] sm:text-xs font-semibold transition"
           >
-            <Smartphone className="w-3.5 h-3.5 text-[#FDBA74]" />
+            <Smartphone className="w-3.5 h-3.5 text-[#FDBA74] shrink-0" />
             <span>Preview</span>
           </button>
         </div>
