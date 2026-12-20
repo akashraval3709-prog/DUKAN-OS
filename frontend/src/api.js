@@ -1,9 +1,28 @@
 const BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const REQUEST_TIMEOUT_MS = 25000;
+export const AUTH_TOKEN_KEY = 'dukanos_owner_token_v1';
+
+export function getAuthToken() {
+  try {
+    return localStorage.getItem(AUTH_TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setAuthToken(token) {
+  try {
+    if (token) localStorage.setItem(AUTH_TOKEN_KEY, token);
+    else localStorage.removeItem(AUTH_TOKEN_KEY);
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 async function request(path, options = {}) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const token = getAuthToken();
 
   let res;
   try {
@@ -12,6 +31,7 @@ async function request(path, options = {}) {
       ...options,
       headers: {
         'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(options.headers || {}),
       },
     });
@@ -25,6 +45,12 @@ async function request(path, options = {}) {
   }
 
   if (!res.ok) {
+    if (res.status === 401 && !path.startsWith('/api/auth/login') && !path.startsWith('/api/auth/change-password')) {
+      setAuthToken('');
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('dukanos:unauthorized'));
+      }
+    }
     let message = `Request failed (${res.status})`;
     try {
       const data = await res.json();
@@ -40,6 +66,12 @@ async function request(path, options = {}) {
 }
 
 export const api = {
+  getAuthStatus: () => request('/api/auth/status'),
+  setupAuth: (body) => request('/api/auth/setup', { method: 'POST', body: JSON.stringify(body) }),
+  loginAuth: (body) => request('/api/auth/login', { method: 'POST', body: JSON.stringify(body) }),
+  logoutAuth: () => request('/api/auth/logout', { method: 'POST' }),
+  changePassword: (body) => request('/api/auth/change-password', { method: 'POST', body: JSON.stringify(body) }),
+
   getBootstrap: () => request('/api/bootstrap'),
   getStorefront: () => request('/api/shop/storefront'),
   getHealth: () => request('/api/shop/health'),

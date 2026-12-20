@@ -4,6 +4,7 @@ import {
   Download,
   FileBadge2,
   ImageUp,
+  Lock,
   Receipt,
   RotateCcw,
   Store,
@@ -82,7 +83,36 @@ export default function ProfileView({ shop, health, products = [], customers = [
   const [errMsg, setErrMsg] = useState('');
   const [previewUrl, setPreviewUrl] = useState('');
   const [mobilePane, setMobilePane] = useState('form'); // 'form' | 'preview' (mobile < xl only)
+  const [secForm, setSecForm] = useState({ current_password: '', new_username: '', new_password: '' });
+  const [secMsg, setSecMsg] = useState('');
+  const [secErr, setSecErr] = useState('');
+  const [secBusy, setSecBusy] = useState(false);
   const logoInputRef = useRef(null);
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setSecMsg('');
+    setSecErr('');
+    if (secForm.new_password.length < 4) {
+      setSecErr('New password / PIN must be at least 4 characters.');
+      return;
+    }
+    setSecBusy(true);
+    try {
+      await api.changePassword({
+        current_password: secForm.current_password,
+        new_username: secForm.new_username.trim() || null,
+        new_password: secForm.new_password,
+      });
+      setSecForm({ current_password: '', new_username: '', new_password: '' });
+      setSecMsg('Login credentials updated! Other devices signed out.');
+      setTimeout(() => setSecMsg(''), 3500);
+    } catch (err) {
+      setSecErr(err.message || 'Could not update password.');
+    } finally {
+      setSecBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (shop) {
@@ -649,6 +679,53 @@ export default function ProfileView({ shop, health, products = [], customers = [
               </button>
             </div>
           </div>
+
+          <form onSubmit={handleChangePassword} className="surface-card p-4 space-y-2.5 text-xs">
+            <div className="flex items-center gap-2 font-bold text-[#0F1F24] text-sm">
+              <Lock className="w-4 h-4 text-[#315762]" />
+              <span>Admin Login Security</span>
+            </div>
+            {secMsg && (
+              <div className="p-2 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-[#166534] font-medium">
+                {secMsg}
+              </div>
+            )}
+            {secErr && (
+              <div className="p-2 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] font-medium">
+                {secErr}
+              </div>
+            )}
+            <input
+              type="password"
+              required
+              value={secForm.current_password}
+              onChange={(e) => setSecForm({ ...secForm, current_password: e.target.value })}
+              placeholder="Current Password / PIN *"
+              className="w-full rounded-lg border border-[#E4E8EC] px-3 py-2"
+            />
+            <input
+              type="text"
+              value={secForm.new_username}
+              onChange={(e) => setSecForm({ ...secForm, new_username: e.target.value })}
+              placeholder="New Username (optional)"
+              className="w-full rounded-lg border border-[#E4E8EC] px-3 py-2"
+            />
+            <input
+              type="password"
+              required
+              value={secForm.new_password}
+              onChange={(e) => setSecForm({ ...secForm, new_password: e.target.value })}
+              placeholder="New Password / PIN (min 4 chars) *"
+              className="w-full rounded-lg border border-[#E4E8EC] px-3 py-2"
+            />
+            <button
+              type="submit"
+              disabled={secBusy}
+              className="w-full py-2 rounded-lg bg-[#1E3940] hover:bg-[#162C31] text-white font-semibold transition"
+            >
+              {secBusy ? 'Updating...' : 'Update Login Password / PIN'}
+            </button>
+          </form>
         </div>
       </div>
     </div>

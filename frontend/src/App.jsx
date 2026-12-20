@@ -3,6 +3,7 @@ import {
   BarChart3,
   ClipboardList,
   LayoutDashboard,
+  LogOut,
   Menu,
   Package,
   Receipt,
@@ -12,7 +13,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { api } from './api';
+import { api, getAuthToken, setAuthToken } from './api';
 import AnalyticsView from './components/AnalyticsView';
 import AppDownloadView from './components/AppDownloadView';
 import CustomerAppDemo from './components/CustomerAppDemo';
@@ -21,6 +22,7 @@ import DashboardView from './components/DashboardView';
 import ExpensesModal from './components/ExpensesModal';
 import ForceUpdateModal from './components/ForceUpdateModal';
 import OrdersView from './components/OrdersView';
+import OwnerAuthScreen from './components/OwnerAuthScreen';
 import PosView from './components/PosView';
 import ProductsView from './components/ProductsView';
 import ProfileView from './components/ProfileView';
@@ -114,7 +116,11 @@ export default function App() {
 }
 
 function OwnerAdminApp() {
-  const cached = readCachedBootstrap();
+  const [authChecking, setAuthChecking] = useState(true);
+  const [authStatus, setAuthStatus] = useState(null);
+  const [authenticated, setAuthenticated] = useState(false);
+
+  const cached = getAuthToken() ? readCachedBootstrap() : null;
   const [tab, setTab] = useState(getInitialTab);
   const [posInitialMode, setPosInitialMode] = useState(() =>
     window.location.hash.replace(/^#\/?/, '').trim() === 'barcode' ? 'scan' : 'catalog'
@@ -170,9 +176,68 @@ function OwnerAdminApp() {
     }
   }, []);
 
+  const clearSessionLocal = useCallback(() => {
+    setAuthToken('');
+    setAuthenticated(false);
+    setShop(null);
+    setDashboard(null);
+    setAnalytics(null);
+    setProducts([]);
+    setCustomers([]);
+    setOrders([]);
+    setExpenses([]);
+    try {
+      localStorage.removeItem(CACHE_KEY);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const checkAuth = useCallback(async () => {
+    setAuthChecking(true);
+    try {
+      const st = await api.getAuthStatus();
+      setAuthStatus(st);
+      if (st.configured && st.authenticated) {
+        setAuthenticated(true);
+      } else {
+        clearSessionLocal();
+      }
+    } catch (err) {
+      setApiError(err.message || 'Cannot connect to DukaanOS Backend API.');
+    } finally {
+      setAuthChecking(false);
+    }
+  }, [clearSessionLocal]);
+
   useEffect(() => {
-    refreshAll();
-  }, [refreshAll]);
+    checkAuth();
+  }, [checkAuth]);
+
+  useEffect(() => {
+    const onUnauthorized = () => {
+      clearSessionLocal();
+      checkAuth();
+    };
+    window.addEventListener('dukanos:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('dukanos:unauthorized', onUnauthorized);
+  }, [clearSessionLocal, checkAuth]);
+
+  const handleLogout = async () => {
+    try {
+      await api.logoutAuth();
+    } catch {
+      // ignore network error during logout
+    }
+    clearSessionLocal();
+    checkAuth();
+  };
+
+  useEffect(() => {
+    if (authenticated) {
+      refreshAll();
+    }
+  }, [authenticated, refreshAll]);
 
   const handleSaleCompleted = (sale) => {
     setLatestSale(sale);
@@ -232,6 +297,42 @@ function OwnerAdminApp() {
       : health?.database_engine === 'tidb_mysql'
       ? 'TiDB Cloud'
       : 'Local SQLite';
+
+  if (authChecking) {
+    return <DukaanSplashOverlay shopName={authStatus?.shop_name_gu || shop?.shop_name_gu} />;
+  }
+
+  if (!authenticated) {
+    if (apiError && !authStatus) {
+      return (
+        <div className="min-h-screen bg-[#F4F6F8] flex items-center justify-center p-4">
+          <div className="surface-card max-w-sm w-full p-6 text-center space-y-3 text-xs">
+            <div className="text-sm font-bold text-[#B91C1C]">Backend Connection Issue</div>
+            <p className="text-[#5B6B73]">{apiError}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setApiError('');
+                checkAuth();
+              }}
+              className="px-4 py-2 rounded-lg bg-[#E9631A] text-white font-semibold"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <OwnerAuthScreen
+        authStatus={authStatus}
+        onAuthenticated={(username) => {
+          setAuthStatus((prev) => ({ ...(prev || {}), configured: true, authenticated: true, username }));
+          setAuthenticated(true);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-[#F4F6F8] text-[#0F1F24]">
@@ -315,13 +416,23 @@ function OwnerAdminApp() {
           </div>
         </div>
 
-        {/* Clean System Status Footer */}
-        <div className="px-2.5 py-2.5 rounded-lg bg-black/20 border border-white/8 text-[11px] flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="w-2 h-2 rounded-full bg-[#22C55E] shrink-0" />
-            <span className="text-white/80 truncate font-medium">{dbEngineLabel}</span>
+        {/* Clean System Status Footer + Logout */}
+        <div className="space-y-1.5">
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-white/75 hover:bg-[#DC2626]/20 hover:text-[#FCA5A5] transition"
+          >
+            <LogOut className="w-4 h-4 shrink-0" />
+            <span>Sign Out</span>
+          </button>
+          <div className="px-2.5 py-2 rounded-lg bg-black/20 border border-white/8 text-[11px] flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-2 h-2 rounded-full bg-[#22C55E] shrink-0" />
+              <span className="text-white/80 truncate font-medium">{dbEngineLabel}</span>
+            </div>
+            <span className="text-[10px] text-white/45 font-mono shrink-0">v2.4.1</span>
           </div>
-          <span className="text-[10px] text-white/45 font-mono shrink-0">v2.4.1</span>
         </div>
       </aside>
 
@@ -380,6 +491,18 @@ function OwnerAdminApp() {
             <span className="flex items-center gap-2.5">
               <Receipt className="w-4 h-4" />
               <span>Daily Expenses</span>
+            </span>
+          </button>
+          <button
+            onClick={() => {
+              setMobileMenuOpen(false);
+              handleLogout();
+            }}
+            className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-[#FCA5A5]"
+          >
+            <span className="flex items-center gap-2.5">
+              <LogOut className="w-4 h-4" />
+              <span>Sign Out</span>
             </span>
           </button>
         </div>

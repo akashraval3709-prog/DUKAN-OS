@@ -1,6 +1,7 @@
 from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
+from ..auth import require_owner_auth
 from ..batches import attach_active_batches_to_products
 from ..database import DB_ENGINE_TYPE, get_db
 from ..models import AppVersionConfig, Product, ShopProfile
@@ -70,7 +71,7 @@ def update_app_version(payload: AppVersionUpdate, db: Session = Depends(get_db))
     }
 
 
-@router.get("", response_model=ShopProfileOut)
+@router.get("", response_model=ShopProfileOut, dependencies=[Depends(require_owner_auth)])
 def get_shop_profile(db: Session = Depends(get_db)):
     shop = db.query(ShopProfile).first()
     if not shop:
@@ -78,7 +79,7 @@ def get_shop_profile(db: Session = Depends(get_db)):
     return shop
 
 
-@router.put("", response_model=ShopProfileOut)
+@router.put("", response_model=ShopProfileOut, dependencies=[Depends(require_owner_auth)])
 def update_shop_profile(payload: ShopProfileUpdate, db: Session = Depends(get_db)):
     shop = db.query(ShopProfile).first()
     if not shop:
@@ -160,7 +161,7 @@ def health_check():
     return {"status": "ok", "database_engine": DB_ENGINE_TYPE}
 
 
-@router.post("/demo-reset")
+@router.post("/demo-reset", dependencies=[Depends(require_owner_auth)])
 def reset_demo_data(request: Request, db: Session = Depends(get_db)):
     verify_reset_request(request)
     seed_database(db, force=True)

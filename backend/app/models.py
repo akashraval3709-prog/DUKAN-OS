@@ -38,7 +38,18 @@ class ShopProfile(Base):
     signature_label = Column(String(120), nullable=True)
     show_watermark = Column(Integer, nullable=False, default=1)
     show_powered_by = Column(Integer, nullable=False, default=0)
+    owner_username = Column(String(64), nullable=True, default="admin")
+    owner_pin_hash = Column(String(255), nullable=True)
     updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class AuthSession(Base):
+    __tablename__ = "auth_sessions"
+
+    token_hash = Column(String(128), primary_key=True, index=True)
+    username = Column(String(64), nullable=False)
+    created_at = Column(DateTime, default=utcnow)
+    expires_at = Column(DateTime, nullable=False, index=True)
 
 
 class Product(Base):

@@ -3,10 +3,11 @@ from contextlib import asynccontextmanager
 import logging
 import os
 from urllib.request import Request as UrlRequest, urlopen
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import inspect, text
+from .auth import require_owner_auth, router as auth_router
 from .batches import backfill_missing_batches
 from .database import Base, SessionLocal, engine
 from .routers import customers, dashboard, expenses, orders, products, sales, shop
@@ -65,6 +66,8 @@ def _ensure_schema_migrations():
                 ("signature_label", "VARCHAR(120)" if is_sqlite else "VARCHAR(120) NULL"),
                 ("show_watermark", "INTEGER DEFAULT 1" if is_sqlite else "INT NOT NULL DEFAULT 1"),
                 ("show_powered_by", "INTEGER DEFAULT 0" if is_sqlite else "INT NOT NULL DEFAULT 0"),
+                ("owner_username", "VARCHAR(64) DEFAULT 'admin'" if is_sqlite else "VARCHAR(64) NULL DEFAULT 'admin'"),
+                ("owner_pin_hash", "VARCHAR(255)" if is_sqlite else "VARCHAR(255) NULL"),
             ]
             with engine.begin() as conn:
                 for col_name, col_def in shop_migrations:
@@ -172,7 +175,7 @@ app.add_middleware(
     allow_origins=origins,
     allow_credentials=False if origins == ["*"] else True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "X-Admin-Key", "X-DukaanOS-Confirm"],
+    allow_headers=["Content-Type", "Authorization", "X-Admin-Key", "X-DukaanOS-Confirm"],
 )
 
 
@@ -224,13 +227,16 @@ async def safe_exception_handler(request: Request, exc: Exception):
     )
 
 
+_owner_deps = [Depends(require_owner_auth)]
+
+app.include_router(auth_router)
 app.include_router(shop.router)
-app.include_router(dashboard.router)
-app.include_router(products.router)
-app.include_router(sales.router)
-app.include_router(customers.router)
-app.include_router(orders.router)
-app.include_router(expenses.router)
+app.include_router(dashboard.router, dependencies=_owner_deps)
+app.include_router(products.router, dependencies=_owner_deps)
+app.include_router(sales.router, dependencies=_owner_deps)
+app.include_router(customers.router, dependencies=_owner_deps)
+app.include_router(orders.router, dependencies=_owner_deps)
+app.include_router(expenses.router, dependencies=_owner_deps)
 
 
 @app.get("/")

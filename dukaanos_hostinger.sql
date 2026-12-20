@@ -24,8 +24,19 @@ CREATE TABLE IF NOT EXISTS `shop_profiles` (
   `signature_label` VARCHAR(120) NULL,
   `show_watermark` INT NOT NULL DEFAULT 1,
   `show_powered_by` INT NOT NULL DEFAULT 0,
+  `owner_username` VARCHAR(64) NULL DEFAULT 'admin',
+  `owner_pin_hash` VARCHAR(255) NULL,
   `updated_at` DATETIME NULL,
   PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `auth_sessions` (
+  `token_hash` VARCHAR(128) NOT NULL,
+  `username` VARCHAR(64) NOT NULL,
+  `created_at` DATETIME NULL,
+  `expires_at` DATETIME NOT NULL,
+  PRIMARY KEY (`token_hash`),
+  KEY `ix_auth_sessions_expires_at` (`expires_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `app_version_config` (
