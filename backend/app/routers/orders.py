@@ -2,6 +2,7 @@ from decimal import Decimal
 import uuid
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from ..batches import deduct_batches_fifo, restore_stock_to_batches
 from ..database import get_db
 from ..models import (
     Customer,
@@ -58,7 +59,7 @@ def _deduct_order_stock(db: Session, order: CustomerOrder, prods_map: dict[int, 
                     status_code=400,
                     detail=f"Insufficient stock for {prod.name_en} while packing",
                 )
-            prod.stock_qty = Decimal(str(prod.stock_qty)) - b_qty
+            deduct_batches_fifo(db, prod, b_qty)
             db.add(
                 StockMovement(
                     product_id=prod.id,
@@ -178,7 +179,7 @@ def update_order_status(order_id: int, payload: OrderStatusUpdate, db: Session =
             prod = prods_map.get(line["product_id"])
             if prod:
                 b_qty = Decimal(str(line["base_qty"]))
-                prod.stock_qty = Decimal(str(prod.stock_qty)) + b_qty
+                restore_stock_to_batches(db, prod, b_qty)
                 db.add(
                     StockMovement(
                         product_id=prod.id,

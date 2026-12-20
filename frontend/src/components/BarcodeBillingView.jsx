@@ -26,6 +26,7 @@ import { lookupOpenFoodFacts } from '../utils/openFoodFacts';
 import { readStorage, writeStorage } from '../utils/storage';
 import { UNIT_OPTIONS, calcLineTotal, formatINR, formatStock } from '../utils/units';
 import BarcodeCameraScanner from './BarcodeCameraScanner';
+import BatchPickerModal, { getDefaultBatch, needsBatchPicker } from './BatchPickerModal';
 import PaymentModal from './PaymentModal';
 
 const BARCODE_DRAFT_KEY = 'dukanos_barcode_draft_v1';
@@ -110,11 +111,13 @@ export default function BarcodeBillingView({
   const [editError, setEditError] = useState('');
   const [editSaving, setEditSaving] = useState(false);
   const [copiedCode, setCopiedCode] = useState('');
+  const [batchPickerState, setBatchPickerState] = useState(null); // { product, code, source }
 
   const manualInputRef = useRef(null);
   const unknownOpenRef = useRef(false);
   const editOpenRef = useRef(false);
   const payOpenRef = useRef(false);
+  const batchOpenRef = useRef(false);
 
   useEffect(() => {
     unknownOpenRef.current = Boolean(unknownCode);
@@ -125,6 +128,9 @@ export default function BarcodeBillingView({
   useEffect(() => {
     payOpenRef.current = payModalOpen;
   }, [payModalOpen]);
+  useEffect(() => {
+    batchOpenRef.current = Boolean(batchPickerState);
+  }, [batchPickerState]);
 
   // Persist barcode bill draft across page reloads
   useEffect(() => {
@@ -157,16 +163,25 @@ export default function BarcodeBillingView({
     setScanHistory((prev) => [{ id: `${Date.now()}-${Math.random()}`, time: formatTimeNow(), ...entry }, ...prev].slice(0, 8));
   }, []);
 
-  const addProductToCart = useCallback((prod, qty = 1, unit = null) => {
+  const addProductToCart = useCallback((prod, qty = 1, unit = null, batch = null) => {
+    const resolvedBatch = batch || getDefaultBatch(prod);
+    const batchId = resolvedBatch?.id ?? null;
+    const unitPrice = resolvedBatch ? Number(resolvedBatch.selling_price) : Number(prod.selling_price);
+    const batchLabel = resolvedBatch?.batch_label || null;
+
     let wasIncrement = false;
     setCart((prev) => {
-      const idx = prev.findIndex((c) => c.product.id === prod.id);
+      const idx = prev.findIndex(
+        (c) => c.product.id === prod.id && (c.batch_id ?? null) === batchId
+      );
       if (idx >= 0 && !unit) {
         wasIncrement = true;
         const copy = [...prev];
         copy[idx] = {
           ...copy[idx],
           product: prod,
+          unit_price: unitPrice,
+          batch_label: batchLabel,
           qty_input: Math.round((Number(copy[idx].qty_input) + Number(qty)) * 1000) / 1000,
         };
         return copy;
@@ -174,6 +189,9 @@ export default function BarcodeBillingView({
       return [
         {
           product: prod,
+          batch_id: batchId,
+          batch_label: batchLabel,
+          unit_price: unitPrice,
           qty_input: Number(qty),
           unit_input: unit || prod.base_unit,
         },
@@ -229,7 +247,7 @@ export default function BarcodeBillingView({
     async (rawCode, source = 'camera') => {
       const code = String(rawCode || '').trim();
       if (!code) return;
-      if (unknownOpenRef.current || editOpenRef.current || payOpenRef.current) return;
+      if (unknownOpenRef.current || editOpenRef.current || payOpenRef.current || batchOpenRef.current) return;
 
       setSessionScanCount((n) => n + 1);
       setBillError('');
@@ -283,8 +301,24 @@ export default function BarcodeBillingView({
         return;
       }
 
-      const existed = cart.some((c) => c.product.id === match.id);
-      addProductToCart(match, 1);
+      if (needsBatchPicker(match)) {
+        playScanFeedback('warn', soundEnabled);
+        setBatchPickerState({ product: match, code, source });
+        setLastScan({
+          status: 'batch_pick',
+          code,
+          product: match,
+          source,
+          message: 'Multiple MRP batches found — select matching batch!',
+        });
+        return;
+      }
+
+      const defaultBatch = getDefaultBatch(match);
+      const existed = cart.some(
+        (c) => c.product.id === match.id && (c.batch_id ?? null) === (defaultBatch?.id ?? null)
+      );
+      addProductToCart(match, 1, null, defaultBatch);
       playScanFeedback('success', soundEnabled);
       setLastScan({
         status: existed ? 'incremented' : 'added',
@@ -298,7 +332,7 @@ export default function BarcodeBillingView({
         status: existed ? 'incremented' : 'added',
         label: existed ? '+1 Qty' : 'Added',
         name: match.name_gu,
-        price: match.selling_price,
+        price: defaultBatch ? defaultBatch.selling_price : match.selling_price,
         source,
       });
     },
@@ -309,7 +343,7 @@ export default function BarcodeBillingView({
   const wedgeBufferRef = useRef({ chars: '', lastTs: 0 });
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (subTab !== 'scanner' || unknownOpenRef.current || editOpenRef.current || payOpenRef.current) return;
+      if (subTab !== 'scanner' || unknownOpenRef.current || editOpenRef.current || payOpenRef.current || batchOpenRef.current) return;
       const tag = (e.target?.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -390,7 +424,12 @@ export default function BarcodeBillingView({
     return (
       Math.round(
         cart.reduce(
-          (sum, c) => sum + calcLineTotal(c.product.selling_price, c.qty_input, c.unit_input, c.product.base_unit),
+          (sum, c) =>
+            sum +
+            calcLineTotal(c.qty_input, c.unit_input, {
+              ...c.product,
+              selling_price: c.unit_price ?? c.product.selling_price,
+            }),
           0
         ) * 100
       ) / 100
@@ -411,6 +450,7 @@ export default function BarcodeBillingView({
         payment_details,
         items: cart.map((c) => ({
           product_id: c.product.id,
+          batch_id: c.batch_id || null,
           qty_input: Number(c.qty_input),
           unit_input: c.unit_input,
         })),
@@ -915,18 +955,17 @@ export default function BarcodeBillingView({
               ) : (
                 <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
                   {cart.map((item, idx) => {
-                    const lineTotal = calcLineTotal(
-                      item.product.selling_price,
-                      item.qty_input,
-                      item.unit_input,
-                      item.product.base_unit
-                    );
+                    const effectivePrice = item.unit_price ?? item.product.selling_price;
+                    const lineTotal = calcLineTotal(item.qty_input, item.unit_input, {
+                      ...item.product,
+                      selling_price: effectivePrice,
+                    });
                     const units = UNIT_OPTIONS[item.product.base_unit] || [
                       { value: item.product.base_unit, label: item.product.base_unit },
                     ];
                     return (
                       <div
-                        key={`${item.product.id}-${idx}`}
+                        key={`${item.product.id}-${item.batch_id ?? 'def'}-${idx}`}
                         className="rounded-xl border border-[#E2E6E8] bg-[#EFEFEF]/35 p-3 space-y-2 hover:border-[#315762]/30 transition"
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -939,8 +978,13 @@ export default function BarcodeBillingView({
                               </div>
                               <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[10px] text-[#647880]">
                                 <span className="tabular-nums font-semibold">
-                                  Rate: {formatINR(item.product.selling_price)}/{item.product.base_unit}
+                                  Rate: {formatINR(effectivePrice)}/{item.product.base_unit}
                                 </span>
+                                {item.batch_label && (
+                                  <span className="px-1.5 py-0.5 rounded bg-[#FDF0E8] border border-[#E9631A]/25 text-[#9A3412] font-bold">
+                                    {item.batch_label}
+                                  </span>
+                                )}
                                 {item.product.barcode && (
                                   <span className="font-mono bg-white px-1.5 py-0.5 rounded border border-[#E2E6E8]">
                                     {item.product.barcode}
@@ -1515,6 +1559,36 @@ export default function BarcodeBillingView({
           </form>
         </div>
       )}
+
+      {/* Batch MRP Picker Modal (shown only when 2+ different-price batches are active) */}
+      <BatchPickerModal
+        product={batchPickerState?.product || null}
+        onClose={() => setBatchPickerState(null)}
+        onSelectBatch={(batch) => {
+          const { product, code, source } = batchPickerState;
+          setBatchPickerState(null);
+          const existed = cart.some(
+            (c) => c.product.id === product.id && (c.batch_id ?? null) === batch.id
+          );
+          addProductToCart(product, 1, null, batch);
+          playScanFeedback('success', soundEnabled);
+          setLastScan({
+            status: existed ? 'incremented' : 'added',
+            code,
+            product: { ...product, selling_price: batch.selling_price, stock_qty: batch.stock_qty },
+            source,
+            message: `${batch.batch_label || 'Batch'} (${formatINR(batch.selling_price)}) added to bill!`,
+          });
+          pushHistory({
+            code,
+            status: existed ? 'incremented' : 'added',
+            label: `${batch.batch_label || 'Batch'} ${existed ? '+1' : 'Added'}`,
+            name: product.name_gu,
+            price: batch.selling_price,
+            source,
+          });
+        }}
+      />
 
       {/* Checkout Payment Modal */}
       <PaymentModal

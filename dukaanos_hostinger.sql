@@ -80,10 +80,26 @@ CREATE TABLE IF NOT EXISTS `sales` (
   CONSTRAINT `fk_sales_customer` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `product_batches` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `product_id` INT NOT NULL,
+  `batch_label` VARCHAR(64) NULL,
+  `selling_price` DECIMAL(12,2) NOT NULL,
+  `purchase_price` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `stock_qty` DECIMAL(12,3) NOT NULL DEFAULT 0.000,
+  `expiry_date` VARCHAR(16) NULL,
+  `created_at` DATETIME NULL,
+  PRIMARY KEY (`id`),
+  KEY `ix_product_batches_product_id` (`product_id`),
+  KEY `ix_product_batches_created_at` (`created_at`),
+  CONSTRAINT `fk_product_batches_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `sale_items` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `sale_id` INT NOT NULL,
   `product_id` INT NULL,
+  `batch_id` INT NULL,
   `product_name_gu` VARCHAR(160) NOT NULL,
   `product_name_en` VARCHAR(160) NOT NULL,
   `qty_input` DECIMAL(12,3) NOT NULL,
@@ -95,7 +111,8 @@ CREATE TABLE IF NOT EXISTS `sale_items` (
   PRIMARY KEY (`id`),
   KEY `ix_sale_items_sale_id` (`sale_id`),
   CONSTRAINT `fk_sale_items_sale` FOREIGN KEY (`sale_id`) REFERENCES `sales` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_sale_items_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE SET NULL
+  CONSTRAINT `fk_sale_items_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_sale_items_batch` FOREIGN KEY (`batch_id`) REFERENCES `product_batches` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `stock_movements` (
@@ -252,5 +269,11 @@ INSERT INTO `stock_movements` (`id`, `product_id`, `movement_type`, `qty_delta`,
 -- Table `customer_orders`: 0 rows
 
 -- Table `shop_expenses`: 0 rows
+
+-- Seed opening product_batches (B1) for all products above
+INSERT INTO `product_batches` (`product_id`, `batch_label`, `selling_price`, `purchase_price`, `stock_qty`, `created_at`)
+SELECT `id`, 'B1', `selling_price`, `purchase_price`, `stock_qty`, UTC_TIMESTAMP()
+FROM `products`
+WHERE `stock_qty` > 0;
 
 SET FOREIGN_KEY_CHECKS = 1;

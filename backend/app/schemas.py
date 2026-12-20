@@ -141,13 +141,30 @@ class ProductUpdate(BaseModel):
 class StockInRequest(BaseModel):
     qty: float = Field(gt=0, le=100_000)
     unit: str = Field(min_length=1, max_length=16)
+    price_mode: str = Field(default="same", pattern="^(same|new_batch)$")
     purchase_price: Optional[float] = Field(default=None, ge=0, le=1_000_000)
+    selling_price: Optional[float] = Field(default=None, gt=0, le=1_000_000)
+    expiry_date: Optional[str] = Field(default=None, max_length=16)
+    batch_label: Optional[str] = Field(default=None, max_length=64)
     note: Optional[str] = Field(default="New stock arrival", max_length=255)
 
-    @field_validator("qty", "purchase_price")
+    @field_validator("qty", "purchase_price", "selling_price")
     @classmethod
     def check_finite(cls, v: Optional[float]) -> Optional[float]:
         return _ensure_finite(v, 1_000_000.0)
+
+
+class ProductBatchOut(BaseModel):
+    id: int
+    product_id: int
+    batch_label: Optional[str] = None
+    selling_price: float
+    purchase_price: float
+    stock_qty: float
+    expiry_date: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+    model_config = {"from_attributes": True}
 
 
 class ProductOut(BaseModel):
@@ -162,6 +179,7 @@ class ProductOut(BaseModel):
     stock_qty: float
     min_stock_alert: float
     emoji: str
+    batches: List[ProductBatchOut] = []
 
     model_config = {"from_attributes": True}
 
@@ -212,6 +230,7 @@ class UdharPaymentRequest(BaseModel):
 
 class SaleItemInput(BaseModel):
     product_id: int = Field(ge=1)
+    batch_id: Optional[int] = Field(default=None, ge=1)
     qty_input: float = Field(gt=0, le=100_000)
     unit_input: str = Field(min_length=1, max_length=16)
 

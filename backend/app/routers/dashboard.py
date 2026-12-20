@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends
 from sqlalchemy import func
 from sqlalchemy.orm import Session
+from ..batches import attach_active_batches_to_products
 from ..database import DB_ENGINE_TYPE, get_db
 from ..models import AppVersionConfig, Customer, CustomerOrder, Expense, Product, Sale, SaleItem, ShopProfile
 
@@ -212,6 +213,7 @@ def get_bootstrap(db: Session = Depends(get_db)):
         shop, products, customers, orders, month_sales_rows, sale_stats, month_expenses_rows
     )
 
+    batch_map = attach_active_batches_to_products(db, products)
     return {
         "health": {"status": "ok", "database_engine": DB_ENGINE_TYPE},
         "app_version": {
@@ -251,6 +253,7 @@ def get_bootstrap(db: Session = Depends(get_db)):
                 "stock_qty": float(p.stock_qty),
                 "min_stock_alert": float(p.min_stock_alert),
                 "emoji": p.emoji,
+                "batches": batch_map.get(p.id, []),
             }
             for p in products
         ],

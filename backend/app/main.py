@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import inspect, text
+from .batches import backfill_missing_batches
 from .database import Base, SessionLocal, engine
 from .routers import customers, dashboard, expenses, orders, products, sales, shop
 from .security import SlidingWindowRateLimiter
@@ -37,6 +38,17 @@ def _ensure_schema_migrations():
                     except Exception:
                         logger.info("ix_products_barcode already exists or skipped")
             logger.info("Applied migration: added products.barcode column")
+
+        if "sale_items" in inspector.get_table_names():
+            si_cols = {c["name"] for c in inspector.get_columns("sale_items")}
+            if "batch_id" not in si_cols:
+                dialect = engine.dialect.name.lower()
+                with engine.begin() as conn:
+                    if "sqlite" in dialect:
+                        conn.execute(text("ALTER TABLE sale_items ADD COLUMN batch_id INTEGER"))
+                    else:
+                        conn.execute(text("ALTER TABLE sale_items ADD COLUMN batch_id INT NULL"))
+                logger.info("Applied migration: added sale_items.batch_id column")
     except Exception:
         logger.exception("Schema migration check failed")
 
@@ -99,6 +111,7 @@ async def lifespan(app: FastAPI):
     db = SessionLocal()
     try:
         seed_database(db)
+        backfill_missing_batches(db)
     finally:
         db.close()
     keep_alive_task = asyncio.create_task(_keep_alive_loop())

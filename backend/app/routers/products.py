@@ -2,13 +2,38 @@ from decimal import Decimal
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
+from ..batches import (
+    attach_active_batches_to_products,
+    ensure_opening_batch_if_missing,
+    get_active_batches,
+    next_batch_label,
+    serialize_batch,
+    sync_product_from_batches,
+)
 from ..database import get_db
-from ..models import Product, StockMovement
+from ..models import Product, ProductBatch, StockMovement
 from ..schemas import ProductCreate, ProductOut, ProductUpdate, StockInRequest
 from ..security import lock_query
 from ..units import convert_to_base_qty
 
 router = APIRouter(prefix="/api/products", tags=["Products & Inventory"])
+
+
+def _serialize_product(prod: Product, batches: list[dict]) -> dict:
+    return {
+        "id": prod.id,
+        "barcode": prod.barcode,
+        "name_gu": prod.name_gu,
+        "name_en": prod.name_en,
+        "category": prod.category,
+        "base_unit": prod.base_unit,
+        "selling_price": float(prod.selling_price),
+        "purchase_price": float(prod.purchase_price),
+        "stock_qty": float(prod.stock_qty),
+        "min_stock_alert": float(prod.min_stock_alert),
+        "emoji": prod.emoji,
+        "batches": batches,
+    }
 
 
 @router.get("", response_model=list[ProductOut])
@@ -34,7 +59,8 @@ def list_products(
         products = [p for p in products if 0 < float(p.stock_qty) <= float(p.min_stock_alert)]
     elif stock_filter == "out":
         products = [p for p in products if float(p.stock_qty) <= 0]
-    return products
+    batch_map = attach_active_batches_to_products(db, products)
+    return [_serialize_product(p, batch_map.get(p.id, [])) for p in products]
 
 
 @router.get("/by-barcode/{code}", response_model=ProductOut)
@@ -45,7 +71,8 @@ def get_product_by_barcode(code: str, db: Session = Depends(get_db)):
     prod = db.query(Product).filter(Product.barcode == clean).first()
     if not prod:
         raise HTTPException(status_code=404, detail=f"No product linked with barcode '{clean}'")
-    return prod
+    active = [serialize_batch(b) for b in get_active_batches(db, prod.id)]
+    return _serialize_product(prod, active)
 
 
 @router.post("", response_model=ProductOut)
@@ -75,17 +102,27 @@ def create_product(payload: ProductCreate, db: Session = Depends(get_db)):
 
     if payload.stock_qty > 0:
         db.add(
+            ProductBatch(
+                product_id=prod.id,
+                batch_label="B1",
+                selling_price=prod.selling_price,
+                purchase_price=prod.purchase_price,
+                stock_qty=prod.stock_qty,
+            )
+        )
+        db.add(
             StockMovement(
                 product_id=prod.id,
                 movement_type="stock_in",
                 qty_delta=prod.stock_qty,
                 unit_cost=prod.purchase_price,
-                note="Initial stock added",
+                note="Initial stock added (Batch B1)",
             )
         )
     db.commit()
     db.refresh(prod)
-    return prod
+    active = [serialize_batch(b) for b in get_active_batches(db, prod.id)]
+    return _serialize_product(prod, active)
 
 
 @router.patch("/{product_id}", response_model=ProductOut)
@@ -125,7 +162,22 @@ def update_product(product_id: int, payload: ProductUpdate, db: Session = Depend
 
     db.commit()
     db.refresh(prod)
-    return prod
+    active = [serialize_batch(b) for b in get_active_batches(db, prod.id)]
+    return _serialize_product(prod, active)
+
+
+@router.get("/{product_id}/batches")
+def list_product_batches(product_id: int, db: Session = Depends(get_db)):
+    prod = db.query(Product).filter(Product.id == product_id).first()
+    if not prod:
+        raise HTTPException(status_code=404, detail="Product not found")
+    rows = (
+        db.query(ProductBatch)
+        .filter(ProductBatch.product_id == product_id)
+        .order_by(ProductBatch.created_at.asc(), ProductBatch.id.asc())
+        .all()
+    )
+    return [serialize_batch(b) for b in rows]
 
 
 @router.post("/{product_id}/stock-in", response_model=ProductOut)
@@ -139,22 +191,76 @@ def add_stock(product_id: int, payload: StockInRequest, db: Session = Depends(ge
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
-    prod.stock_qty = Decimal(str(prod.stock_qty)) + base_qty
-    if payload.purchase_price is not None:
-        prod.purchase_price = Decimal(str(payload.purchase_price))
+    ensure_opening_batch_if_missing(db, prod)
+    new_buy = (
+        Decimal(str(payload.purchase_price))
+        if payload.purchase_price is not None
+        else Decimal(str(prod.purchase_price))
+    )
+
+    if payload.price_mode == "new_batch":
+        new_sell = (
+            Decimal(str(payload.selling_price))
+            if payload.selling_price is not None
+            else Decimal(str(prod.selling_price))
+        )
+        label = (payload.batch_label or "").strip() or next_batch_label(db, prod.id)
+        expiry = (payload.expiry_date or "").strip() or None
+        db.add(
+            ProductBatch(
+                product_id=prod.id,
+                batch_label=label,
+                selling_price=new_sell,
+                purchase_price=new_buy,
+                stock_qty=base_qty,
+                expiry_date=expiry,
+            )
+        )
+        unit_cost_for_log = new_buy
+        note_text = payload.note or f"New batch {label} @ ₹{new_sell} (+{payload.qty} {payload.unit})"
+    else:
+        # Same price: top up matching active batch (same selling price) or oldest/new batch
+        active = get_active_batches(db, prod.id)
+        target_sell = Decimal(str(prod.selling_price))
+        target_batch = next(
+            (b for b in reversed(active) if Decimal(str(b.selling_price)) == target_sell),
+            active[-1] if active else None,
+        )
+        if target_batch:
+            target_batch.stock_qty = Decimal(str(target_batch.stock_qty)) + base_qty
+            if payload.purchase_price is not None:
+                target_batch.purchase_price = new_buy
+            label = target_batch.batch_label or f"B{target_batch.id}"
+        else:
+            label = next_batch_label(db, prod.id)
+            db.add(
+                ProductBatch(
+                    product_id=prod.id,
+                    batch_label=label,
+                    selling_price=target_sell,
+                    purchase_price=new_buy,
+                    stock_qty=base_qty,
+                )
+            )
+        unit_cost_for_log = new_buy
+        note_text = payload.note or f"Added to {label} (+{payload.qty} {payload.unit})"
+
+    db.flush()
+    sync_product_from_batches(db, prod)
 
     db.add(
         StockMovement(
             product_id=prod.id,
             movement_type="stock_in",
             qty_delta=base_qty,
-            unit_cost=prod.purchase_price,
-            note=payload.note or f"Added {payload.qty} {payload.unit}",
+            unit_cost=unit_cost_for_log,
+            note=note_text,
         )
     )
     db.commit()
     db.refresh(prod)
-    return prod
+    active = [serialize_batch(b) for b in get_active_batches(db, prod.id)]
+    return _serialize_product(prod, active)
 
 
 @router.get("/{product_id}/movements")

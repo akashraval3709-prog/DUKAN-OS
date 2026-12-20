@@ -20,6 +20,7 @@ import { readStorage, writeStorage } from '../utils/storage';
 import { parseVoiceOrder } from '../utils/voiceParser';
 import { playScanFeedback } from '../utils/barcodeSound';
 import BarcodeCameraScanner from './BarcodeCameraScanner';
+import BatchPickerModal, { getDefaultBatch, needsBatchPicker } from './BatchPickerModal';
 import PaymentModal from './PaymentModal';
 
 const POS_DRAFT_KEY = 'dukanos_pos_draft_v1';
@@ -78,6 +79,7 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
   const [scanCode, setScanCode] = useState('');
   const [cameraActive, setCameraActive] = useState(false);
   const [scanFeedback, setScanFeedback] = useState('');
+  const [batchPickerProduct, setBatchPickerProduct] = useState(null);
 
   const categories = useMemo(() => {
     const cats = Array.from(new Set(products.map((p) => p.category)));
@@ -98,18 +100,23 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
     });
   }, [products, category, search]);
 
-  const addToCart = (prod, qty = 1, unit = null) => {
-    if (Number(prod.stock_qty) <= 0) {
-      setError(`${prod.name_en} is out of stock!`);
-      return;
-    }
-    setError('');
+  const addToCartWithBatch = (prod, qty = 1, unit = null, batch = null) => {
+    const resolvedBatch = batch || getDefaultBatch(prod);
+    const batchId = resolvedBatch?.id ?? null;
+    const unitPrice = resolvedBatch ? Number(resolvedBatch.selling_price) : Number(prod.selling_price);
+    const batchLabel = resolvedBatch?.batch_label || null;
+
     setCart((prev) => {
-      const existingIdx = prev.findIndex((c) => c.product.id === prod.id);
+      const existingIdx = prev.findIndex(
+        (c) => c.product.id === prod.id && (c.batch_id ?? null) === batchId
+      );
       if (existingIdx >= 0 && !unit) {
         const updated = [...prev];
         updated[existingIdx] = {
           ...updated[existingIdx],
+          product: prod,
+          unit_price: unitPrice,
+          batch_label: batchLabel,
           qty_input: Number(updated[existingIdx].qty_input) + Number(qty),
         };
         return updated;
@@ -118,11 +125,27 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
         ...prev,
         {
           product: prod,
+          batch_id: batchId,
+          batch_label: batchLabel,
+          unit_price: unitPrice,
           qty_input: Number(qty),
           unit_input: unit || prod.base_unit,
         },
       ];
     });
+  };
+
+  const addToCart = (prod, qty = 1, unit = null, skipPicker = false) => {
+    if (Number(prod.stock_qty) <= 0) {
+      setError(`${prod.name_en} is out of stock!`);
+      return;
+    }
+    setError('');
+    if (!skipPicker && !unit && needsBatchPicker(prod)) {
+      setBatchPickerProduct(prod);
+      return;
+    }
+    addToCartWithBatch(prod, qty, unit, null);
   };
 
   const updateCartItem = (idx, patch) => {
@@ -156,7 +179,15 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
   }, [cart]);
 
   const grandTotal = useMemo(() => {
-    return cart.reduce((sum, item) => sum + calcLineTotal(item.qty_input, item.unit_input, item.product), 0);
+    return cart.reduce(
+      (sum, item) =>
+        sum +
+        calcLineTotal(item.qty_input, item.unit_input, {
+          ...item.product,
+          selling_price: item.unit_price ?? item.product.selling_price,
+        }),
+      0
+    );
   }, [cart]);
 
   // Voice parsing preview
@@ -310,6 +341,7 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
         payment_details,
         items: cart.map((c) => ({
           product_id: c.product.id,
+          batch_id: c.batch_id || null,
           qty_input: Number(c.qty_input),
           unit_input: c.unit_input,
         })),
@@ -609,7 +641,11 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
                 {cart.map((item, idx) => {
                   const unitOpts = UNIT_OPTIONS[item.product.base_unit] || [];
                   const quickChips = QUICK_WEIGHTS[item.product.base_unit] || [];
-                  const lineTotal = calcLineTotal(item.qty_input, item.unit_input, item.product);
+                  const effectivePrice = item.unit_price ?? item.product.selling_price;
+                  const lineTotal = calcLineTotal(item.qty_input, item.unit_input, {
+                    ...item.product,
+                    selling_price: effectivePrice,
+                  });
 
                   return (
                     <div key={item.product.id} className="p-3 rounded-xl bg-[#EFEFEF]/55 border border-[#E2E6E8] space-y-2">
@@ -619,7 +655,8 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
                             {item.product.emoji} {item.product.name_gu}
                           </div>
                           <div className="text-[11px] text-[#647880]">
-                            {item.product.name_en} · {formatINR(item.product.selling_price)}/{item.product.base_unit}
+                            {item.product.name_en} · {formatINR(effectivePrice)}/{item.product.base_unit}
+                            {item.batch_label ? ` · ${item.batch_label}` : ''}
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
@@ -864,6 +901,16 @@ export default function PosView({ products, customers, shop, onSaleCompleted }) 
           </div>
         </div>
       )}
+
+      <BatchPickerModal
+        product={batchPickerProduct}
+        onClose={() => setBatchPickerProduct(null)}
+        onSelectBatch={(batch) => {
+          const prod = batchPickerProduct;
+          setBatchPickerProduct(null);
+          addToCartWithBatch(prod, 1, null, batch);
+        }}
+      />
 
       <PaymentModal
         isOpen={payModalOpen}

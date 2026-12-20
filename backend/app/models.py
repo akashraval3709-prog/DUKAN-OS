@@ -48,6 +48,27 @@ class Product(Base):
     created_at = Column(DateTime, default=utcnow)
 
     movements = relationship("StockMovement", back_populates="product", cascade="all, delete-orphan")
+    batches = relationship(
+        "ProductBatch",
+        back_populates="product",
+        cascade="all, delete-orphan",
+        order_by="ProductBatch.id.asc()",
+    )
+
+
+class ProductBatch(Base):
+    __tablename__ = "product_batches"
+
+    id = Column(Integer, primary_key=True, index=True)
+    product_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    batch_label = Column(String(64), nullable=True)
+    selling_price = Column(Numeric(12, 2), nullable=False)
+    purchase_price = Column(Numeric(12, 2), nullable=False, default=0)
+    stock_qty = Column(Numeric(12, 3), nullable=False, default=0)
+    expiry_date = Column(String(16), nullable=True)  # Optional YYYY-MM-DD
+    created_at = Column(DateTime, default=utcnow, index=True)
+
+    product = relationship("Product", back_populates="batches")
 
 
 class StockMovement(Base):
@@ -103,6 +124,7 @@ class SaleItem(Base):
     id = Column(Integer, primary_key=True, index=True)
     sale_id = Column(Integer, ForeignKey("sales.id", ondelete="CASCADE"), nullable=False, index=True)
     product_id = Column(Integer, ForeignKey("products.id", ondelete="SET NULL"), nullable=True)
+    batch_id = Column(Integer, ForeignKey("product_batches.id", ondelete="SET NULL"), nullable=True)
     product_name_gu = Column(String(160), nullable=False)
     product_name_en = Column(String(160), nullable=False)
     qty_input = Column(Numeric(12, 3), nullable=False)
