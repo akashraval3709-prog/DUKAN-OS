@@ -2,6 +2,7 @@ from decimal import Decimal
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
+from ..barcode_lookup import SAFE_BARCODE_RE, lookup_external_barcode
 from ..batches import (
     attach_active_batches_to_products,
     ensure_opening_batch_if_missing,
@@ -61,6 +62,33 @@ def list_products(
         products = [p for p in products if float(p.stock_qty) <= 0]
     batch_map = attach_active_batches_to_products(db, products)
     return [_serialize_product(p, batch_map.get(p.id, [])) for p in products]
+
+
+@router.get("/barcode-lookup/{code}")
+def waterfall_barcode_lookup(code: str, db: Session = Depends(get_db)):
+    clean = code.strip()
+    if not SAFE_BARCODE_RE.match(clean):
+        raise HTTPException(status_code=400, detail="Invalid barcode format")
+
+    prod = db.query(Product).filter(Product.barcode == clean).first()
+    if prod:
+        active = [serialize_batch(b) for b in get_active_batches(db, prod.id)]
+        return {
+            "found": True,
+            "found_in_db": True,
+            "barcode": clean,
+            "product": _serialize_product(prod, active),
+            "suggestion": None,
+        }
+
+    suggestion = lookup_external_barcode(clean)
+    return {
+        "found": bool(suggestion),
+        "found_in_db": False,
+        "barcode": clean,
+        "product": None,
+        "suggestion": suggestion,
+    }
 
 
 @router.get("/by-barcode/{code}", response_model=ProductOut)

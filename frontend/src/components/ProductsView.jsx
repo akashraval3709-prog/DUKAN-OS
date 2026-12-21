@@ -15,13 +15,13 @@ import {
 import { api } from '../api';
 import { useLang } from '../i18n/LanguageContext';
 import { playScanFeedback } from '../utils/barcodeSound';
-import { lookupOpenFoodFacts } from '../utils/openFoodFacts';
+import { lookupBarcodeWaterfall } from '../utils/openFoodFacts';
 import { readStorage, writeStorage } from '../utils/storage';
 import { UNIT_OPTIONS, formatINR, formatStock } from '../utils/units';
 
 const BarcodeCameraScanner = lazy(() => import('./BarcodeCameraScanner'));
 
-const EMOJIS = ['🍚', '🌾', '🧂', '🫗', '🥣', '🟡', '🥖', '🧡', '🌶️', '🍵', '🧈', '🥛', '🍪', '🧼', '🪥', '🛒'];
+const EMOJIS = ['🍚', '🌾', '🧂', '🫗', '🥣', '🟡', '🥖', '🧡', '🌶️', '🍵', '🧈', '🥛', '🍪', '🧼', '🧴', '🧹', '🪥', '🛒'];
 const CATEGORIES = [
   'Grains & Dal',
   'Oil & Ghee',
@@ -29,6 +29,8 @@ const CATEGORIES = [
   'Dry Fruits',
   'Sweets & Snacks',
   'Dairy & Daily',
+  'Personal Care & Soap',
+  'Household & Cleaning',
 ];
 const PRODUCTS_STATE_KEY = 'dukanos_products_state_v1';
 
@@ -57,10 +59,12 @@ export default function ProductsView({ products = [], onRefresh }) {
   const [addOffData, setAddOffData] = useState(null);
   const [addOffLoading, setAddOffLoading] = useState(false);
 
+  const [addExistingMatch, setAddExistingMatch] = useState(null);
   const [editTarget, setEditTarget] = useState(null);
   const [editForm, setEditForm] = useState(null);
   const [editScanActive, setEditScanActive] = useState(false);
   const [editOffNote, setEditOffNote] = useState('');
+  const [editOffLoading, setEditOffLoading] = useState(false);
 
   const [stockInTarget, setStockInTarget] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -133,22 +137,49 @@ export default function ProductsView({ products = [], onRefresh }) {
     setAddOffLoading(true);
     setAddOffNote('');
     setAddOffData(null);
-    const suggestion = await lookupOpenFoodFacts(code);
-    setAddOffLoading(false);
-    if (!suggestion) {
+    setAddExistingMatch(null);
+
+    const localMatch = products.find((p) => p.barcode && String(p.barcode).trim() === code);
+    if (localMatch) {
+      setAddOffLoading(false);
+      setAddExistingMatch(localMatch);
       setAddOffNote(
         isGu
-          ? 'Open Food Facts પર આ બારકોડ મળ્યો નથી — વિગત જાતે ભરો.'
-          : 'Not found on Open Food Facts — enter details manually.'
+          ? `આ બારકોડ પહેલેથી "${localMatch.name_gu} (${localMatch.name_en})" સાથે જોડાયેલ છે!`
+          : `Already in your shop: ${localMatch.name_en} (${formatINR(localMatch.selling_price)}).`
       );
       return;
     }
+
+    const res = await lookupBarcodeWaterfall(code);
+    setAddOffLoading(false);
+
+    if (res.foundInDb && res.product) {
+      setAddExistingMatch(res.product);
+      setAddOffNote(
+        isGu
+          ? `આ બારકોડ પહેલેથી "${res.product.name_gu} (${res.product.name_en})" સાથે જોડાયેલ છે!`
+          : `Already in your shop: ${res.product.name_en} (${formatINR(res.product.selling_price)}).`
+      );
+      return;
+    }
+
+    const suggestion = res.suggestion;
+    if (!suggestion) {
+      setAddOffNote(
+        isGu
+          ? 'લોકલ ભારતીય વસ્તુ — નામ અને MRP લખીને Save કરો, આગળના સ્કેન માં તરત મળી જશે!'
+          : 'Local item — enter Name & MRP below to save. Future scans will load from your DB!'
+      );
+      return;
+    }
+
     playScanFeedback('success', true);
     setAddOffData(suggestion);
     setAddOffNote(
       isGu
-        ? 'Open Food Facts માંથી માહિતી મળી ગઈ છે — MRP / વેચાણ ભાવ લખો.'
-        : 'Data loaded from Open Food Facts — verify name & enter MRP/price.'
+        ? `${suggestion.source || 'Database'} માંથી માહિતી મળી ગઈ છે — MRP / વેચાણ ભાવ લખો.`
+        : `Found via ${suggestion.source || 'External DB'} — verify name & enter MRP/price.`
     );
     setForm((prev) => ({
       ...prev,
@@ -157,6 +188,29 @@ export default function ProductsView({ products = [], onRefresh }) {
       emoji: suggestion.emoji || prev.emoji,
       base_unit: suggestion.base_unit || prev.base_unit,
     }));
+  };
+
+  const handleBarcodeLookupForEdit = async (rawCode) => {
+    const code = String(rawCode || '').trim();
+    if (!code) return;
+    setEditForm((prev) => (prev ? { ...prev, barcode: code } : prev));
+    setEditOffLoading(true);
+    setEditOffNote('');
+    const res = await lookupBarcodeWaterfall(code);
+    setEditOffLoading(false);
+    const sug = res.suggestion;
+    if (sug) {
+      playScanFeedback('success', true);
+      setEditOffNote(`${sug.source || 'Match'}: ${sug.name_en}`);
+    } else if (res.foundInDb && res.product && res.product.id !== editTarget?.id) {
+      setEditOffNote(
+        isGu
+          ? `આ બારકોડ બીજી વસ્તુ "${res.product.name_en}" સાથે છે.`
+          : `Barcode already linked to ${res.product.name_en}.`
+      );
+    } else {
+      setEditOffNote(isGu ? 'લોકલ બારકોડ — Save કરી શકો છો.' : 'Local barcode ready to save.');
+    }
   };
 
   const handleAddProduct = async (e) => {
@@ -666,8 +720,25 @@ export default function ProductsView({ products = [], onRefresh }) {
                 {addOffLoading && (
                   <div className="mt-1.5 text-[11px] text-[#1E40AF] font-medium">
                     {isGu
-                      ? 'Open Food Facts માંથી વસ્તુની માહિતી લાવી રહ્યા છીએ...'
-                      : 'Fetching product details from Open Food Facts...'}
+                      ? 'ફૂડ, સાબુ/શેમ્પૂ અને ઘરગથ્થુ બારકોડ ડેટાબેઝમાં શોધી રહ્યા છીએ...'
+                      : 'Searching product across Food, Beauty, Household & Retail databases...'}
+                  </div>
+                )}
+                {!addOffLoading && addExistingMatch && (
+                  <div className="mt-2 p-2.5 rounded-lg bg-[#FFFBEB] border border-[#FDE68A] flex items-center justify-between gap-2 text-[11px] text-[#92400E]">
+                    <div className="min-w-0 font-semibold truncate">{addOffNote}</div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const m = addExistingMatch;
+                        setAddScanActive(false);
+                        setShowAddModal(false);
+                        openStockInModal(m);
+                      }}
+                      className="px-2.5 py-1 rounded bg-[#E9631A] text-white text-[10px] font-bold shrink-0"
+                    >
+                      + Stock In
+                    </button>
                   </div>
                 )}
                 {!addOffLoading && addOffData && (
@@ -688,12 +759,12 @@ export default function ProductsView({ products = [], onRefresh }) {
                       <div className="opacity-85 truncate">
                         {[addOffData.brand, addOffData.quantity, addOffData.category].filter(Boolean).join(' · ')}
                       </div>
-                      <div className="text-[10px] opacity-75">{addOffNote}</div>
+                      <div className="text-[10px] opacity-80">{addOffNote}</div>
                     </div>
                   </div>
                 )}
-                {!addOffLoading && !addOffData && addOffNote && (
-                  <div className="mt-1.5 text-[11px] text-[#5B6B73] bg-[#F4F6F8] border border-[#E4E8EC] px-2 py-1 rounded">
+                {!addOffLoading && !addOffData && !addExistingMatch && addOffNote && (
+                  <div className="mt-1.5 text-[11px] text-[#9A3412] bg-[#FFF8F4] border border-[#FED7AA] px-2.5 py-1.5 rounded-lg">
                     {addOffNote}
                   </div>
                 )}
@@ -873,12 +944,22 @@ export default function ProductsView({ products = [], onRefresh }) {
                     <span>{editScanActive ? 'Hide Camera' : 'Scan Barcode'}</span>
                   </button>
                 </div>
-                <input
-                  value={editForm.barcode}
-                  onChange={(e) => setEditForm({ ...editForm, barcode: e.target.value })}
-                  placeholder="Scan or type barcode"
-                  className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-3 py-2 font-mono font-semibold"
-                />
+                <div className="mt-1 flex items-center gap-2">
+                  <input
+                    value={editForm.barcode}
+                    onChange={(e) => setEditForm({ ...editForm, barcode: e.target.value })}
+                    placeholder="Scan or type barcode"
+                    className="flex-1 rounded-lg border border-[#E4E8EC] px-3 py-2 font-mono font-semibold"
+                  />
+                  <button
+                    type="button"
+                    disabled={editOffLoading || !editForm.barcode.trim()}
+                    onClick={() => handleBarcodeLookupForEdit(editForm.barcode)}
+                    className="px-3 py-2 rounded-lg bg-[#315762] hover:bg-[#24424B] disabled:opacity-50 text-white text-[11px] font-semibold shrink-0 transition"
+                  >
+                    {editOffLoading ? (isGu ? 'શોધી રહ્યા છીએ...' : 'Fetching...') : isGu ? 'ડેટા લાવો' : 'Fetch'}
+                  </button>
+                </div>
                 {editOffNote && (
                   <div className="mt-1.5 text-[11px] text-[#5B6B73]">{editOffNote}</div>
                 )}
@@ -890,11 +971,9 @@ export default function ProductsView({ products = [], onRefresh }) {
                         singleShot={true}
                         compact={true}
                         onActiveChange={setEditScanActive}
-                        onScan={async (code) => {
-                          setEditForm((prev) => ({ ...prev, barcode: code }));
+                        onScan={(code) => {
                           playScanFeedback('success', true);
-                          const sug = await lookupOpenFoodFacts(code);
-                          if (sug) setEditOffNote(`Open Food Facts match: ${sug.name_en}`);
+                          handleBarcodeLookupForEdit(code);
                         }}
                       />
                     </Suspense>

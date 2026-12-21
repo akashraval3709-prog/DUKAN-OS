@@ -34,15 +34,15 @@ def make_avatar_svg(initials: str, bg: str, ring: str, shirt: str) -> str:
     return "data:image/svg+xml;utf8," + urllib.parse.quote(svg)
 
 
-CURRENT_APK_VERSION_CODE = 11
-CURRENT_APK_VERSION_NAME = "2.5.3"
+CURRENT_APK_VERSION_CODE = 12
+CURRENT_APK_VERSION_NAME = "2.5.4"
 
 
 def ensure_app_version_current(db: Session):
     cfg = db.query(AppVersionConfig).first()
     notes = (
-        "Fixed Scan Barcode camera auto-closing in Add/Edit Product on Web & Android App, "
-        "ZXing camera fallback & Open Food Facts v0 lookup."
+        "Multi-API Barcode Waterfall (Open Food + Open Beauty/Soap + Open Products/Household + UPCitemdb), "
+        "smart local suggestion & fixed Scan Barcode camera."
     )
     if not cfg:
         cfg = AppVersionConfig(

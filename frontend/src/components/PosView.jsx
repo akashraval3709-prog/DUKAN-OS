@@ -47,8 +47,10 @@ const CATEGORIES = [
   'Dry Fruits',
   'Sweets & Snacks',
   'Dairy & Daily',
+  'Personal Care & Soap',
+  'Household & Cleaning',
 ];
-const EMOJIS = ['🛒', '🍚', '🌾', '🧂', '🫗', '🥣', '🧡', '🌶️', '🍵', '🧈', '🥛', '🍪', '🧼', '🪥', '🍫', '🥜'];
+const EMOJIS = ['🛒', '🍚', '🌾', '🧂', '🫗', '🥣', '🧡', '🌶️', '🍵', '🧈', '🥛', '🍪', '🧼', '🧴', '🧹', '🪥', '🍫', '🥜'];
 
 function formatTimeNow() {
   return new Date().toLocaleTimeString('en-IN', {
@@ -435,7 +437,13 @@ export default function PosView({
     );
   }, [cart]);
 
-  // Unknown Barcode modal + Open Food Facts auto-suggest
+  const nameMatches = useMemo(() => {
+    const q = newProdForm.name_en.trim().toLowerCase();
+    if (q.length < 2) return [];
+    return products
+      .filter((p) => p.name_en.toLowerCase().includes(q) || p.name_gu.toLowerCase().includes(q))
+      .slice(0, 4);
+  }, [newProdForm.name_en, products]);
   const openUnknownBarcode = useCallback((code) => {
     setModalError('');
     setLinkSearch('');
@@ -1752,8 +1760,8 @@ export default function PosView({
                   {offLoading && (
                     <div className="p-2 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] text-[11px] font-medium">
                       {isGu
-                        ? 'Open Food Facts માંથી વસ્તુની માહિતી લાવી રહ્યા છીએ...'
-                        : 'Fetching product details from Open Food Facts...'}
+                        ? 'ફૂડ, સાબુ/શેમ્પૂ અને ઘરગથ્થુ બારકોડ ડેટાબેઝમાં વસ્તુ શોધી રહ્યા છીએ...'
+                        : 'Searching product across Food, Beauty, Household & Retail databases...'}
                     </div>
                   )}
                   {!offLoading && offNote === 'found' && (
@@ -1776,19 +1784,19 @@ export default function PosView({
                             .filter(Boolean)
                             .join(' · ')}
                         </div>
-                        <div className="text-[10px] opacity-75">
+                        <div className="text-[10px] opacity-80">
                           {isGu
-                            ? 'Open Food Facts માંથી મળી ગયું — MRP/વેચાણ ભાવ લખો.'
-                            : 'Verify name and enter MRP/selling price.'}
+                            ? `${offSuggestedData?.source || 'Online DB'} માંથી મળી ગયું — ફક્ત MRP/ભાવ લખીને Save કરો.`
+                            : `Found via ${offSuggestedData?.source || 'External DB'} — enter MRP/selling price & Save.`}
                         </div>
                       </div>
                     </div>
                   )}
                   {!offLoading && offNote === 'not_found' && (
-                    <div className="p-2 rounded-lg bg-[#F4F6F8] text-[#5B6B73] text-[11px]">
+                    <div className="p-2.5 rounded-lg bg-[#FFF8F4] border border-[#FED7AA] text-[#9A3412] text-[11px]">
                       {isGu
-                        ? 'Open Food Facts પર આ બારકોડ મળ્યો નથી. વિગત નીચે ભરો.'
-                        : 'No Open Food Facts match found. Enter product details below.'}
+                        ? 'લોકલ ભારતીય વસ્તુ લાગે છે — નામ અને MRP લખીને ૧ વાર Save કરો, આગળથી સ્કેન કરતા જ તરત બિલમાં આવી જશે!'
+                        : 'Local product — fill Name & MRP below to save in your shop DB. Future scans will load instantly!'}
                     </div>
                   )}
 
@@ -1812,11 +1820,32 @@ export default function PosView({
                           nameEditedRef.current = true;
                           setNewProdForm({ ...newProdForm, name_en: e.target.value });
                         }}
-                        placeholder="e.g. Maggi Noodles"
+                        placeholder="e.g. Chik Shampoo / Maggi"
                         className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
                       />
                     </div>
                   </div>
+
+                  {nameMatches.length > 0 && (
+                    <div className="p-2 rounded-lg bg-[#F4F6F8] border border-[#E4E8EC] space-y-1">
+                      <div className="text-[10px] font-bold text-[#5B6B73]">
+                        {isGu ? 'દુકાનમાં આ નામની વસ્તુ પહેલેથી છે (લિંક કરવા ટચ કરો):' : 'Already in your shop (tap to link this barcode):'}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {nameMatches.map((m) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            disabled={savingModal}
+                            onClick={() => handleLinkExisting(m)}
+                            className="px-2 py-1 rounded-md bg-white border border-[#DCE2E7] hover:border-[#E9631A] text-[10px] font-semibold text-[#0F1F24]"
+                          >
+                            {m.emoji} {m.name_en} ({formatINR(m.selling_price)})
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
