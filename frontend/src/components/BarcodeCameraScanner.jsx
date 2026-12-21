@@ -74,6 +74,7 @@ export default function BarcodeCameraScanner({
   const singleShotRef = useRef(singleShot);
   const startingRef = useRef(false);
   const runningRef = useRef(false);
+  const mountedRef = useRef(true);
 
   const [engineMode, setEngineMode] = useState(null); // 'native' | 'zxing' | null
   const [cameras, setCameras] = useState([]);
@@ -97,7 +98,7 @@ export default function BarcodeCameraScanner({
     singleShotRef.current = singleShot;
   }, [onScan, onStatusChange, onActiveChange, cooldownMs, singleShot]);
 
-  const stopScanner = useCallback(async () => {
+  const stopScanner = useCallback(async (notifyParent = false) => {
     if (detectTimerRef.current) {
       clearInterval(detectTimerRef.current);
       detectTimerRef.current = null;
@@ -131,13 +132,17 @@ export default function BarcodeCameraScanner({
     }
 
     runningRef.current = false;
-    setEngineMode(null);
-    setTorchOn(false);
-    setTorchSupported(false);
-    setZoomRange(null);
-    setZoomLevel(1);
-    setIsRunning(false);
-    onActiveRef.current?.(false);
+    if (mountedRef.current) {
+      setEngineMode(null);
+      setTorchOn(false);
+      setTorchSupported(false);
+      setZoomRange(null);
+      setZoomLevel(1);
+      setIsRunning(false);
+    }
+    if (notifyParent) {
+      onActiveRef.current?.(false);
+    }
   }, []);
 
   const emitBarcode = useCallback(
@@ -158,7 +163,7 @@ export default function BarcodeCameraScanner({
       setPhotoFeedback('');
       onScanRef.current?.(clean);
       if (singleShotRef.current) {
-        stopScanner();
+        stopScanner(true);
       }
     },
     [stopScanner]
@@ -220,7 +225,7 @@ export default function BarcodeCameraScanner({
       setPhotoFeedback('');
 
       try {
-        await stopScanner();
+        await stopScanner(false);
         if (!navigator.mediaDevices?.getUserMedia) {
           throw new Error(
             'Live camera unavailable (requires HTTPS or supported browser). Use "Scan Photo" button below.'
@@ -246,6 +251,10 @@ export default function BarcodeCameraScanner({
             video: videoConstraints,
             audio: false,
           });
+          if (!mountedRef.current) {
+            stream.getTracks().forEach((t) => t.stop());
+            return;
+          }
           streamRef.current = stream;
 
           const videoEl = videoRef.current;
@@ -295,16 +304,35 @@ export default function BarcodeCameraScanner({
             ? { deviceId: { exact: preferredDeviceId } }
             : { facingMode: 'environment' };
 
-          await inst.start(
-            camConfig,
-            {
-              fps: 10,
-              disableFlip: false,
-              videoConstraints,
-            },
-            (decodedText) => emitBarcode(decodedText),
-            () => {}
-          );
+          try {
+            await inst.start(
+              camConfig,
+              { fps: 10, disableFlip: false },
+              (decodedText) => emitBarcode(decodedText),
+              () => {}
+            );
+          } catch (firstErr) {
+            if (!preferredDeviceId) {
+              const avail = await Html5Qrcode.getCameras().catch(() => []);
+              if (avail && avail.length > 0) {
+                await inst.start(
+                  avail[avail.length - 1].id,
+                  { fps: 10, disableFlip: false },
+                  (decodedText) => emitBarcode(decodedText),
+                  () => {}
+                );
+              } else {
+                throw firstErr;
+              }
+            } else {
+              throw firstErr;
+            }
+          }
+
+          if (!mountedRef.current) {
+            await stopScanner(false);
+            return;
+          }
 
           // Grab active track for torch/zoom/autofocus
           try {
@@ -324,16 +352,20 @@ export default function BarcodeCameraScanner({
         }
       } catch (err) {
         const msg = err?.message || 'Camera permission denied or device camera unavailable.';
-        setCamError(
-          /permission|notallowed/i.test(msg)
-            ? 'Camera permission denied. Allow camera access or tap "Scan Photo" below.'
-            : msg
-        );
+        if (mountedRef.current) {
+          setCamError(
+            /permission|notallowed/i.test(msg)
+              ? 'Camera permission denied. Allow camera access or tap "Scan Photo" below.'
+              : msg
+          );
+        }
         onStatusRef.current?.('Camera stopped');
-        await stopScanner();
+        await stopScanner(false);
       } finally {
         startingRef.current = false;
-        setStarting(false);
+        if (mountedRef.current) {
+          setStarting(false);
+        }
       }
     },
     [emitBarcode, inspectTrackCapabilities, refreshCameraList, stopScanner, zxingContainerId]
@@ -431,18 +463,21 @@ export default function BarcodeCameraScanner({
   };
 
   useEffect(() => {
+    mountedRef.current = true;
     if (active) {
       if (!runningRef.current && !startingRef.current) {
         startScanner();
       }
     } else if (runningRef.current || streamRef.current || zxingRef.current) {
-      stopScanner();
+      stopScanner(false);
     }
   }, [active, startScanner, stopScanner]);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
-      stopScanner();
+      mountedRef.current = false;
+      stopScanner(false);
     };
   }, [stopScanner]);
 
@@ -563,7 +598,7 @@ export default function BarcodeCameraScanner({
           {isRunning ? (
             <button
               type="button"
-              onClick={stopScanner}
+              onClick={() => stopScanner(true)}
               className="px-3 py-1.5 rounded-xl bg-[#FEF2F2] text-[#DC2626] border border-[#DC2626]/25 text-[11px] font-bold inline-flex items-center gap-1.5 hover:bg-[#FEE2E2] transition"
             >
               <CameraOff className="w-3.5 h-3.5" />

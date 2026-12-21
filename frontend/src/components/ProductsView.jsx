@@ -641,7 +641,7 @@ export default function ProductsView({ products = [], onRefresh }) {
                   <button
                     type="button"
                     onClick={() => setAddScanActive((v) => !v)}
-                    className="text-[11px] font-semibold text-[#E9631A] inline-flex items-center gap-1 hover:underline"
+                    className="px-2.5 py-1 rounded-lg bg-[#FFF8F4] border border-[#E9631A]/35 text-[11px] font-semibold text-[#E9631A] inline-flex items-center gap-1 active:scale-95 transition"
                   >
                     <ScanBarcode className="w-3.5 h-3.5" />
                     <span>{addScanActive ? 'Hide Camera' : 'Scan Barcode'}</span>
@@ -867,7 +867,7 @@ export default function ProductsView({ products = [], onRefresh }) {
                   <button
                     type="button"
                     onClick={() => setEditScanActive((v) => !v)}
-                    className="text-[11px] font-semibold text-[#E9631A] inline-flex items-center gap-1 hover:underline"
+                    className="px-2.5 py-1 rounded-lg bg-[#FFF8F4] border border-[#E9631A]/35 text-[11px] font-semibold text-[#E9631A] inline-flex items-center gap-1 active:scale-95 transition"
                   >
                     <ScanBarcode className="w-3.5 h-3.5" />
                     <span>{editScanActive ? 'Hide Camera' : 'Scan Barcode'}</span>
