@@ -286,6 +286,7 @@ def get_bootstrap(db: Session = Depends(get_db)):
                 "stock_qty": float(p.stock_qty),
                 "min_stock_alert": float(p.min_stock_alert),
                 "emoji": p.emoji,
+                "image_url": p.image_url,
                 "batches": batch_map.get(p.id, []),
             }
             for p in products

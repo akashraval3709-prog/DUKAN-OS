@@ -34,15 +34,14 @@ def make_avatar_svg(initials: str, bg: str, ring: str, shirt: str) -> str:
     return "data:image/svg+xml;utf8," + urllib.parse.quote(svg)
 
 
-CURRENT_APK_VERSION_CODE = 12
-CURRENT_APK_VERSION_NAME = "2.5.4"
+CURRENT_APK_VERSION_CODE = 13
+CURRENT_APK_VERSION_NAME = "2.5.5"
 
 
 def ensure_app_version_current(db: Session):
     cfg = db.query(AppVersionConfig).first()
     notes = (
-        "Multi-API Barcode Waterfall (Open Food + Open Beauty/Soap + Open Products/Household + UPCitemdb), "
-        "smart local suggestion & fixed Scan Barcode camera."
+        "Real Product Photo support! Barcode scan photo & camera photo now save & show on POS, Inventory, and Customer Storefront cards."
     )
     if not cfg:
         cfg = AppVersionConfig(

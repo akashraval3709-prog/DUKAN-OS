@@ -34,6 +34,7 @@ import { parseVoiceOrder } from '../utils/voiceParser';
 import BatchPickerModal, { getDefaultBatch, needsBatchPicker } from './BatchPickerModal';
 import OrderTallyModal from './OrderTallyModal';
 import PaymentModal from './PaymentModal';
+import ProductPhotoField from './ProductPhotoField';
 import QuickStockInModal from './QuickStockInModal';
 
 // Code-split html5-qrcode so initial web load stays fast on mobile 4G
@@ -462,6 +463,7 @@ export default function PosView({
       stock_qty: '10',
       min_stock_alert: '3',
       emoji: '🛒',
+      image_url: '',
     });
     setUnknownCode(code);
 
@@ -481,6 +483,7 @@ export default function PosView({
           category: suggestion.category || prev.category,
           emoji: suggestion.emoji || prev.emoji,
           base_unit: suggestion.base_unit || prev.base_unit,
+          image_url: suggestion.image_url || prev.image_url || '',
         }));
       })
       .catch(() => setOffNote('not_found'))
@@ -668,6 +671,7 @@ export default function PosView({
         stock_qty: Number(newProdForm.stock_qty || 0),
         min_stock_alert: Number(newProdForm.min_stock_alert || 3),
         emoji: newProdForm.emoji || '🛒',
+        image_url: newProdForm.image_url ? newProdForm.image_url : null,
       });
       await onRefresh?.();
       if (Number(created.stock_qty) > 0) addToCartWithBatch(created, 1, null, getDefaultBatch(created));
@@ -1068,7 +1072,18 @@ export default function PosView({
                       }`}
                     >
                       <div className="flex items-start justify-between gap-1.5 flex-wrap">
-                        <span className={`text-xl leading-none ${out ? 'grayscale opacity-70' : ''}`}>{p.emoji}</span>
+                        {p.image_url ? (
+                          <img
+                            src={p.image_url}
+                            alt={p.name_en}
+                            className={`w-9 h-9 rounded-lg object-cover bg-white border border-[#E4E8EC] shrink-0 ${
+                              out ? 'grayscale opacity-70' : ''
+                            }`}
+                            loading="lazy"
+                          />
+                        ) : (
+                          <span className={`text-xl leading-none ${out ? 'grayscale opacity-70' : ''}`}>{p.emoji}</span>
+                        )}
                         <div className="flex items-center gap-1 flex-wrap justify-end">
                           <span
                             className={`text-[10px] font-semibold px-1.5 py-0.5 rounded tabular-nums ${
@@ -1328,7 +1343,16 @@ export default function PosView({
                         onClick={() => processBarcode(p.barcode, 'quick')}
                         className="px-2 py-1 rounded-md bg-[#F4F6F8] hover:bg-[#EDF0F2] border border-[#E4E8EC] text-[11px] font-medium text-[#0F1F24] inline-flex items-center gap-1"
                       >
-                        <span>{p.emoji}</span>
+                        {p.image_url ? (
+                          <img
+                            src={p.image_url}
+                            alt={p.name_en}
+                            className="w-4 h-4 rounded object-cover shrink-0"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <span>{p.emoji}</span>
+                        )}
                         <span className="max-w-[100px] truncate">{p.name_en}</span>
                         <span className="text-[#5B6B73] tabular-nums">{formatINR(p.selling_price)}</span>
                       </button>
@@ -1913,20 +1937,14 @@ export default function PosView({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-1.5">
-                    {EMOJIS.map((em) => (
-                      <button
-                        key={em}
-                        type="button"
-                        onClick={() => setNewProdForm({ ...newProdForm, emoji: em })}
-                        className={`w-7 h-7 rounded-md border text-sm ${
-                          newProdForm.emoji === em ? 'border-[#E9631A] bg-[#FFF8F4]' : 'border-[#E4E8EC]'
-                        }`}
-                      >
-                        {em}
-                      </button>
-                    ))}
-                  </div>
+                  <ProductPhotoField
+                    imageUrl={newProdForm.image_url}
+                    emoji={newProdForm.emoji}
+                    emojis={EMOJIS}
+                    isGu={isGu}
+                    onImageChange={(url) => setNewProdForm((prev) => ({ ...prev, image_url: url }))}
+                    onEmojiChange={(em) => setNewProdForm((prev) => ({ ...prev, emoji: em }))}
+                  />
 
                   <button
                     type="submit"

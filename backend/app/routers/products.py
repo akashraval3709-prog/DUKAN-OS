@@ -33,6 +33,7 @@ def _serialize_product(prod: Product, batches: list[dict]) -> dict:
         "stock_qty": float(prod.stock_qty),
         "min_stock_alert": float(prod.min_stock_alert),
         "emoji": prod.emoji,
+        "image_url": prod.image_url,
         "batches": batches,
     }
 
@@ -124,6 +125,7 @@ def create_product(payload: ProductCreate, db: Session = Depends(get_db)):
         stock_qty=Decimal(str(payload.stock_qty)),
         min_stock_alert=Decimal(str(payload.min_stock_alert)),
         emoji=payload.emoji or "🛒",
+        image_url=payload.image_url,
     )
     db.add(prod)
     db.flush()
@@ -187,6 +189,8 @@ def update_product(product_id: int, payload: ProductUpdate, db: Session = Depend
         prod.min_stock_alert = Decimal(str(payload.min_stock_alert))
     if payload.emoji is not None:
         prod.emoji = payload.emoji
+    if "image_url" in payload.model_fields_set:
+        prod.image_url = payload.image_url
 
     db.commit()
     db.refresh(prod)

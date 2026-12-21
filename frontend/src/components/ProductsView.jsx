@@ -18,6 +18,8 @@ import { playScanFeedback } from '../utils/barcodeSound';
 import { lookupBarcodeWaterfall } from '../utils/openFoodFacts';
 import { readStorage, writeStorage } from '../utils/storage';
 import { UNIT_OPTIONS, formatINR, formatStock } from '../utils/units';
+import ProductPhotoField from './ProductPhotoField';
+import ProductVisual from './ProductVisual';
 
 const BarcodeCameraScanner = lazy(() => import('./BarcodeCameraScanner'));
 
@@ -82,6 +84,7 @@ export default function ProductsView({ products = [], onRefresh }) {
     stock_qty: '',
     min_stock_alert: '5',
     emoji: '🛒',
+    image_url: '',
   });
 
   const [stockInForm, setStockInForm] = useState({
@@ -187,6 +190,7 @@ export default function ProductsView({ products = [], onRefresh }) {
       category: suggestion.category || prev.category,
       emoji: suggestion.emoji || prev.emoji,
       base_unit: suggestion.base_unit || prev.base_unit,
+      image_url: suggestion.image_url || prev.image_url || '',
     }));
   };
 
@@ -202,6 +206,15 @@ export default function ProductsView({ products = [], onRefresh }) {
     if (sug) {
       playScanFeedback('success', true);
       setEditOffNote(`${sug.source || 'Match'}: ${sug.name_en}`);
+      setEditForm((prev) =>
+        prev
+          ? {
+              ...prev,
+              image_url: sug.image_url || prev.image_url || '',
+              emoji: sug.emoji || prev.emoji,
+            }
+          : prev
+      );
     } else if (res.foundInDb && res.product && res.product.id !== editTarget?.id) {
       setEditOffNote(
         isGu
@@ -226,10 +239,13 @@ export default function ProductsView({ products = [], onRefresh }) {
         purchase_price: Number(form.purchase_price || 0),
         stock_qty: Number(form.stock_qty || 0),
         min_stock_alert: Number(form.min_stock_alert || 5),
+        image_url: form.image_url ? form.image_url : null,
       });
       setAddScanActive(false);
       setShowAddModal(false);
       setAddOffNote('');
+      setAddOffData(null);
+      setAddExistingMatch(null);
       setForm({
         barcode: '',
         name_gu: '',
@@ -241,6 +257,7 @@ export default function ProductsView({ products = [], onRefresh }) {
         stock_qty: '',
         min_stock_alert: '5',
         emoji: '🛒',
+        image_url: '',
       });
       onRefresh();
     } catch (err) {
@@ -264,6 +281,7 @@ export default function ProductsView({ products = [], onRefresh }) {
       selling_price: String(prod.selling_price),
       min_stock_alert: String(prod.min_stock_alert),
       emoji: prod.emoji || '🛒',
+      image_url: prod.image_url || '',
     });
   };
 
@@ -282,6 +300,7 @@ export default function ProductsView({ products = [], onRefresh }) {
         selling_price: Number(editForm.selling_price),
         min_stock_alert: Number(editForm.min_stock_alert || 0),
         emoji: editForm.emoji,
+        image_url: editForm.image_url ? editForm.image_url : null,
       });
       setEditScanActive(false);
       setEditTarget(null);
@@ -428,7 +447,7 @@ export default function ProductsView({ products = [], onRefresh }) {
               <div key={p.id} className="surface-card p-3.5 space-y-2.5 text-xs">
                 <div className="flex items-start justify-between gap-2.5">
                   <div className="flex items-start gap-2.5 min-w-0">
-                    <span className="text-2xl leading-none mt-0.5">{p.emoji}</span>
+                    <ProductVisual product={p} size="thumb" />
                     <div className="min-w-0">
                       <div className="font-bold text-[#0F1F24] truncate">{p.name_gu}</div>
                       <div className="text-[11px] text-[#5B6B73] truncate">
@@ -546,7 +565,7 @@ export default function ProductsView({ products = [], onRefresh }) {
                   <tr key={p.id} className="hover:bg-[#F8FAFB] transition">
                     <td className="py-2.5 px-4">
                       <div className="flex items-center gap-2.5">
-                        <span className="text-lg leading-none">{p.emoji}</span>
+                        <ProductVisual product={p} size="thumb" />
                         <div className="min-w-0">
                           <div className="font-semibold text-[#0F1F24]">{p.name_gu}</div>
                           <div className="text-[11px] text-[#5B6B73]">
@@ -733,7 +752,7 @@ export default function ProductsView({ products = [], onRefresh }) {
                         const m = addExistingMatch;
                         setAddScanActive(false);
                         setShowAddModal(false);
-                        openStockInModal(m);
+                        openStockIn(m);
                       }}
                       className="px-2.5 py-1 rounded bg-[#E9631A] text-white text-[10px] font-bold shrink-0"
                     >
@@ -882,20 +901,14 @@ export default function ProductsView({ products = [], onRefresh }) {
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-1.5">
-                {EMOJIS.map((em) => (
-                  <button
-                    type="button"
-                    key={em}
-                    onClick={() => setForm({ ...form, emoji: em })}
-                    className={`w-7 h-7 rounded-md border text-sm ${
-                      form.emoji === em ? 'border-[#E9631A] bg-[#FFF8F4]' : 'border-[#E4E8EC]'
-                    }`}
-                  >
-                    {em}
-                  </button>
-                ))}
-              </div>
+              <ProductPhotoField
+                imageUrl={form.image_url}
+                emoji={form.emoji}
+                emojis={EMOJIS}
+                isGu={isGu}
+                onImageChange={(url) => setForm((prev) => ({ ...prev, image_url: url }))}
+                onEmojiChange={(em) => setForm((prev) => ({ ...prev, emoji: em }))}
+              />
 
               <button
                 type="submit"
@@ -1052,6 +1065,15 @@ export default function ProductsView({ products = [], onRefresh }) {
                   />
                 </div>
               </div>
+
+              <ProductPhotoField
+                imageUrl={editForm.image_url}
+                emoji={editForm.emoji}
+                emojis={EMOJIS}
+                isGu={isGu}
+                onImageChange={(url) => setEditForm((prev) => ({ ...prev, image_url: url }))}
+                onEmojiChange={(em) => setEditForm((prev) => ({ ...prev, emoji: em }))}
+              />
 
               <button
                 type="submit"

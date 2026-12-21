@@ -40,6 +40,13 @@ def _ensure_schema_migrations():
                         logger.info("ix_products_barcode already exists or skipped")
             logger.info("Applied migration: added products.barcode column")
 
+        if "image_url" not in cols:
+            dialect = engine.dialect.name.lower()
+            col_type = "TEXT" if "sqlite" in dialect else "MEDIUMTEXT NULL"
+            with engine.begin() as conn:
+                conn.execute(text(f"ALTER TABLE products ADD COLUMN image_url {col_type}"))
+            logger.info("Applied migration: added products.image_url column")
+
         if "sale_items" in inspector.get_table_names():
             si_cols = {c["name"] for c in inspector.get_columns("sale_items")}
             if "batch_id" not in si_cols:
@@ -155,7 +162,7 @@ enable_docs = os.getenv("ENABLE_DOCS", "false").strip().lower() == "true"
 app = FastAPI(
     title="DukaanOS API",
     description="Smart Kirana & Grocery Store Management Platform (TiDB + SQLite compatible)",
-    version="2.5.4",
+    version="2.5.5",
     lifespan=lifespan,
     docs_url="/docs" if enable_docs else None,
     redoc_url="/redoc" if enable_docs else None,
@@ -241,4 +248,4 @@ app.include_router(expenses.router, dependencies=_owner_deps)
 
 @app.get("/")
 def root():
-    return {"app": "DukaanOS Backend", "version": "2.5.4", "health": "/api/shop/health"}
+    return {"app": "DukaanOS Backend", "version": "2.5.5", "health": "/api/shop/health"}

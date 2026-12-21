@@ -152,11 +152,17 @@ class ProductCreate(BaseModel):
     stock_qty: float = Field(ge=0, le=100_000)
     min_stock_alert: float = Field(ge=0, le=100_000, default=5)
     emoji: str = Field(default="🛒", max_length=16)
+    image_url: Optional[str] = None
 
     @field_validator("barcode")
     @classmethod
     def check_barcode(cls, v: Optional[str]) -> Optional[str]:
         return _normalize_barcode(v)
+
+    @field_validator("image_url")
+    @classmethod
+    def check_image_url(cls, v: Optional[str]) -> Optional[str]:
+        return _ensure_safe_image(v)
 
     @field_validator("selling_price", "purchase_price", "stock_qty", "min_stock_alert")
     @classmethod
@@ -173,11 +179,17 @@ class ProductUpdate(BaseModel):
     purchase_price: Optional[float] = Field(default=None, ge=0, le=1_000_000)
     min_stock_alert: Optional[float] = Field(default=None, ge=0, le=100_000)
     emoji: Optional[str] = Field(default=None, max_length=16)
+    image_url: Optional[str] = None
 
     @field_validator("barcode")
     @classmethod
     def check_barcode(cls, v: Optional[str]) -> Optional[str]:
         return _normalize_barcode(v)
+
+    @field_validator("image_url")
+    @classmethod
+    def check_image_url(cls, v: Optional[str]) -> Optional[str]:
+        return _ensure_safe_image(v)
 
     @field_validator("selling_price", "purchase_price", "min_stock_alert")
     @classmethod
@@ -226,6 +238,7 @@ class ProductOut(BaseModel):
     stock_qty: float
     min_stock_alert: float
     emoji: str
+    image_url: Optional[str] = None
     batches: List[ProductBatchOut] = []
 
     model_config = {"from_attributes": True}

@@ -66,6 +66,7 @@ class Product(Base):
     stock_qty = Column(Numeric(12, 3), nullable=False, default=0)
     min_stock_alert = Column(Numeric(12, 3), nullable=False, default=5)
     emoji = Column(String(16), nullable=False, default="🛒")
+    image_url = Column(Text, nullable=True)
     created_at = Column(DateTime, default=utcnow)
 
     movements = relationship("StockMovement", back_populates="product", cascade="all, delete-orphan")

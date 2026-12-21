@@ -149,6 +149,7 @@ def get_public_storefront(db: Session = Depends(get_db)):
                 "stock_qty": float(p.stock_qty),
                 "min_stock_alert": float(p.min_stock_alert),
                 "emoji": p.emoji,
+                "image_url": p.image_url,
                 "has_multiple_mrp": len({round(b["selling_price"], 2) for b in batch_map.get(p.id, [])}) > 1,
             }
             for p in products
