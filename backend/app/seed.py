@@ -34,15 +34,15 @@ def make_avatar_svg(initials: str, bg: str, ring: str, shirt: str) -> str:
     return "data:image/svg+xml;utf8," + urllib.parse.quote(svg)
 
 
-CURRENT_APK_VERSION_CODE = 7
-CURRENT_APK_VERSION_NAME = "2.4.1"
+CURRENT_APK_VERSION_CODE = 8
+CURRENT_APK_VERSION_NAME = "2.5.0"
 
 
 def ensure_app_version_current(db: Session):
     cfg = db.query(AppVersionConfig).first()
     notes = (
-        "Hostinger MySQL live status badge inside mobile app, "
-        "direct WhatsApp chat & In-App Updater."
+        "Unified POS + Barcode Scanner + Batch MRP Picker + Custom Trademark Bill Studio "
+        "+ /shop Customer Order QR + Owner Login Security + Full Gujarati & English UI."
     )
     if not cfg:
         cfg = AppVersionConfig(

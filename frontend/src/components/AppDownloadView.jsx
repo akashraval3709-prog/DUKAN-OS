@@ -68,7 +68,7 @@ export default function AppDownloadView({ appVersion }) {
               <span>Download DukaanOS.apk</span>
             </a>
             <div className="text-[11px] text-center text-white/75">
-              Android 8.0+ · ~4.9 MB · Direct Safe APK
+              Android 8.0+ · ~9.0 MB · Direct Safe APK
             </div>
           </div>
         </div>
