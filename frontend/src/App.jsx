@@ -44,7 +44,7 @@ const NAV_ITEMS = [
   { id: 'profile', key: 'navSettings', label: 'Settings', labelGu: 'સેટિંગ્સ', icon: Store },
 ];
 
-const APP_VERSION_CODE = Number(import.meta.env.VITE_APP_VERSION_CODE || 9);
+const APP_VERSION_CODE = Number(import.meta.env.VITE_APP_VERSION_CODE || 10);
 const VALID_TABS = new Set([...NAV_ITEMS.map((n) => n.id), 'customer-demo']);
 const ACTIVE_TAB_KEY = 'dukanos_active_tab_v1';
 const CACHE_KEY = 'dukanos_bootstrap_cache_v2';
@@ -65,7 +65,7 @@ function DukaanSplashOverlay({ shopName }) {
         </div>
       </div>
       <div className="absolute bottom-8 text-[11px] text-white/40 font-medium">
-        v2.5.1
+        v2.5.2
       </div>
     </div>
   );

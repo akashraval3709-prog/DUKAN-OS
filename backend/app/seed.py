@@ -34,15 +34,15 @@ def make_avatar_svg(initials: str, bg: str, ring: str, shirt: str) -> str:
     return "data:image/svg+xml;utf8," + urllib.parse.quote(svg)
 
 
-CURRENT_APK_VERSION_CODE = 9
-CURRENT_APK_VERSION_NAME = "2.5.1"
+CURRENT_APK_VERSION_CODE = 10
+CURRENT_APK_VERSION_NAME = "2.5.2"
 
 
 def ensure_app_version_current(db: Session):
     cfg = db.query(AppVersionConfig).first()
     notes = (
-        "Live POS stock visibility, Out-of-Stock lock with direct Quick Add Stock, "
-        "friendly bilingual Gujarati & English error handling, and slimmed APK (~4.8 MB)."
+        "Synced Open Food Facts v0 barcode preview & Fetch into Android APK, "
+        "fixed Web CSP for Open Food Facts, live POS stock lock & Owner Auth."
     )
     if not cfg:
         cfg = AppVersionConfig(
