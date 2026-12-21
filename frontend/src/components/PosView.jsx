@@ -121,6 +121,7 @@ export default function PosView({
   const [offLoading, setOffLoading] = useState(false);
   const [offNote, setOffNote] = useState('');
   const [offSuggestedName, setOffSuggestedName] = useState('');
+  const [offSuggestedData, setOffSuggestedData] = useState(null);
   const nameEditedRef = useRef(false);
   const [newProdForm, setNewProdForm] = useState({
     name_gu: '',
@@ -441,6 +442,7 @@ export default function PosView({
     setUnknownTab('create');
     setOffNote('');
     setOffSuggestedName('');
+    setOffSuggestedData(null);
     nameEditedRef.current = false;
     setNewProdForm({
       name_gu: '',
@@ -463,6 +465,7 @@ export default function PosView({
           return;
         }
         setOffSuggestedName(suggestion.name_en);
+        setOffSuggestedData(suggestion);
         setOffNote('found');
         setNewProdForm((prev) => ({
           ...prev,
@@ -1748,17 +1751,44 @@ export default function PosView({
                 <form onSubmit={handleCreateFromBarcode} className="space-y-3">
                   {offLoading && (
                     <div className="p-2 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] text-[11px] font-medium">
-                      Looking up product name on Open Food Facts...
+                      {isGu
+                        ? 'Open Food Facts માંથી વસ્તુની માહિતી લાવી રહ્યા છીએ...'
+                        : 'Fetching product details from Open Food Facts...'}
                     </div>
                   )}
                   {!offLoading && offNote === 'found' && (
-                    <div className="p-2 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-[#166534] text-[11px] font-medium">
-                      Suggested: <strong>{offSuggestedName}</strong> — verify name and enter MRP/selling price.
+                    <div className="p-2.5 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-[#166534] text-[11px] flex items-center gap-2.5">
+                      {offSuggestedData?.image_url ? (
+                        <img
+                          src={offSuggestedData.image_url}
+                          alt={offSuggestedName}
+                          className="w-11 h-11 rounded-md object-contain bg-white border border-[#DCE2E7] shrink-0"
+                        />
+                      ) : (
+                        <div className="w-11 h-11 rounded-md bg-white border border-[#DCE2E7] flex items-center justify-center text-lg shrink-0">
+                          {offSuggestedData?.emoji || '🛒'}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="font-bold truncate">{offSuggestedName}</div>
+                        <div className="opacity-85 truncate">
+                          {[offSuggestedData?.brand, offSuggestedData?.quantity, offSuggestedData?.category]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </div>
+                        <div className="text-[10px] opacity-75">
+                          {isGu
+                            ? 'Open Food Facts માંથી મળી ગયું — MRP/વેચાણ ભાવ લખો.'
+                            : 'Verify name and enter MRP/selling price.'}
+                        </div>
+                      </div>
                     </div>
                   )}
                   {!offLoading && offNote === 'not_found' && (
                     <div className="p-2 rounded-lg bg-[#F4F6F8] text-[#5B6B73] text-[11px]">
-                      No online suggestion found. Enter product details below.
+                      {isGu
+                        ? 'Open Food Facts પર આ બારકોડ મળ્યો નથી. વિગત નીચે ભરો.'
+                        : 'No Open Food Facts match found. Enter product details below.'}
                     </div>
                   )}
 

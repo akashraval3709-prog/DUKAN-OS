@@ -1,8 +1,10 @@
-// Free, no-API-key Open Food Facts lookup for unknown product barcodes (auto-suggest only)
-const OFF_TIMEOUT_MS = 6000;
+// Free, no-API-key Open Food Facts v0 API ONLY:
+// https://world.openfoodfacts.org/api/v0/product/{barcode}.json
+const OFF_TIMEOUT_MS = 8000;
+const OFF_V0_BASE_URL = 'https://world.openfoodfacts.org/api/v0/product';
 
-function mapCategoryAndEmoji(rawCategories = [], productName = '') {
-  const hay = `${rawCategories.join(' ')} ${productName}`.toLowerCase();
+function mapCategoryAndEmoji(rawCategories = [], rawCategoryText = '', productName = '') {
+  const hay = `${rawCategories.join(' ')} ${rawCategoryText} ${productName}`.toLowerCase();
 
   if (/(oil|ghee|butter-oil|sunflower|groundnut|mustard-oil|tel)/.test(hay)) {
     return { category: 'Oil & Ghee', emoji: '🫗' };
@@ -32,6 +34,16 @@ function guessUnit(quantityText = '') {
   return 'packet';
 }
 
+function cleanDisplayCase(text = '') {
+  const trimmed = String(text || '').trim();
+  if (!trimmed) return '';
+  // Title-case all-lowercase names like "maggi" -> "Maggi" while keeping mixed-case brands intact
+  if (trimmed === trimmed.toLowerCase()) {
+    return trimmed.replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+  return trimmed;
+}
+
 export async function lookupOpenFoodFacts(barcode) {
   const code = String(barcode || '').trim();
   if (!/^[0-9]{6,14}$/.test(code)) {
@@ -42,20 +54,19 @@ export async function lookupOpenFoodFacts(barcode) {
   const timer = setTimeout(() => controller.abort(), OFF_TIMEOUT_MS);
 
   try {
-    const res = await fetch(
-      `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(
-        code
-      )}.json?fields=product_name,product_name_en,brands,quantity,categories_tags`,
-      { signal: controller.signal }
-    );
+    const res = await fetch(`${OFF_V0_BASE_URL}/${encodeURIComponent(code)}.json`, {
+      signal: controller.signal,
+    });
     if (!res.ok) return null;
     const data = await res.json();
     if (data?.status !== 1 || !data?.product) return null;
 
     const p = data.product;
-    const rawName = (p.product_name_en || p.product_name || '').trim();
+    const rawName = cleanDisplayCase(p.product_name_en || p.product_name || '');
     const brand = (p.brands || '').split(',')[0].trim();
-    const qty = (p.quantity || '').trim();
+    const qty = String(p.quantity || '').trim();
+    const categoriesText = String(p.categories || '').trim();
+    const imageUrl = String(p.image_front_small_url || p.image_front_url || p.image_url || '').trim();
 
     if (!rawName && !brand) return null;
 
@@ -67,15 +78,20 @@ export async function lookupOpenFoodFacts(barcode) {
       displayName = `${displayName} (${qty})`;
     }
 
-    const { category, emoji } = mapCategoryAndEmoji(p.categories_tags || [], displayName);
+    const { category, emoji } = mapCategoryAndEmoji(p.categories_tags || [], categoriesText, displayName);
     return {
+      code: String(data.code || code),
       name_en: displayName.slice(0, 140),
+      product_name: rawName,
       brand,
       quantity: qty,
+      categories: categoriesText,
       category,
       emoji,
       base_unit: guessUnit(qty),
-      source: 'Open Food Facts',
+      image_url: imageUrl,
+      countries: String(p.countries || '').trim(),
+      source: 'Open Food Facts v0',
     };
   } catch {
     return null;

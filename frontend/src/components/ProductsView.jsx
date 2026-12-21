@@ -41,7 +41,8 @@ function isBatchExpiringSoon(batch) {
 }
 
 export default function ProductsView({ products = [], onRefresh }) {
-  const { t } = useLang();
+  const { lang, t } = useLang();
+  const isGu = lang === 'gu';
   const savedState = useRef(readStorage(PRODUCTS_STATE_KEY, null)).current;
   const [search, setSearch] = useState(savedState?.search || '');
   const [stockFilter, setStockFilter] = useState(savedState?.stockFilter || 'all'); // all | low | out | no_barcode | expiring
@@ -53,6 +54,7 @@ export default function ProductsView({ products = [], onRefresh }) {
   const [showAddModal, setShowAddModal] = useState(false);
   const [addScanActive, setAddScanActive] = useState(false);
   const [addOffNote, setAddOffNote] = useState('');
+  const [addOffData, setAddOffData] = useState(null);
   const [addOffLoading, setAddOffLoading] = useState(false);
 
   const [editTarget, setEditTarget] = useState(null);
@@ -124,21 +126,33 @@ export default function ProductsView({ products = [], onRefresh }) {
     });
   }, [products, stockFilter, search]);
 
-  const handleBarcodeLookupForAdd = async (code) => {
+  const handleBarcodeLookupForAdd = async (rawCode) => {
+    const code = String(rawCode || '').trim();
+    if (!code) return;
     setForm((prev) => ({ ...prev, barcode: code }));
-    playScanFeedback('success', true);
     setAddOffLoading(true);
     setAddOffNote('');
+    setAddOffData(null);
     const suggestion = await lookupOpenFoodFacts(code);
     setAddOffLoading(false);
     if (!suggestion) {
-      setAddOffNote('No online name suggestion — enter details manually.');
+      setAddOffNote(
+        isGu
+          ? 'Open Food Facts પર આ બારકોડ મળ્યો નથી — વિગત જાતે ભરો.'
+          : 'Not found on Open Food Facts — enter details manually.'
+      );
       return;
     }
-    setAddOffNote(`Suggested: ${suggestion.name_en} (verify name & enter MRP/price)`);
+    playScanFeedback('success', true);
+    setAddOffData(suggestion);
+    setAddOffNote(
+      isGu
+        ? 'Open Food Facts માંથી માહિતી મળી ગઈ છે — MRP / વેચાણ ભાવ લખો.'
+        : 'Data loaded from Open Food Facts — verify name & enter MRP/price.'
+    );
     setForm((prev) => ({
       ...prev,
-      name_en: prev.name_en.trim() ? prev.name_en : suggestion.name_en,
+      name_en: suggestion.name_en || prev.name_en,
       category: suggestion.category || prev.category,
       emoji: suggestion.emoji || prev.emoji,
       base_unit: suggestion.base_unit || prev.base_unit,
@@ -633,19 +647,53 @@ export default function ProductsView({ products = [], onRefresh }) {
                     <span>{addScanActive ? 'Hide Camera' : 'Scan Barcode'}</span>
                   </button>
                 </div>
-                <input
-                  value={form.barcode}
-                  onChange={(e) => setForm({ ...form, barcode: e.target.value })}
-                  placeholder="Scan or type e.g. 8901058852424"
-                  className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-3 py-2 font-mono font-semibold"
-                />
+                <div className="mt-1 flex items-center gap-2">
+                  <input
+                    value={form.barcode}
+                    onChange={(e) => setForm({ ...form, barcode: e.target.value })}
+                    placeholder="e.g. 8901058000290"
+                    className="flex-1 rounded-lg border border-[#E4E8EC] px-3 py-2 font-mono font-semibold"
+                  />
+                  <button
+                    type="button"
+                    disabled={addOffLoading || !form.barcode.trim()}
+                    onClick={() => handleBarcodeLookupForAdd(form.barcode)}
+                    className="px-3 py-2 rounded-lg bg-[#315762] hover:bg-[#24424B] disabled:opacity-50 text-white text-[11px] font-semibold shrink-0 transition"
+                  >
+                    {addOffLoading ? (isGu ? 'શોધી રહ્યા છીએ...' : 'Fetching...') : isGu ? 'ડેટા લાવો' : 'Fetch'}
+                  </button>
+                </div>
                 {addOffLoading && (
                   <div className="mt-1.5 text-[11px] text-[#1E40AF] font-medium">
-                    Checking Open Food Facts for product name...
+                    {isGu
+                      ? 'Open Food Facts માંથી વસ્તુની માહિતી લાવી રહ્યા છીએ...'
+                      : 'Fetching product details from Open Food Facts...'}
                   </div>
                 )}
-                {!addOffLoading && addOffNote && (
-                  <div className="mt-1.5 text-[11px] text-[#166534] bg-[#F0FDF4] border border-[#BBF7D0] px-2 py-1 rounded">
+                {!addOffLoading && addOffData && (
+                  <div className="mt-2 p-2.5 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] flex items-center gap-2.5">
+                    {addOffData.image_url ? (
+                      <img
+                        src={addOffData.image_url}
+                        alt={addOffData.name_en}
+                        className="w-11 h-11 rounded-md object-contain bg-white border border-[#DCE2E7] shrink-0"
+                      />
+                    ) : (
+                      <div className="w-11 h-11 rounded-md bg-white border border-[#DCE2E7] flex items-center justify-center text-lg shrink-0">
+                        {addOffData.emoji}
+                      </div>
+                    )}
+                    <div className="min-w-0 text-[11px] text-[#166534]">
+                      <div className="font-bold truncate">{addOffData.name_en}</div>
+                      <div className="opacity-85 truncate">
+                        {[addOffData.brand, addOffData.quantity, addOffData.category].filter(Boolean).join(' · ')}
+                      </div>
+                      <div className="text-[10px] opacity-75">{addOffNote}</div>
+                    </div>
+                  </div>
+                )}
+                {!addOffLoading && !addOffData && addOffNote && (
+                  <div className="mt-1.5 text-[11px] text-[#5B6B73] bg-[#F4F6F8] border border-[#E4E8EC] px-2 py-1 rounded">
                     {addOffNote}
                   </div>
                 )}
