@@ -26,13 +26,15 @@ import { api } from '../api';
 import { useLang } from '../i18n/LanguageContext';
 import { playScanFeedback } from '../utils/barcodeSound';
 import { lookupOpenFoodFacts } from '../utils/openFoodFacts';
+import { translateErrorMessage } from '../utils/friendlyError';
 import { parseScannedOrderQr, resolveOrCreateOrderFromQr } from '../utils/orderQr';
 import { readStorage, writeStorage } from '../utils/storage';
-import { QUICK_WEIGHTS, UNIT_OPTIONS, calcLineTotal, formatINR, formatStock } from '../utils/units';
+import { QUICK_WEIGHTS, UNIT_OPTIONS, calcLineTotal, formatINR, formatStock, toBaseQty } from '../utils/units';
 import { parseVoiceOrder } from '../utils/voiceParser';
 import BatchPickerModal, { getDefaultBatch, needsBatchPicker } from './BatchPickerModal';
 import OrderTallyModal from './OrderTallyModal';
 import PaymentModal from './PaymentModal';
+import QuickStockInModal from './QuickStockInModal';
 
 // Code-split html5-qrcode so initial web load stays fast on mobile 4G
 const BarcodeCameraScanner = lazy(() => import('./BarcodeCameraScanner'));
@@ -75,7 +77,8 @@ export default function PosView({
   onSaleCompleted,
   onRefresh,
 }) {
-  const { t } = useLang();
+  const { lang, t } = useLang();
+  const isGu = lang === 'gu';
   const initialDraft = useRef(readStorage(POS_DRAFT_KEY, null)).current;
   const [mode, setMode] = useState(initialMode === 'scan' ? 'scan' : 'catalog');
   const [search, setSearch] = useState(initialDraft?.search || '');
@@ -97,9 +100,13 @@ export default function PosView({
   const [cooldownMs, setCooldownMs] = useState(1500);
   const [manualCode, setManualCode] = useState('');
   const [lookingUp, setLookingUp] = useState(false);
-  const [scannerStatus, setScannerStatus] = useState('Camera or USB/Bluetooth gun ready');
+  const [scannerStatus, setScannerStatus] = useState(
+    isGu ? 'કેમેરા અથવા USB બારકોડ ગન તૈયાર છે' : 'Camera or USB/Bluetooth gun ready'
+  );
   const [lastScan, setLastScan] = useState(null);
   const [scanHistory, setScanHistory] = useState([]);
+  const [quickStockProduct, setQuickStockProduct] = useState(null);
+  const [voiceSkipped, setVoiceSkipped] = useState([]);
 
   // Batch Picker Queue (handles single clicks, scans, and multi-item voice batches cleanly)
   const [batchQueue, setBatchQueue] = useState([]); // [{ product, qty, unit, source, code }]
@@ -141,8 +148,10 @@ export default function PosView({
   const modalOpenRef = useRef(false);
 
   useEffect(() => {
-    modalOpenRef.current = Boolean(unknownCode || payModalOpen || voiceOpen || batchQueue.length > 0 || scannedOrder);
-  }, [unknownCode, payModalOpen, voiceOpen, batchQueue.length, scannedOrder]);
+    modalOpenRef.current = Boolean(
+      unknownCode || payModalOpen || voiceOpen || batchQueue.length > 0 || scannedOrder || quickStockProduct
+    );
+  }, [unknownCode, payModalOpen, voiceOpen, batchQueue.length, scannedOrder, quickStockProduct]);
 
   useEffect(() => {
     if (initialMode === 'scan') {
@@ -216,19 +225,63 @@ export default function PosView({
     });
   }, [products, category, search]);
 
+  const getAvailableBaseStock = useCallback((prod, batchId = null) => {
+    if (!prod) return 0;
+    if (batchId != null) {
+      const batch = (prod.batches || []).find((b) => b.id === batchId);
+      if (batch) return Math.max(0, Math.round(Number(batch.stock_qty || 0) * 1000) / 1000);
+    }
+    return Math.max(0, Math.round(Number(prod.stock_qty || 0) * 1000) / 1000);
+  }, []);
+
+  const getCartUsedBaseQty = useCallback((cartArr, prodId, batchId = null, excludeIdx = -1) => {
+    const total = cartArr.reduce((sum, item, idx) => {
+      if (idx === excludeIdx) return sum;
+      if (item.product?.id !== prodId) return sum;
+      if (batchId != null && (item.batch_id ?? null) !== batchId) return sum;
+      return sum + toBaseQty(item.qty_input, item.unit_input, item.product.base_unit);
+    }, 0);
+    return Math.round(total * 1000) / 1000;
+  }, []);
+
   const cartByProductId = useMemo(() => {
     const map = {};
     cart.forEach((item, index) => {
       const pid = item.product.id;
+      const baseQty = toBaseQty(item.qty_input, item.unit_input, item.product.base_unit);
       if (!map[pid]) {
-        map[pid] = { item, index, count: 1, totalQty: Number(item.qty_input) || 0 };
+        map[pid] = {
+          item,
+          index,
+          count: 1,
+          totalQty: Number(item.qty_input) || 0,
+          totalBaseQty: Math.round(baseQty * 1000) / 1000,
+        };
       } else {
         map[pid].count += 1;
         map[pid].totalQty = Math.round((map[pid].totalQty + (Number(item.qty_input) || 0)) * 1000) / 1000;
+        map[pid].totalBaseQty = Math.round((map[pid].totalBaseQty + baseQty) * 1000) / 1000;
       }
     });
     return map;
   }, [cart]);
+
+  const cartStockInfo = useMemo(() => {
+    const byIdx = {};
+    let hasIssue = false;
+    cart.forEach((item, idx) => {
+      const prod = item.product;
+      const avail = getAvailableBaseStock(prod, item.batch_id ?? null);
+      const otherUsedSameScope = getCartUsedBaseQty(cart, prod.id, item.batch_id ?? null, idx);
+      const thisBase = Math.round(toBaseQty(item.qty_input, item.unit_input, prod.base_unit) * 1000) / 1000;
+      const totalUsed = Math.round((thisBase + otherUsedSameScope) * 1000) / 1000;
+      const remaining = Math.round((avail - totalUsed) * 1000) / 1000;
+      const over = totalUsed > avail + 0.0001 || avail <= 0;
+      if (over) hasIssue = true;
+      byIdx[idx] = { avail, thisBase, totalUsed, remaining, over };
+    });
+    return { byIdx, hasIssue };
+  }, [cart, getAvailableBaseStock, getCartUsedBaseQty]);
 
   const pushHistory = useCallback((entry) => {
     setScanHistory((prev) =>
@@ -236,44 +289,75 @@ export default function PosView({
     );
   }, []);
 
-  const addToCartWithBatch = useCallback((prod, qty = 1, unit = null, batch = null) => {
-    setMobileCartExpanded(true);
-    const resolvedBatch = batch || getDefaultBatch(prod);
-    const batchId = resolvedBatch?.id ?? null;
-    const unitPrice = resolvedBatch ? Number(resolvedBatch.selling_price) : Number(prod.selling_price);
-    const batchLabel = resolvedBatch?.batch_label || null;
+  const addToCartWithBatch = useCallback(
+    (prod, qty = 1, unit = null, batch = null) => {
+      const resolvedBatch = batch || getDefaultBatch(prod);
+      const batchId = resolvedBatch?.id ?? null;
+      const unitPrice = resolvedBatch ? Number(resolvedBatch.selling_price) : Number(prod.selling_price);
+      const batchLabel = resolvedBatch?.batch_label || null;
+      const resolvedUnit = unit || prod.base_unit;
+      const addBase = Math.round(toBaseQty(qty, resolvedUnit, prod.base_unit) * 1000) / 1000;
+      const availBase = getAvailableBaseStock(prod, batchId);
+      const alreadyUsed = getCartUsedBaseQty(cart, prod.id, batchId);
 
-    setCart((prev) => {
-      const idx = prev.findIndex((c) => c.product.id === prod.id && (c.batch_id ?? null) === batchId);
-      if (idx >= 0 && !unit) {
-        const updated = [...prev];
-        updated[idx] = {
-          ...updated[idx],
-          product: prod,
-          unit_price: unitPrice,
-          batch_label: batchLabel,
-          qty_input: Math.round((Number(updated[idx].qty_input) + Number(qty)) * 1000) / 1000,
-        };
-        return updated;
+      if (availBase <= 0) {
+        setError(
+          isGu
+            ? `${prod.name_gu} (${prod.name_en}) નો સ્ટોક ખલાસ છે. "+ માલ ઉમેરો" બટનથી પહેલા સ્ટોક ઉમેરો.`
+            : `${prod.name_en} is out of stock. Use "+ Add Stock" to restock first.`
+        );
+        return false;
       }
-      return [
-        {
-          product: prod,
-          batch_id: batchId,
-          batch_label: batchLabel,
-          unit_price: unitPrice,
-          qty_input: Number(qty),
-          unit_input: unit || prod.base_unit,
-        },
-        ...prev,
-      ];
-    });
-  }, []);
+      if (alreadyUsed + addBase > availBase + 0.0001) {
+        const left = Math.max(0, Math.round((availBase - alreadyUsed) * 1000) / 1000);
+        setError(
+          isGu
+            ? `${prod.name_gu} (${batchLabel || prod.name_en}) માં ફક્ત ${formatStock(left, prod.base_unit)} સ્ટોક બાકી છે.`
+            : `Only ${formatStock(left, prod.base_unit)} stock left for ${prod.name_en}${batchLabel ? ` (${batchLabel})` : ''}.`
+        );
+        return false;
+      }
+
+      setError('');
+      setMobileCartExpanded(true);
+      setCart((prev) => {
+        const idx = prev.findIndex((c) => c.product.id === prod.id && (c.batch_id ?? null) === batchId);
+        if (idx >= 0 && !unit) {
+          const updated = [...prev];
+          updated[idx] = {
+            ...updated[idx],
+            product: prod,
+            unit_price: unitPrice,
+            batch_label: batchLabel,
+            qty_input: Math.round((Number(updated[idx].qty_input) + Number(qty)) * 1000) / 1000,
+          };
+          return updated;
+        }
+        return [
+          {
+            product: prod,
+            batch_id: batchId,
+            batch_label: batchLabel,
+            unit_price: unitPrice,
+            qty_input: Number(qty),
+            unit_input: resolvedUnit,
+          },
+          ...prev,
+        ];
+      });
+      return true;
+    },
+    [cart, getAvailableBaseStock, getCartUsedBaseQty, isGu]
+  );
 
   const addToCart = useCallback(
     (prod, qty = 1, unit = null, forceDirect = false) => {
       if (Number(prod.stock_qty) <= 0) {
-        setError(`${prod.name_en} is out of stock.`);
+        setError(
+          isGu
+            ? `${prod.name_gu} (${prod.name_en}) નો સ્ટોક ખલાસ છે. "+ માલ ઉમેરો" બટનથી પહેલા સ્ટોક ઉમેરો.`
+            : `${prod.name_en} is out of stock. Use "+ Add Stock" to restock first.`
+        );
         return;
       }
       setError('');
@@ -283,22 +367,39 @@ export default function PosView({
       }
       addToCartWithBatch(prod, qty, unit, null);
     },
-    [addToCartWithBatch]
+    [addToCartWithBatch, isGu]
   );
 
   const updateCartItem = (idx, patch) => {
+    setError('');
     setCart((prev) => prev.map((item, i) => (i === idx ? { ...item, ...patch } : item)));
   };
 
   const stepCartQty = (idx, delta) => {
-    setCart((prev) => {
-      const copy = [...prev];
-      const current = Number(copy[idx].qty_input) || 1;
-      const next = Math.round((current + delta) * 1000) / 1000;
-      if (next <= 0) copy.splice(idx, 1);
-      else copy[idx] = { ...copy[idx], qty_input: next };
-      return copy;
-    });
+    const item = cart[idx];
+    if (!item) return;
+    const current = Number(item.qty_input) || 1;
+    const next = Math.round((current + delta) * 1000) / 1000;
+    if (next <= 0) {
+      setError('');
+      setCart((prev) => prev.filter((_, i) => i !== idx));
+      return;
+    }
+    if (delta > 0) {
+      const availBase = getAvailableBaseStock(item.product, item.batch_id ?? null);
+      const otherUsed = getCartUsedBaseQty(cart, item.product.id, item.batch_id ?? null, idx);
+      const nextBase = toBaseQty(next, item.unit_input, item.product.base_unit);
+      if (otherUsed + nextBase > availBase + 0.0001) {
+        setError(
+          isGu
+            ? `${item.product.name_gu} નો ફક્ત ${formatStock(availBase, item.product.base_unit)} સ્ટોક ઉપલબ્ધ છે.`
+            : `Only ${formatStock(availBase, item.product.base_unit)} available for ${item.product.name_en}.`
+        );
+        return;
+      }
+    }
+    setError('');
+    setCart((prev) => prev.map((c, i) => (i === idx ? { ...c, qty_input: next } : c)));
   };
 
   const removeCartItem = (idx) => {
@@ -393,14 +494,16 @@ export default function PosView({
           setLastScan({
             status: 'added',
             code: ord.order_number,
-            message: `Customer Order ${ord.order_number} verified & loaded for tally!`,
+            message: isGu
+              ? `ગ્રાહક ઓર્ડર ${ord.order_number} મળી ગયો છે!`
+              : `Customer Order ${ord.order_number} verified & loaded for tally!`,
           });
         } catch (err) {
           playScanFeedback('error', soundEnabled);
           setLastScan({
             status: 'unknown',
             code: parsedOrderQr.refCode || parsedOrderQr.orderNumber || 'QR',
-            message: err.message || 'Could not load customer order QR.',
+            message: translateErrorMessage(err.message, err.status, lang),
           });
         } finally {
           setLookingUp(false);
@@ -424,8 +527,12 @@ export default function PosView({
 
       if (!match) {
         playScanFeedback('error', soundEnabled);
-        setLastScan({ status: 'unknown', code, message: 'Not linked to any product yet.' });
-        pushHistory({ code, status: 'unknown', label: 'Not Found' });
+        setLastScan({
+          status: 'unknown',
+          code,
+          message: isGu ? 'આ બારકોડ કોઈ વસ્તુ સાથે જોડાયેલો નથી.' : 'Not linked to any product yet.',
+        });
+        pushHistory({ code, status: 'unknown', label: isGu ? 'મળ્યું નથી' : 'Not Found' });
         openUnknownBarcode(code);
         return;
       }
@@ -436,9 +543,9 @@ export default function PosView({
           status: 'out_of_stock',
           code,
           product: match,
-          message: 'Out of stock (0 available).',
+          message: isGu ? 'સ્ટોક ખલાસ છે (0 ઉપલબ્ધ). નીચેથી તરત ઉમેરો.' : 'Out of stock (0 available). Add stock directly below.',
         });
-        pushHistory({ code, status: 'out_of_stock', label: 'Out of Stock', name: match.name_gu });
+        pushHistory({ code, status: 'out_of_stock', label: isGu ? 'ખલાસ' : 'Out of Stock', name: match.name_gu });
         return;
       }
 
@@ -448,7 +555,7 @@ export default function PosView({
           status: 'batch_pick',
           code,
           product: match,
-          message: 'Multiple MRP batches — choose matching batch.',
+          message: isGu ? 'એકથી વધુ MRP બેચ છે — સાચી બેચ પસંદ કરો.' : 'Multiple MRP batches — choose matching batch.',
         });
         setBatchQueue((q) => [...q, { product: match, qty: 1, unit: null, source, code }]);
         return;
@@ -458,23 +565,41 @@ export default function PosView({
       const existed = cart.some(
         (c) => c.product.id === match.id && (c.batch_id ?? null) === (defaultBatch?.id ?? null)
       );
-      addToCartWithBatch(match, 1, null, defaultBatch);
+      const added = addToCartWithBatch(match, 1, null, defaultBatch);
+      if (!added) {
+        playScanFeedback('warn', soundEnabled);
+        setLastScan({
+          status: 'out_of_stock',
+          code,
+          product: match,
+          message: isGu
+            ? 'ઉપલબ્ધ સ્ટોક પૂરો થઈ ગયો છે. વધુ ઉમેરવા માલ ઉમેરો.'
+            : 'All available stock is already in this bill. Add stock to continue.',
+        });
+        return;
+      }
       playScanFeedback('success', soundEnabled);
       setLastScan({
         status: existed ? 'incremented' : 'added',
         code,
         product: match,
-        message: existed ? 'Quantity increased (+1).' : 'Added to current bill.',
+        message: existed
+          ? isGu
+            ? 'જથ્થો વધાર્યો (+1).'
+            : 'Quantity increased (+1).'
+          : isGu
+          ? 'બિલમાં ઉમેરાયું.'
+          : 'Added to current bill.',
       });
       pushHistory({
         code,
         status: existed ? 'incremented' : 'added',
-        label: existed ? '+1' : 'Added',
+        label: existed ? '+1' : isGu ? 'ઉમેર્યું' : 'Added',
         name: match.name_gu,
         price: defaultBatch ? defaultBatch.selling_price : match.selling_price,
       });
     },
-    [addToCartWithBatch, cart, onRefresh, openUnknownBarcode, products, pushHistory, soundEnabled]
+    [addToCartWithBatch, cart, isGu, lang, onRefresh, openUnknownBarcode, products, pushHistory, soundEnabled]
   );
 
   // Global USB / Bluetooth barcode scanner gun listener (active across BOTH Catalog & Scan modes)
@@ -536,11 +661,16 @@ export default function PosView({
       await onRefresh?.();
       if (Number(created.stock_qty) > 0) addToCartWithBatch(created, 1, null, getDefaultBatch(created));
       playScanFeedback('success', soundEnabled);
-      setLastScan({ status: 'added', code: unknownCode, product: created, message: 'Created & added to bill.' });
-      pushHistory({ code: unknownCode, status: 'added', label: 'Created', name: created.name_gu, price: created.selling_price });
+      setLastScan({
+        status: 'added',
+        code: unknownCode,
+        product: created,
+        message: isGu ? 'નવી વસ્તુ સાચવીને બિલમાં ઉમેરી.' : 'Created & added to bill.',
+      });
+      pushHistory({ code: unknownCode, status: 'added', label: isGu ? 'નવું' : 'Created', name: created.name_gu, price: created.selling_price });
       setUnknownCode(null);
     } catch (err) {
-      setModalError(err.message || 'Could not save product.');
+      setModalError(translateErrorMessage(err.message, err.status, lang));
     } finally {
       setSavingModal(false);
     }
@@ -561,10 +691,10 @@ export default function PosView({
         }
       }
       playScanFeedback('success', soundEnabled);
-      pushHistory({ code: unknownCode, status: 'added', label: 'Linked', name: updated.name_gu, price: updated.selling_price });
+      pushHistory({ code: unknownCode, status: 'added', label: isGu ? 'જોડ્યું' : 'Linked', name: updated.name_gu, price: updated.selling_price });
       setUnknownCode(null);
     } catch (err) {
-      setModalError(err.message || 'Could not link barcode.');
+      setModalError(translateErrorMessage(err.message, err.status, lang));
     } finally {
       setSavingModal(false);
     }
@@ -603,7 +733,11 @@ export default function PosView({
     }
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
-      setError('Speech recognition is unavailable in this browser. Type items inside Voice Bill instead.');
+      setError(
+        isGu
+          ? 'આ બ્રાઉઝરમાં માઇક સપોર્ટ ઉપલબ્ધ નથી. તમે વોઇસ બોક્સમાં ટાઇપ કરી શકો છો.'
+          : 'Voice recognition is unavailable in this browser. You can type items inside Voice Bill instead.'
+      );
       return;
     }
     const rec = new SpeechRec();
@@ -648,8 +782,12 @@ export default function PosView({
   const applyVoiceItems = () => {
     stopVoiceSession();
     const pendingBatches = [];
+    const skipped = [];
     voiceMatches.forEach((m) => {
-      if (Number(m.product.stock_qty) <= 0) return;
+      if (Number(m.product.stock_qty) <= 0) {
+        skipped.push(m.product);
+        return;
+      }
       if (needsBatchPicker(m.product)) {
         pendingBatches.push({
           product: m.product,
@@ -659,9 +797,11 @@ export default function PosView({
           code: m.product.barcode || '',
         });
       } else {
-        addToCartWithBatch(m.product, m.qty_input, m.unit_input, getDefaultBatch(m.product));
+        const ok = addToCartWithBatch(m.product, m.qty_input, m.unit_input, getDefaultBatch(m.product));
+        if (!ok) skipped.push(m.product);
       }
     });
+    setVoiceSkipped(skipped);
     setVoiceOpen(false);
     setVoiceText('');
     latestVoiceRef.current = '';
@@ -676,7 +816,22 @@ export default function PosView({
     if (!cart.length) return;
     const invalidItem = cart.find((c) => !Number.isFinite(Number(c.qty_input)) || Number(c.qty_input) <= 0);
     if (invalidItem) {
-      setError(`Enter a valid quantity > 0 for ${invalidItem.product.name_en}.`);
+      setError(
+        isGu
+          ? `${invalidItem.product.name_gu} માટે સાચો જથ્થો (0 થી વધારે) લખો.`
+          : `Enter a valid quantity greater than 0 for ${invalidItem.product.name_en}.`
+      );
+      return;
+    }
+    const overIdx = cart.findIndex((_, idx) => cartStockInfo.byIdx[idx]?.over);
+    if (overIdx >= 0) {
+      const bad = cart[overIdx];
+      const info = cartStockInfo.byIdx[overIdx];
+      setError(
+        isGu
+          ? `${bad.product.name_gu} નો ફક્ત ${formatStock(info.avail, bad.product.base_unit)} સ્ટોક ઉપલબ્ધ છે. પહેલા જથ્થો ઘટાડો અથવા માલ ઉમેરો.`
+          : `Only ${formatStock(info.avail, bad.product.base_unit)} stock available for ${bad.product.name_en}. Reduce qty or add stock first.`
+      );
       return;
     }
     setError('');
@@ -697,6 +852,7 @@ export default function PosView({
       };
       const sale = await api.createSale(payload);
       setCart([]);
+      setVoiceSkipped([]);
       setPayModalOpen(false);
       setSelectedCustomerId('');
       setNewCustName('');
@@ -704,7 +860,7 @@ export default function PosView({
       setShowQuickCust(false);
       onSaleCompleted(sale);
     } catch (err) {
-      setError(err.message);
+      setError(translateErrorMessage(err.message, err.status, lang));
     } finally {
       setSubmitting(false);
     }
@@ -780,11 +936,40 @@ export default function PosView({
       </div>
 
       {error && !payModalOpen && (
-        <div className="bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs font-medium px-3.5 py-2.5 rounded-lg flex items-center justify-between">
+        <div className="bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs font-medium px-3.5 py-2.5 rounded-lg flex items-center justify-between gap-2">
           <span>{error}</span>
           <button type="button" onClick={() => setError('')}>
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4 shrink-0" />
           </button>
+        </div>
+      )}
+
+      {voiceSkipped.length > 0 && (
+        <div className="bg-[#FFFBEB] border border-[#FDE68A] text-[#92400E] text-xs px-3.5 py-2.5 rounded-lg space-y-2">
+          <div className="flex items-start justify-between gap-2">
+            <span className="font-semibold">
+              {isGu
+                ? 'આ વસ્તુઓનો સ્ટોક ખલાસ/ઓછો હોવાથી બિલમાં ઉમેરી શકાઈ નથી:'
+                : 'Skipped items (out of stock or insufficient stock):'}
+            </span>
+            <button type="button" onClick={() => setVoiceSkipped([])}>
+              <X className="w-4 h-4 shrink-0" />
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {voiceSkipped.map((sp) => (
+              <button
+                key={sp.id}
+                type="button"
+                onClick={() => setQuickStockProduct(sp)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-[#F59E0B]/50 hover:bg-[#FEF3C7] text-[#92400E] text-[11px] font-semibold"
+              >
+                <PackagePlus className="w-3 h-3 text-[#E9631A]" />
+                <span>{sp.emoji} {sp.name_gu}</span>
+                <span className="text-[#E9631A]">· {isGu ? '+ માલ ઉમેરો' : '+ Add Stock'}</span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
@@ -839,17 +1024,23 @@ export default function PosView({
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {filteredProducts.map((p) => {
-                  const out = Number(p.stock_qty) <= 0;
-                  const low = !out && Number(p.stock_qty) <= Number(p.min_stock_alert);
+                  const totalStock = Math.max(0, Math.round(Number(p.stock_qty || 0) * 1000) / 1000);
+                  const out = totalStock <= 0;
+                  const low = !out && totalStock <= Number(p.min_stock_alert || 0);
                   const inCart = cartByProductId[p.id];
                   const isSelected = Boolean(inCart);
                   const multiBatch = needsBatchPicker(p);
+                  const remainingAfterCart = isSelected
+                    ? Math.max(0, Math.round((totalStock - inCart.totalBaseQty) * 1000) / 1000)
+                    : totalStock;
+                  const maxReached = !out && isSelected && remainingAfterCart <= 0;
 
                   return (
                     <div
                       key={p.id}
                       onClick={() => !out && addToCart(p, 1)}
-                      role="button"
+                      role={out ? 'group' : 'button'}
+                      aria-disabled={out}
                       tabIndex={out ? -1 : 0}
                       onKeyDown={(e) => {
                         if (!out && (e.key === 'Enter' || e.key === ' ')) {
@@ -859,52 +1050,89 @@ export default function PosView({
                       }}
                       className={`text-left rounded-xl p-3 border transition flex flex-col justify-between gap-2 select-none ${
                         out
-                          ? 'bg-white/60 opacity-60 border-[#E4E8EC] cursor-not-allowed'
+                          ? 'bg-[#FEF2F2]/40 border-[#FECACA] cursor-not-allowed'
                           : isSelected
                           ? 'bg-[#FFF8F4] border-[#E9631A] shadow-2xs cursor-pointer'
                           : 'bg-white border-[#E4E8EC] hover:border-[#315762]/50 hover:shadow-2xs cursor-pointer'
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-1.5">
-                        <span className="text-xl leading-none">{p.emoji}</span>
-                        {isSelected ? (
-                          <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#E9631A] text-white tabular-nums">
-                            <Check className="w-2.5 h-2.5 stroke-[3]" />
-                            {inCart.count > 1 ? `${inCart.count} batches` : inCart.totalQty}
-                          </span>
-                        ) : (
+                      <div className="flex items-start justify-between gap-1.5 flex-wrap">
+                        <span className={`text-xl leading-none ${out ? 'grayscale opacity-70' : ''}`}>{p.emoji}</span>
+                        <div className="flex items-center gap-1 flex-wrap justify-end">
                           <span
                             className={`text-[10px] font-semibold px-1.5 py-0.5 rounded tabular-nums ${
                               out
+                                ? 'bg-[#FEE2E2] text-[#B91C1C] font-bold'
+                                : maxReached
                                 ? 'bg-[#FEF2F2] text-[#B91C1C]'
                                 : low
                                 ? 'bg-[#FFFBEB] text-[#B45309]'
                                 : 'bg-[#F0FDF4] text-[#15803D]'
                             }`}
                           >
-                            {out ? 'Out' : formatStock(p.stock_qty, p.base_unit)}
+                            {out
+                              ? isGu
+                                ? 'ખલાસ'
+                                : 'Out of Stock'
+                              : formatStock(totalStock, p.base_unit)}
                           </span>
-                        )}
+                          {isSelected && (
+                            <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#E9631A] text-white tabular-nums">
+                              <Check className="w-2.5 h-2.5 stroke-[3]" />
+                              {inCart.count > 1 ? `${inCart.count} batches` : inCart.totalQty}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold text-[#0F1F24] leading-snug truncate">{p.name_gu}</div>
+                        <div className={`text-xs font-semibold leading-snug truncate ${out ? 'text-[#6B7280]' : 'text-[#0F1F24]'}`}>
+                          {p.name_gu}
+                        </div>
                         <div className="text-[11px] text-[#5B6B73] truncate">{p.name_en}</div>
+                        {isSelected && !out && (
+                          <div
+                            className={`text-[10px] font-semibold mt-0.5 tabular-nums ${
+                              maxReached ? 'text-[#B91C1C]' : 'text-[#315762]'
+                            }`}
+                          >
+                            {maxReached
+                              ? isGu
+                                ? 'પૂરો સ્ટોક બિલમાં છે'
+                                : 'All stock in bill'
+                              : isGu
+                              ? `બિલ પછી બાકી: ${formatStock(remainingAfterCart, p.base_unit)}`
+                              : `Left after bill: ${formatStock(remainingAfterCart, p.base_unit)}`}
+                          </div>
+                        )}
                       </div>
 
-                      <div className="flex items-center justify-between pt-1.5 border-t border-[#EDF0F2]">
+                      <div className={`flex items-center justify-between gap-1.5 pt-1.5 border-t ${out ? 'border-[#FECACA]/70' : 'border-[#EDF0F2]'}`}>
                         <div className="flex items-center gap-1 min-w-0">
-                          <span className="text-xs font-bold text-[#0F1F24] tabular-nums">
+                          <span className={`text-xs font-bold tabular-nums ${out ? 'text-[#6B7280]' : 'text-[#0F1F24]'}`}>
                             {formatINR(p.selling_price)}
                           </span>
                           <span className="text-[10px] text-[#5B6B73]">/{p.base_unit}</span>
-                          {multiBatch && (
+                          {multiBatch && !out && (
                             <span className="text-[9px] font-bold px-1 py-0.5 rounded bg-[#FDF0E8] text-[#9A3412]">
                               {(p.batches || []).length} MRP
                             </span>
                           )}
                         </div>
-                        {isSelected && !multiBatch ? (
+
+                        {out ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setQuickStockProduct(p);
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#E9631A] hover:bg-[#D35412] text-white text-[10px] font-semibold shrink-0 transition"
+                          >
+                            <PackagePlus className="w-3 h-3" />
+                            <span>{isGu ? 'માલ ઉમેરો' : 'Add Stock'}</span>
+                          </button>
+                        ) : isSelected && !multiBatch ? (
                           <div onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1">
                             <button
                               type="button"
@@ -915,14 +1143,15 @@ export default function PosView({
                             </button>
                             <button
                               type="button"
+                              disabled={maxReached}
                               onClick={() => addToCart(p, 1)}
-                              className="w-5 h-5 rounded bg-[#E9631A] text-white flex items-center justify-center"
+                              className="w-5 h-5 rounded bg-[#E9631A] disabled:bg-[#CBD5E1] text-white flex items-center justify-center"
                             >
                               <Plus className="w-3 h-3" />
                             </button>
                           </div>
                         ) : (
-                          <Plus className="w-3.5 h-3.5 text-[#5B6B73]" />
+                          <Plus className={`w-3.5 h-3.5 ${maxReached ? 'text-[#CBD5E1]' : 'text-[#5B6B73]'}`} />
                         )}
                       </div>
                     </div>
@@ -1022,7 +1251,17 @@ export default function PosView({
                       onClick={() => openUnknownBarcode(lastScan.code)}
                       className="px-2.5 py-1 rounded-md bg-[#B91C1C] text-white text-[10px] font-semibold shrink-0"
                     >
-                      Add / Link
+                      {isGu ? 'ઉમેરો / જોડો' : 'Add / Link'}
+                    </button>
+                  )}
+                  {lastScan.status === 'out_of_stock' && lastScan.product && (
+                    <button
+                      type="button"
+                      onClick={() => setQuickStockProduct(lastScan.product)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#E9631A] hover:bg-[#D35412] text-white text-[10px] font-semibold shrink-0"
+                    >
+                      <PackagePlus className="w-3 h-3" />
+                      <span>{isGu ? 'માલ ઉમેરો' : 'Add Stock'}</span>
                     </button>
                   )}
                 </div>
@@ -1187,7 +1426,9 @@ export default function PosView({
 
             {cart.length === 0 ? (
               <div className="py-10 px-4 text-center text-xs text-[#5B6B73] border border-dashed border-[#DCE2E7] rounded-lg bg-[#FAFBFC]">
-                Tap items, scan a barcode, or use Voice to start this bill.
+                {isGu
+                  ? 'બિલ શરૂ કરવા વસ્તુ પર ટચ કરો, બારકોડ સ્કેન કરો અથવા વોઇસ વાપરો.'
+                  : 'Tap items, scan a barcode, or use Voice to start this bill.'}
               </div>
             ) : (
               <div className="space-y-2 max-h-[260px] lg:max-h-[360px] overflow-y-auto pr-0.5">
@@ -1199,11 +1440,20 @@ export default function PosView({
                     ...item.product,
                     selling_price: effectivePrice,
                   });
+                  const sInfo = cartStockInfo.byIdx[idx] || {
+                    avail: Number(item.product.stock_qty || 0),
+                    remaining: Number(item.product.stock_qty || 0),
+                    over: false,
+                  };
 
                   return (
                     <div
                       key={`${item.product.id}-${item.batch_id ?? 'def'}-${idx}`}
-                      className="p-2.5 rounded-lg bg-[#F4F6F8]/80 border border-[#E4E8EC] space-y-2"
+                      className={`p-2.5 rounded-lg border space-y-2 ${
+                        sInfo.over
+                          ? 'bg-[#FEF2F2] border-[#FECACA]'
+                          : 'bg-[#F4F6F8]/80 border-[#E4E8EC]'
+                      }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
@@ -1222,6 +1472,22 @@ export default function PosView({
                               </span>
                             )}
                           </div>
+                          <div
+                            className={`text-[10px] font-semibold mt-0.5 flex flex-wrap items-center gap-1.5 tabular-nums ${
+                              sInfo.over ? 'text-[#B91C1C]' : 'text-[#15803D]'
+                            }`}
+                          >
+                            <span>
+                              {isGu
+                                ? `ઉપલબ્ધ: ${formatStock(sInfo.avail, item.product.base_unit)}`
+                                : `Avail: ${formatStock(sInfo.avail, item.product.base_unit)}`}
+                            </span>
+                            {!sInfo.over && (
+                              <span className="text-[#5B6B73] font-medium">
+                                · {isGu ? `બાકી: ${formatStock(Math.max(0, sInfo.remaining), item.product.base_unit)}` : `Left: ${formatStock(Math.max(0, sInfo.remaining), item.product.base_unit)}`}
+                              </span>
+                            )}
+                          </div>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                           <span className="text-xs font-bold text-[#0F1F24] tabular-nums">
@@ -1236,6 +1502,24 @@ export default function PosView({
                           </button>
                         </div>
                       </div>
+
+                      {sInfo.over && (
+                        <div className="flex items-center justify-between gap-2 text-[10px] font-semibold text-[#B91C1C] bg-white/80 border border-[#FECACA] rounded-md px-2 py-1">
+                          <span>
+                            {isGu
+                              ? 'સ્ટોક કરતા વધારે જથ્થો છે! ઘટાડો અથવા માલ ઉમેરો.'
+                              : 'Qty exceeds stock! Reduce qty or add stock.'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setQuickStockProduct(item.product)}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#E9631A] text-white shrink-0"
+                          >
+                            <PackagePlus className="w-2.5 h-2.5" />
+                            <span>{isGu ? '+ માલ ઉમેરો' : '+ Add Stock'}</span>
+                          </button>
+                        </div>
+                      )}
 
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-1">
@@ -1252,7 +1536,9 @@ export default function PosView({
                             step="any"
                             value={item.qty_input}
                             onChange={(e) => updateCartItem(idx, { qty_input: e.target.value })}
-                            className="w-16 text-center text-xs font-semibold tabular-nums rounded border border-[#E4E8EC] bg-white py-1"
+                            className={`w-16 text-center text-xs font-semibold tabular-nums rounded border bg-white py-1 ${
+                              sInfo.over ? 'border-[#DC2626] text-[#B91C1C]' : 'border-[#E4E8EC]'
+                            }`}
                           />
                           <button
                             type="button"
@@ -1294,6 +1580,13 @@ export default function PosView({
             )}
 
             <div className="pt-3 border-t border-[#E4E8EC] space-y-2.5">
+              {cartStockInfo.hasIssue && (
+                <div className="text-[11px] font-semibold text-[#B91C1C] bg-[#FEF2F2] border border-[#FECACA] rounded-lg px-2.5 py-1.5">
+                  {isGu
+                    ? 'લાલ રંગની વસ્તુઓનો સ્ટોક ઓછો છે. પેમેન્ટ પહેલા જથ્થો ઘટાડો અથવા માલ ઉમેરો.'
+                    : 'Some items exceed available stock. Adjust qty or add stock before payment.'}
+                </div>
+              )}
               <div className="flex items-baseline justify-between">
                 <span className="text-xs font-semibold text-[#5B6B73]">{t('totalPayable')}</span>
                 <span className="text-2xl font-extrabold tracking-tight text-[#0F1F24] tabular-nums">
@@ -1302,7 +1595,7 @@ export default function PosView({
               </div>
               <button
                 type="button"
-                disabled={cart.length === 0}
+                disabled={cart.length === 0 || cartStockInfo.hasIssue}
                 onClick={() => {
                   setError('');
                   setPayModalOpen(true);
@@ -1663,7 +1956,7 @@ export default function PosView({
 
       <PaymentModal
         isOpen={payModalOpen}
-        title="Checkout · Select Payment Mode"
+        title={isGu ? 'પેમેન્ટ પદ્ધતિ પસંદ કરો' : 'Checkout · Select Payment Mode'}
         totalAmount={grandTotal}
         shop={shop}
         allowQuickCustomer={true}
@@ -1677,6 +1970,19 @@ export default function PosView({
         onClearError={() => setError('')}
         onClose={() => setPayModalOpen(false)}
         onConfirm={handleConfirmPayment}
+      />
+
+      <QuickStockInModal
+        product={quickStockProduct}
+        onClose={() => setQuickStockProduct(null)}
+        onSaved={async () => {
+          await onRefresh?.();
+          setError('');
+          setVoiceSkipped((prev) => prev.filter((p) => p.id !== quickStockProduct?.id));
+          if (lastScan?.status === 'out_of_stock' && lastScan?.product?.id === quickStockProduct?.id) {
+            setLastScan(null);
+          }
+        }}
       />
     </div>
   );

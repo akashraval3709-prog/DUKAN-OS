@@ -30,6 +30,7 @@ import ProfileView from './components/ProfileView';
 import ReceiptModal from './components/ReceiptModal';
 import UdharView from './components/UdharView';
 import { orderToSaleReceipt } from './utils/billImage';
+import { translateErrorMessage } from './utils/friendlyError';
 import { readStorage, writeStorage } from './utils/storage';
 
 const NAV_ITEMS = [
@@ -171,12 +172,12 @@ function OwnerAdminApp() {
         // ignore quota errors
       }
     } catch (err) {
-      setApiError(err.message || 'Cannot connect to DukaanOS Backend API.');
+      setApiError(translateErrorMessage(err?.message, err?.status, lang));
     } finally {
       setInitialLoading(false);
       setSyncing(false);
     }
-  }, []);
+  }, [lang]);
 
   const clearSessionLocal = useCallback(() => {
     setAuthToken('');
@@ -206,11 +207,11 @@ function OwnerAdminApp() {
         clearSessionLocal();
       }
     } catch (err) {
-      setApiError(err.message || 'Cannot connect to DukaanOS Backend API.');
+      setApiError(translateErrorMessage(err?.message, err?.status, lang));
     } finally {
       setAuthChecking(false);
     }
-  }, [clearSessionLocal]);
+  }, [clearSessionLocal, lang]);
 
   useEffect(() => {
     checkAuth();
@@ -309,8 +310,10 @@ function OwnerAdminApp() {
       return (
         <div className="min-h-screen bg-[#F4F6F8] flex items-center justify-center p-4">
           <div className="surface-card max-w-sm w-full p-6 text-center space-y-3 text-xs">
-            <div className="text-sm font-bold text-[#B91C1C]">Backend Connection Issue</div>
-            <p className="text-[#5B6B73]">{apiError}</p>
+            <div className="text-sm font-bold text-[#B91C1C]">
+              {lang === 'gu' ? 'કનેક્શનમાં મુશ્કેલી આવી છે' : 'Connection Problem'}
+            </div>
+            <p className="text-[#5B6B73]">{translateErrorMessage(apiError, 0, lang)}</p>
             <button
               type="button"
               onClick={() => {
@@ -319,7 +322,7 @@ function OwnerAdminApp() {
               }}
               className="px-4 py-2 rounded-lg bg-[#E9631A] text-white font-semibold"
             >
-              Retry
+              {lang === 'gu' ? 'ફરી પ્રયાસ કરો' : 'Try Again'}
             </button>
           </div>
         </div>
@@ -529,11 +532,9 @@ function OwnerAdminApp() {
           )}
           {apiError && (
             <div className="bg-[#FEF2F2] border border-[#DC2626]/30 text-[#DC2626] rounded-2xl p-4 text-xs flex flex-wrap items-center justify-between gap-2">
-              <span>
-                <strong>Backend Connection Issue:</strong> {apiError}
-              </span>
+              <span>{translateErrorMessage(apiError, 0, lang)}</span>
               <button onClick={refreshAll} className="px-3 py-1.5 rounded-lg bg-[#DC2626] text-white font-bold">
-                Retry
+                {lang === 'gu' ? 'ફરી પ્રયાસ કરો' : 'Try Again'}
               </button>
             </div>
           )}

@@ -9,6 +9,8 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api';
+import { useLang } from '../i18n/LanguageContext';
+import { translateErrorMessage } from '../utils/friendlyError';
 import { calcLineTotal, formatINR, formatStock } from '../utils/units';
 import PaymentModal from './PaymentModal';
 
@@ -20,6 +22,8 @@ export default function OrderTallyModal({
   onOrderSynced,
   onSaleCompleted,
 }) {
+  const { lang } = useLang();
+  const isGu = lang === 'gu';
   const [rows, setRows] = useState([]);
   const [payOpen, setPayOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -108,7 +112,7 @@ export default function OrderTallyModal({
       onOrderSynced?.(updated);
       onClose?.();
     } catch (err) {
-      setError(err.message || 'Could not update status.');
+      setError(translateErrorMessage(err?.message, err?.status, lang));
     } finally {
       setBusy(false);
     }
@@ -117,7 +121,11 @@ export default function OrderTallyModal({
   const handleConfirmPayment = async ({ payment_method, payment_details }) => {
     const invalid = rows.find((r) => !Number.isFinite(Number(r.qty_input)) || Number(r.qty_input) <= 0);
     if (invalid) {
-      setError(`Enter a valid quantity for ${invalid.name_en || invalid.name_gu}.`);
+      setError(
+        isGu
+          ? `${invalid.name_gu || invalid.name_en} માટે સાચો જથ્થો (0 થી વધારે) લખો.`
+          : `Enter a valid quantity for ${invalid.name_en || invalid.name_gu}.`
+      );
       return;
     }
     setBusy(true);
@@ -138,7 +146,7 @@ export default function OrderTallyModal({
       if (res.sale) onSaleCompleted?.(res.sale);
       onClose?.();
     } catch (err) {
-      setError(err.message || 'Could not complete order bill.');
+      setError(translateErrorMessage(err?.message, err?.status, lang));
     } finally {
       setBusy(false);
     }

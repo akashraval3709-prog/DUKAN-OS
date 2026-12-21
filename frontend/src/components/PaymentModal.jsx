@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import { Banknote, CheckCircle2, CreditCard, QrCode, Wallet, X } from 'lucide-react';
+import { useLang } from '../i18n/LanguageContext';
+import { translateErrorMessage } from '../utils/friendlyError';
 import { formatINR } from '../utils/units';
 
 const NOTES = [500, 200, 100, 50, 20, 10];
@@ -23,6 +25,8 @@ export default function PaymentModal({
   onClose,
   onConfirm,
 }) {
+  const { lang } = useLang();
+  const isGu = lang === 'gu';
   const [payMethod, setPayMethod] = useState('cash');
   const [noteCounts, setNoteCounts] = useState({ 500: 0, 200: 0, 100: 0, 50: 0, 20: 0, 10: 0 });
   const [cardLast4, setCardLast4] = useState('4821');
@@ -64,7 +68,7 @@ export default function PaymentModal({
   if (!isOpen) return null;
 
   const changeToReturn = Math.round((cashReceived - totalAmount) * 100) / 100;
-  const activeError = localError || error;
+  const activeError = localError || (error ? translateErrorMessage(error, 0, lang) : '');
 
   const adjustNote = (val, delta) => {
     setLocalError('');
@@ -79,11 +83,19 @@ export default function PaymentModal({
     if (onClearError) onClearError();
 
     if (payMethod === 'cash' && cashReceived > 0 && cashReceived < totalAmount) {
-      setLocalError(`Cash received (${formatINR(cashReceived)}) is less than total (${formatINR(totalAmount)})`);
+      setLocalError(
+        isGu
+          ? `આપેલા રોકડ (${formatINR(cashReceived)}) બિલની રકમ (${formatINR(totalAmount)}) કરતા ઓછા છે.`
+          : `Cash received (${formatINR(cashReceived)}) is less than bill total (${formatINR(totalAmount)}).`
+      );
       return;
     }
-    if (payMethod === 'udhar' && !hasSelectedCustomer && !newCustPhone.trim()) {
-      setLocalError('Udhar માટે customer name અને mobile number જરૂરી છે.');
+    if (payMethod === 'udhar' && !hasSelectedCustomer && (!newCustPhone.trim() || !newCustName.trim())) {
+      setLocalError(
+        isGu
+          ? 'ઉધાર બિલ માટે ગ્રાહકનું નામ અને મોબાઇલ નંબર જરૂરી છે.'
+          : 'Customer name and mobile number are required for Udhar bills.'
+      );
       return;
     }
 
@@ -334,9 +346,15 @@ export default function PaymentModal({
             className="w-full py-3 rounded-xl bg-[#E9631A] hover:bg-[#D35412] text-white text-sm font-bold shadow-sm transition disabled:opacity-60"
           >
             {submitting
-              ? 'Saving Bill...'
+              ? isGu
+                ? 'બિલ સાચવી રહ્યા છીએ...'
+                : 'Saving Bill...'
               : payMethod === 'udhar'
-              ? `Add ${formatINR(totalAmount)} to Udhar & Save`
+              ? isGu
+                ? `${formatINR(totalAmount)} ઉધારમાં ઉમેરો અને બિલ બનાવો`
+                : `Add ${formatINR(totalAmount)} to Udhar & Save`
+              : isGu
+              ? `${payMethod.toUpperCase()} કન્ફર્મ કરો અને બિલ બનાવો`
               : `Confirm ${payMethod.toUpperCase()} & Generate Bill`}
           </button>
         </div>

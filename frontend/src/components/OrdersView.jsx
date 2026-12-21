@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import { useLang } from '../i18n/LanguageContext';
+import { translateErrorMessage } from '../utils/friendlyError';
 import { resolveOrCreateOrderFromQr } from '../utils/orderQr';
 import { formatINR } from '../utils/units';
 import OrderTallyModal from './OrderTallyModal';
@@ -43,7 +44,8 @@ export default function OrdersView({
   onOpenCustomerDemo,
   onOpenOrderBill,
 }) {
-  const { t } = useLang();
+  const { lang, t } = useLang();
+  const isGu = lang === 'gu';
   const [error, setError] = useState('');
   const [completingOrder, setCompletingOrder] = useState(null);
   const [tallyOrder, setTallyOrder] = useState(null);
@@ -77,7 +79,11 @@ export default function OrdersView({
     try {
       const ord = await resolveOrCreateOrderFromQr(api, clean);
       if (!ord) {
-        setQrError('Not a valid Customer Order QR.');
+        setQrError(
+          isGu
+            ? 'આ માન્ય ગ્રાહક ઓર્ડર QR નથી.'
+            : 'Not a valid Customer Order QR.'
+        );
         return;
       }
       setQrCamActive(false);
@@ -86,7 +92,7 @@ export default function OrdersView({
       setTallyOrder(ord);
       onOrderSynced?.(ord);
     } catch (err) {
-      setQrError(err.message || 'Could not load order from QR.');
+      setQrError(translateErrorMessage(err?.message, err?.status, lang));
     } finally {
       setQrBusy(false);
     }
@@ -115,7 +121,7 @@ export default function OrdersView({
         onOrderSynced?.(updated);
       })
       .catch((err) => {
-        setError(err.message || 'Could not update order status');
+        setError(translateErrorMessage(err?.message, err?.status, lang));
         onOptimisticOrderUpdate?.(prevOrder);
       });
 
@@ -137,7 +143,7 @@ export default function OrdersView({
       if (res.order) onOrderSynced?.(res.order);
       if (res.sale) onOrderCompletedWithSale?.(res.sale);
     } catch (err) {
-      setError(err.message);
+      setError(translateErrorMessage(err?.message, err?.status, lang));
     } finally {
       setCompletingBusy(false);
     }

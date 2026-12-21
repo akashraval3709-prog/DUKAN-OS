@@ -1,3 +1,5 @@
+import { translateErrorMessage } from './utils/friendlyError';
+
 const BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const REQUEST_TIMEOUT_MS = 25000;
 export const AUTH_TOKEN_KEY = 'dukanos_owner_token_v1';
@@ -36,10 +38,7 @@ async function request(path, options = {}) {
       },
     });
   } catch (err) {
-    if (err.name === 'AbortError') {
-      throw new Error('Server took too long to respond. Please check connection and retry.');
-    }
-    throw err;
+    throw new Error(translateErrorMessage(err?.name === 'AbortError' ? 'timeout' : err?.message || 'failed to fetch', 0));
   } finally {
     clearTimeout(timeoutId);
   }
@@ -51,16 +50,20 @@ async function request(path, options = {}) {
         window.dispatchEvent(new CustomEvent('dukanos:unauthorized'));
       }
     }
-    let message = `Request failed (${res.status})`;
+    let rawDetail = '';
     try {
       const data = await res.json();
-      if (data?.detail) {
-        message = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
+      if (typeof data?.detail === 'string') {
+        rawDetail = data.detail;
+      } else if (Array.isArray(data?.detail) && data.detail[0]?.msg) {
+        rawDetail = String(data.detail[0].msg);
       }
     } catch {
       // ignore non-JSON error body
     }
-    throw new Error(message);
+    const friendly = new Error(translateErrorMessage(rawDetail, res.status));
+    friendly.status = res.status;
+    throw friendly;
   }
   return res.json();
 }

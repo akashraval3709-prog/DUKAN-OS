@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import { Download, Eye, EyeOff, Lock, ShieldCheck, Store } from 'lucide-react';
 import { api, setAuthToken } from '../api';
 import { LanguageToggle, useLang } from '../i18n/LanguageContext';
+import { translateErrorMessage } from '../utils/friendlyError';
 
 export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
-  const { t } = useLang();
+  const { lang, t } = useLang();
+  const isGu = lang === 'gu';
   const isSetup = authStatus && !authStatus.configured;
   const [username, setUsername] = useState(authStatus?.username || 'admin');
   const [password, setPassword] = useState('');
@@ -20,11 +22,19 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
     setError('');
     if (isSetup) {
       if (password.length < 4) {
-        setError('Password / PIN must be at least 4 characters.');
+        setError(
+          isGu
+            ? 'પાસવર્ડ / PIN ઓછામાં ઓછા 4 અક્ષરનો હોવો જોઈએ.'
+            : 'Password / PIN must be at least 4 characters.'
+        );
         return;
       }
       if (password !== confirmPassword) {
-        setError('Password and Confirm Password do not match.');
+        setError(
+          isGu
+            ? 'બંને પાસવર્ડ એકસરખા નથી. ફરીથી લખો.'
+            : 'Password and Confirm Password do not match.'
+        );
         return;
       }
     }
@@ -37,7 +47,7 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
       setAuthToken(res.token);
       onAuthenticated?.(res.username);
     } catch (err) {
-      setError(err.message || (isSetup ? 'Setup failed.' : 'Invalid username or password.'));
+      setError(translateErrorMessage(err?.message, err?.status, lang));
     } finally {
       setBusy(false);
     }

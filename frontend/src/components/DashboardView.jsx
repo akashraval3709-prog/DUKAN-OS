@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import { useLang } from '../i18n/LanguageContext';
+import { translateErrorMessage } from '../utils/friendlyError';
 import { resolveOrCreateOrderFromQr } from '../utils/orderQr';
 import { formatINR, formatStock } from '../utils/units';
 import OrderTallyModal from './OrderTallyModal';
@@ -30,7 +31,8 @@ export default function DashboardView({
   onOrderSynced,
   onSaleCompleted,
 }) {
-  const { t } = useLang();
+  const { lang, t } = useLang();
+  const isGu = lang === 'gu';
   const [qrOpen, setQrOpen] = useState(false);
   const [qrActive, setQrActive] = useState(false);
   const [qrInput, setQrInput] = useState('');
@@ -46,7 +48,11 @@ export default function DashboardView({
     try {
       const ord = await resolveOrCreateOrderFromQr(api, clean);
       if (!ord) {
-        setQrError('Not a valid Customer Order QR. Ask customer to show their Order QR.');
+        setQrError(
+          isGu
+            ? 'આ માન્ય ગ્રાહક ઓર્ડર QR નથી. ગ્રાહકને તેમનો ઓર્ડર QR બતાવવા કહો.'
+            : 'Not a valid Customer Order QR. Ask the customer to show their Order QR.'
+        );
         return;
       }
       setQrActive(false);
@@ -55,7 +61,7 @@ export default function DashboardView({
       setTallyOrder(ord);
       onOrderSynced?.(ord);
     } catch (err) {
-      setQrError(err.message || 'Could not load order from QR.');
+      setQrError(translateErrorMessage(err?.message, err?.status, lang));
     } finally {
       setQrBusy(false);
     }

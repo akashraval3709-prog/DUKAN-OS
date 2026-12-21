@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import { LanguageToggle, useLang } from '../i18n/LanguageContext';
+import { translateErrorMessage } from '../utils/friendlyError';
 import { encodeCartOrderQr } from '../utils/orderQr';
 import { readStorage, writeStorage } from '../utils/storage';
 import { QUICK_WEIGHTS, UNIT_OPTIONS, calcLineTotal, formatINR, formatStock } from '../utils/units';
@@ -74,7 +75,7 @@ const STATUS_META = {
 };
 
 export default function CustomerStorefront() {
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const savedProfile = useRef(readStorage(CUSTOMER_PROFILE_KEY, {})).current || {};
   const [shop, setShop] = useState(null);
   const [products, setProducts] = useState([]);
@@ -104,11 +105,11 @@ export default function CustomerStorefront() {
       setShop(data.shop);
       setProducts(data.products || []);
     } catch (err) {
-      setLoadError(err.message || 'Could not load store catalog.');
+      setLoadError(translateErrorMessage(err?.message, err?.status, lang));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [lang]);
 
   useEffect(() => {
     loadStore();
@@ -282,7 +283,7 @@ export default function CustomerStorefront() {
       setCartOpen(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
-      setFormError(err.message || 'Could not generate order QR.');
+      setFormError(translateErrorMessage(err?.message, err?.status, lang));
     } finally {
       setPlacing(false);
     }

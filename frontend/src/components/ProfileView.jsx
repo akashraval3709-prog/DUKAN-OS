@@ -14,6 +14,7 @@ import { api } from '../api';
 import { LanguageToggle, useLang } from '../i18n/LanguageContext';
 import { generateBillImage } from '../utils/billImage';
 import { downloadCsv } from '../utils/exportCsv';
+import { translateErrorMessage } from '../utils/friendlyError';
 
 const THEME_SWATCHES = [
   { color: '#1E3940', label: 'Slate' },
@@ -78,7 +79,8 @@ function compressLogoToDataUrl(file) {
 }
 
 export default function ProfileView({ shop, health, products = [], customers = [], onRefresh, onOpenExpenses }) {
-  const { t } = useLang();
+  const { lang, t } = useLang();
+  const isGu = lang === 'gu';
   const [form, setForm] = useState(shop ? { ...EMPTY_FORM, ...shop } : EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
@@ -96,7 +98,11 @@ export default function ProfileView({ shop, health, products = [], customers = [
     setSecMsg('');
     setSecErr('');
     if (secForm.new_password.length < 4) {
-      setSecErr('New password / PIN must be at least 4 characters.');
+      setSecErr(
+        isGu
+          ? 'નવો પાસવર્ડ / PIN ઓછામાં ઓછા 4 અક્ષરનો હોવો જોઈએ.'
+          : 'New password / PIN must be at least 4 characters.'
+      );
       return;
     }
     setSecBusy(true);
@@ -107,10 +113,14 @@ export default function ProfileView({ shop, health, products = [], customers = [
         new_password: secForm.new_password,
       });
       setSecForm({ current_password: '', new_username: '', new_password: '' });
-      setSecMsg('Login credentials updated! Other devices signed out.');
+      setSecMsg(
+        isGu
+          ? 'લોગઇન વિગત બદલાઈ ગઈ છે! બીજા ડિવાઇસ સાઇન આઉટ થઈ ગયા છે.'
+          : 'Login credentials updated! Other devices signed out.'
+      );
       setTimeout(() => setSecMsg(''), 3500);
     } catch (err) {
-      setSecErr(err.message || 'Could not update password.');
+      setSecErr(translateErrorMessage(err?.message, err?.status, lang));
     } finally {
       setSecBusy(false);
     }
@@ -185,7 +195,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
       const dataUrl = await compressLogoToDataUrl(file);
       setForm((prev) => ({ ...prev, logo_url: dataUrl }));
     } catch (err) {
-      setErrMsg(err.message || 'Could not process logo image.');
+      setErrMsg(translateErrorMessage(err?.message, err?.status, lang));
     }
   };
 
@@ -208,17 +218,25 @@ export default function ProfileView({ shop, health, products = [], customers = [
         show_powered_by: Boolean(form.show_powered_by),
       });
       await onRefresh();
-      setSavedMsg('Shop settings & custom bill branding saved!');
+      setSavedMsg(
+        isGu
+          ? 'દુકાનની વિગતો અને બિલ બ્રાન્ડિંગ સાચવી લેવાયું છે!'
+          : 'Shop settings & custom bill branding saved!'
+      );
       setTimeout(() => setSavedMsg(''), 3000);
     } catch (err) {
-      setErrMsg(err.message || 'Could not update shop settings.');
+      setErrMsg(translateErrorMessage(err?.message, err?.status, lang));
     } finally {
       setSaving(false);
     }
   };
 
   const handleResetDemo = async () => {
-    if (!window.confirm('Reset all sales, customers, orders & expenses back to ₹0 (keeping products)?')) {
+    if (!window.confirm(
+      isGu
+        ? 'બધા બિલ, ગ્રાહકો, ઓર્ડર અને ખર્ચ ₹0 પર રીસેટ કરવા છે? (વસ્તુઓ રહેશે)'
+        : 'Reset all sales, customers, orders & expenses back to ₹0 (keeping products)?'
+    )) {
       return;
     }
     setSaving(true);
@@ -227,10 +245,14 @@ export default function ProfileView({ shop, health, products = [], customers = [
     try {
       await api.resetDemo();
       await onRefresh();
-      setSavedMsg('Store sales & accounts reset to 0.');
+      setSavedMsg(
+        isGu
+          ? 'વેચાણ અને ખાતા ₹0 પર રીસેટ થઈ ગયા છે.'
+          : 'Store sales & accounts reset to 0.'
+      );
       setTimeout(() => setSavedMsg(''), 3000);
     } catch (err) {
-      setErrMsg(err.message || 'Reset failed.');
+      setErrMsg(translateErrorMessage(err?.message, err?.status, lang));
     } finally {
       setSaving(false);
     }
