@@ -34,15 +34,15 @@ def make_avatar_svg(initials: str, bg: str, ring: str, shirt: str) -> str:
     return "data:image/svg+xml;utf8," + urllib.parse.quote(svg)
 
 
-CURRENT_APK_VERSION_CODE = 8
-CURRENT_APK_VERSION_NAME = "2.5.0"
+CURRENT_APK_VERSION_CODE = 9
+CURRENT_APK_VERSION_NAME = "2.5.1"
 
 
 def ensure_app_version_current(db: Session):
     cfg = db.query(AppVersionConfig).first()
     notes = (
-        "Unified POS + Barcode Scanner + Batch MRP Picker + Custom Trademark Bill Studio "
-        "+ /shop Customer Order QR + Owner Login Security + Full Gujarati & English UI."
+        "Live POS stock visibility, Out-of-Stock lock with direct Quick Add Stock, "
+        "friendly bilingual Gujarati & English error handling, and slimmed APK (~4.8 MB)."
     )
     if not cfg:
         cfg = AppVersionConfig(
