@@ -46,7 +46,9 @@ jobs:
           VITE_APP_VERSION_CODE: '9'
         run: |
           npm ci
+          rm -f public/DukaanOS.apk
           npm run build
+          rm -f dist/DukaanOS.apk
           npx cap sync android
 
       - name: Build Debug APK
