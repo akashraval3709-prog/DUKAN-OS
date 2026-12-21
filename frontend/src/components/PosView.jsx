@@ -26,6 +26,7 @@ import { api } from '../api';
 import { useLang } from '../i18n/LanguageContext';
 import { playScanFeedback } from '../utils/barcodeSound';
 import { lookupOpenFoodFacts } from '../utils/openFoodFacts';
+import { detectProductMetaFromName } from '../utils/productBadge';
 import { translateErrorMessage } from '../utils/friendlyError';
 import { parseScannedOrderQr, resolveOrCreateOrderFromQr } from '../utils/orderQr';
 import { readStorage, writeStorage } from '../utils/storage';
@@ -51,8 +52,11 @@ const CATEGORIES = [
   'Dairy & Daily',
   'Personal Care & Soap',
   'Household & Cleaning',
+  'Stationery & General',
+  'Electrical & Home',
+  'Pooja & Festive',
 ];
-const EMOJIS = ['🛒', '🍚', '🌾', '🧂', '🫗', '🥣', '🧡', '🌶️', '🍵', '🧈', '🥛', '🍪', '🧼', '🧴', '🧹', '🪥', '🍫', '🥜'];
+const EMOJIS = ['🛒', '🍚', '🌾', '🧂', '🫗', '🥣', '🧡', '🌶️', '🍵', '🧈', '🥛', '🍪', '🧼', '🧴', '🧹', '🪥', '🍫', '🥜', '🖊️', '📓', '🔋', '💡', '🪔'];
 
 function formatTimeNow() {
   return new Date().toLocaleTimeString('en-IN', {
@@ -127,6 +131,8 @@ export default function PosView({
   const [offSuggestedName, setOffSuggestedName] = useState('');
   const [offSuggestedData, setOffSuggestedData] = useState(null);
   const nameEditedRef = useRef(false);
+  const newProdCategoryTouchedRef = useRef(false);
+  const newProdUnitTouchedRef = useRef(false);
   const [newProdForm, setNewProdForm] = useState({
     name_gu: '',
     name_en: '',
@@ -137,6 +143,7 @@ export default function PosView({
     stock_qty: '10',
     min_stock_alert: '3',
     emoji: '🛒',
+    image_url: '',
   });
 
   // Voice Billing Modal State
@@ -454,6 +461,8 @@ export default function PosView({
     setOffSuggestedName('');
     setOffSuggestedData(null);
     nameEditedRef.current = false;
+    newProdCategoryTouchedRef.current = false;
+    newProdUnitTouchedRef.current = false;
     setNewProdForm({
       name_gu: '',
       name_en: '',
@@ -478,18 +487,30 @@ export default function PosView({
         setOffSuggestedName(suggestion.name_en);
         setOffSuggestedData(suggestion);
         setOffNote('found');
+        const inferred = detectProductMetaFromName(suggestion.name_en || '', '');
         setNewProdForm((prev) => ({
           ...prev,
           name_en: nameEditedRef.current || prev.name_en ? prev.name_en : suggestion.name_en,
-          category: suggestion.category || prev.category,
-          emoji: suggestion.emoji || prev.emoji,
-          base_unit: suggestion.base_unit || prev.base_unit,
+          category: suggestion.category || inferred?.category || prev.category,
+          emoji: suggestion.emoji || inferred?.emoji || prev.emoji,
+          base_unit: suggestion.base_unit || inferred?.unit || prev.base_unit,
           image_url: suggestion.image_url || prev.image_url || '',
         }));
       })
       .catch(() => setOffNote('not_found'))
       .finally(() => setOffLoading(false));
   }, []);
+
+  const updateUnknownFormNames = (nextGu, nextEn) => {
+    const meta = detectProductMetaFromName(nextEn, nextGu);
+    setNewProdForm((prev) => ({
+      ...prev,
+      name_gu: nextGu,
+      name_en: nextEn,
+      ...(meta && !newProdCategoryTouchedRef.current ? { category: meta.category, emoji: meta.emoji } : {}),
+      ...(meta && !newProdUnitTouchedRef.current ? { base_unit: meta.unit } : {}),
+    }));
+  };
 
   const processBarcode = useCallback(
     async (rawCode, source = 'camera') => {
@@ -1822,7 +1843,7 @@ export default function PosView({
                       <label className="font-medium text-[#5B6B73]">Gujarati Name</label>
                       <input
                         value={newProdForm.name_gu}
-                        onChange={(e) => setNewProdForm({ ...newProdForm, name_gu: e.target.value })}
+                        onChange={(e) => updateUnknownFormNames(e.target.value, newProdForm.name_en)}
                         placeholder="e.g. મેગી નૂડલ્સ"
                         className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
                       />
@@ -1835,7 +1856,7 @@ export default function PosView({
                         value={newProdForm.name_en}
                         onChange={(e) => {
                           nameEditedRef.current = true;
-                          setNewProdForm({ ...newProdForm, name_en: e.target.value });
+                          updateUnknownFormNames(newProdForm.name_gu, e.target.value);
                         }}
                         placeholder="e.g. Chik Shampoo / Maggi"
                         className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
@@ -1869,7 +1890,10 @@ export default function PosView({
                       <label className="font-medium text-[#5B6B73]">Category</label>
                       <select
                         value={newProdForm.category}
-                        onChange={(e) => setNewProdForm({ ...newProdForm, category: e.target.value })}
+                        onChange={(e) => {
+                          newProdCategoryTouchedRef.current = true;
+                          setNewProdForm({ ...newProdForm, category: e.target.value });
+                        }}
                         className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2 bg-white"
                       >
                         {CATEGORIES.map((c) => (
@@ -1881,7 +1905,10 @@ export default function PosView({
                       <label className="font-medium text-[#5B6B73]">Unit</label>
                       <select
                         value={newProdForm.base_unit}
-                        onChange={(e) => setNewProdForm({ ...newProdForm, base_unit: e.target.value })}
+                        onChange={(e) => {
+                          newProdUnitTouchedRef.current = true;
+                          setNewProdForm({ ...newProdForm, base_unit: e.target.value });
+                        }}
                         className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2 bg-white"
                       >
                         <option value="packet">Packet</option>

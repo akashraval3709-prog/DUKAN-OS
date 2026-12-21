@@ -16,6 +16,7 @@ import { api } from '../api';
 import { useLang } from '../i18n/LanguageContext';
 import { playScanFeedback } from '../utils/barcodeSound';
 import { lookupBarcodeWaterfall } from '../utils/openFoodFacts';
+import { detectProductMetaFromName } from '../utils/productBadge';
 import { readStorage, writeStorage } from '../utils/storage';
 import { UNIT_OPTIONS, formatINR, formatStock } from '../utils/units';
 import ProductPhotoField from './ProductPhotoField';
@@ -23,7 +24,31 @@ import ProductVisual from './ProductVisual';
 
 const BarcodeCameraScanner = lazy(() => import('./BarcodeCameraScanner'));
 
-const EMOJIS = ['🍚', '🌾', '🧂', '🫗', '🥣', '🟡', '🥖', '🧡', '🌶️', '🍵', '🧈', '🥛', '🍪', '🧼', '🧴', '🧹', '🪥', '🛒'];
+const EMOJIS = [
+  '🍚',
+  '🌾',
+  '🧂',
+  '🫗',
+  '🥣',
+  '🟡',
+  '🥖',
+  '🧡',
+  '🌶️',
+  '🍵',
+  '🧈',
+  '🥛',
+  '🍪',
+  '🧼',
+  '🧴',
+  '🧹',
+  '🪥',
+  '🖊️',
+  '📓',
+  '🔋',
+  '💡',
+  '🪔',
+  '🛒',
+];
 const CATEGORIES = [
   'Grains & Dal',
   'Oil & Ghee',
@@ -33,6 +58,9 @@ const CATEGORIES = [
   'Dairy & Daily',
   'Personal Care & Soap',
   'Household & Cleaning',
+  'Stationery & General',
+  'Electrical & Home',
+  'Pooja & Festive',
 ];
 const PRODUCTS_STATE_KEY = 'dukanos_products_state_v1';
 
@@ -62,6 +90,9 @@ export default function ProductsView({ products = [], onRefresh }) {
   const [addOffLoading, setAddOffLoading] = useState(false);
 
   const [addExistingMatch, setAddExistingMatch] = useState(null);
+  const addCategoryTouchedRef = useRef(false);
+  const addUnitTouchedRef = useRef(false);
+  const addScannedImgRef = useRef('');
   const [editTarget, setEditTarget] = useState(null);
   const [editForm, setEditForm] = useState(null);
   const [editScanActive, setEditScanActive] = useState(false);
@@ -136,7 +167,13 @@ export default function ProductsView({ products = [], onRefresh }) {
   const handleBarcodeLookupForAdd = async (rawCode) => {
     const code = String(rawCode || '').trim();
     if (!code) return;
-    setForm((prev) => ({ ...prev, barcode: code }));
+    const prevScannedImg = addScannedImgRef.current;
+    addScannedImgRef.current = '';
+    setForm((prev) => ({
+      ...prev,
+      barcode: code,
+      image_url: prevScannedImg && prev.image_url === prevScannedImg ? '' : prev.image_url,
+    }));
     setAddOffLoading(true);
     setAddOffNote('');
     setAddOffData(null);
@@ -184,13 +221,26 @@ export default function ProductsView({ products = [], onRefresh }) {
         ? `${suggestion.source || 'Database'} માંથી માહિતી મળી ગઈ છે — MRP / વેચાણ ભાવ લખો.`
         : `Found via ${suggestion.source || 'External DB'} — verify name & enter MRP/price.`
     );
+    addScannedImgRef.current = suggestion.image_url || '';
+    const inferred = detectProductMetaFromName(suggestion.name_en || '', '');
     setForm((prev) => ({
       ...prev,
       name_en: suggestion.name_en || prev.name_en,
-      category: suggestion.category || prev.category,
-      emoji: suggestion.emoji || prev.emoji,
-      base_unit: suggestion.base_unit || prev.base_unit,
+      category: suggestion.category || inferred?.category || prev.category,
+      emoji: suggestion.emoji || inferred?.emoji || prev.emoji,
+      base_unit: suggestion.base_unit || inferred?.unit || prev.base_unit,
       image_url: suggestion.image_url || prev.image_url || '',
+    }));
+  };
+
+  const updateAddFormNames = (nextGu, nextEn) => {
+    const meta = detectProductMetaFromName(nextEn, nextGu);
+    setForm((prev) => ({
+      ...prev,
+      name_gu: nextGu,
+      name_en: nextEn,
+      ...(meta && !addCategoryTouchedRef.current ? { category: meta.category, emoji: meta.emoji } : {}),
+      ...(meta && !addUnitTouchedRef.current ? { base_unit: meta.unit } : {}),
     }));
   };
 
@@ -246,6 +296,9 @@ export default function ProductsView({ products = [], onRefresh }) {
       setAddOffNote('');
       setAddOffData(null);
       setAddExistingMatch(null);
+      addCategoryTouchedRef.current = false;
+      addUnitTouchedRef.current = false;
+      addScannedImgRef.current = '';
       setForm({
         barcode: '',
         name_gu: '',
@@ -382,6 +435,11 @@ export default function ProductsView({ products = [], onRefresh }) {
           onClick={() => {
             setError('');
             setAddOffNote('');
+            setAddOffData(null);
+            setAddExistingMatch(null);
+            addCategoryTouchedRef.current = false;
+            addUnitTouchedRef.current = false;
+            addScannedImgRef.current = '';
             setAddScanActive(false);
             setShowAddModal(true);
           }}
@@ -807,7 +865,7 @@ export default function ProductsView({ products = [], onRefresh }) {
                   <label className="font-medium text-[#5B6B73]">Gujarati Name</label>
                   <input
                     value={form.name_gu}
-                    onChange={(e) => setForm({ ...form, name_gu: e.target.value })}
+                    onChange={(e) => updateAddFormNames(e.target.value, form.name_en)}
                     placeholder="દા.ત. સિંગદાણા"
                     className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
                   />
@@ -817,7 +875,7 @@ export default function ProductsView({ products = [], onRefresh }) {
                   <input
                     required
                     value={form.name_en}
-                    onChange={(e) => setForm({ ...form, name_en: e.target.value })}
+                    onChange={(e) => updateAddFormNames(form.name_gu, e.target.value)}
                     placeholder="e.g. Peanuts"
                     className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
                   />
@@ -829,7 +887,10 @@ export default function ProductsView({ products = [], onRefresh }) {
                   <label className="font-medium text-[#5B6B73]">Category</label>
                   <select
                     value={form.category}
-                    onChange={(e) => setForm({ ...form, category: e.target.value })}
+                    onChange={(e) => {
+                      addCategoryTouchedRef.current = true;
+                      setForm({ ...form, category: e.target.value });
+                    }}
                     className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2 bg-white"
                   >
                     {CATEGORIES.map((c) => (
@@ -841,7 +902,10 @@ export default function ProductsView({ products = [], onRefresh }) {
                   <label className="font-medium text-[#5B6B73]">Base Unit</label>
                   <select
                     value={form.base_unit}
-                    onChange={(e) => setForm({ ...form, base_unit: e.target.value })}
+                    onChange={(e) => {
+                      addUnitTouchedRef.current = true;
+                      setForm({ ...form, base_unit: e.target.value });
+                    }}
                     className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2 bg-white"
                   >
                     <option value="kg">KG (supports Gram)</option>
@@ -909,7 +973,10 @@ export default function ProductsView({ products = [], onRefresh }) {
                 emoji={form.emoji}
                 emojis={EMOJIS}
                 isGu={isGu}
-                onImageChange={(url) => setForm((prev) => ({ ...prev, image_url: url }))}
+                onImageChange={(url) => {
+                  addScannedImgRef.current = '';
+                  setForm((prev) => ({ ...prev, image_url: url }));
+                }}
                 onEmojiChange={(em) => setForm((prev) => ({ ...prev, emoji: em }))}
               />
 

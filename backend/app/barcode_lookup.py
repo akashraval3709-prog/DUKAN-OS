@@ -14,6 +14,10 @@ CACHE_TTL_SEC = 60 * 60 * 12  # 12 hours
 _cache_lock = Lock()
 _lookup_cache: dict[str, tuple[float, dict | None]] = {}
 
+_search_cache_lock = Lock()
+_search_cache: dict[str, tuple[float, list[dict]]] = {}
+SEARCH_CACHE_TTL_SEC = 60 * 60 * 6  # 6 hours
+
 
 def _clean_display_case(text: str) -> str:
     trimmed = str(text or "").strip()
@@ -26,25 +30,33 @@ def _clean_display_case(text: str) -> str:
 
 def _map_category_and_emoji(raw_text: str) -> tuple[str, str]:
     hay = raw_text.lower()
-    if re.search(r"(soap|shampoo|conditioner|lotion|cream|lip|balm|face|body|hair|cosmetic|beauty|toothpaste|toothbrush|deodorant|perfume|sabun|personal)", hay):
-        if re.search(r"(toothbrush|toothpaste)", hay):
+    if re.search(r"\b(ballpen|ball\s*pen|pen|pencil|notebook|diary|register|eraser|sharpener|ruler|marker|highlighter|stapler|tape|glue|stationery|cello\s*pen|reynolds|goldex)\b", hay):
+        return "Stationery & General", "🖊️"
+    if re.search(r"\b(battery|cell|bulb|led\s*bulb|tube\s*light|charger|cable|plug|extension|switch|torch|eveready|duracell)\b", hay):
+        return "Electrical & Home", "🔋"
+    if re.search(r"\b(agarbatti|incense|dhoop|kapoor|camphor|diya|wick|matchbox|machis|pooja|puja|kumkum|chandan)\b", hay):
+        return "Pooja & Festive", "🪔"
+    if re.search(r"\b(soap|shampoo|conditioner|lotion|cream|lip|balm|lip\s*guard|lipstick|face\s*wash|body|hair\s*oil|cosmetic|beauty|toothpaste|toothbrush|deodorant|perfume|sabu|sabun|personal\s*care)\b", hay):
+        if re.search(r"\b(toothbrush|toothpaste)\b", hay):
             return "Personal Care & Soap", "🪥"
-        if re.search(r"(shampoo|lotion|cream|conditioner|oil|serum)", hay):
+        if re.search(r"\b(lip|balm|lipstick|guard)\b", hay):
+            return "Personal Care & Soap", "💄"
+        if re.search(r"\b(shampoo|lotion|cream|conditioner|serum|oil)\b", hay):
             return "Personal Care & Soap", "🧴"
         return "Personal Care & Soap", "🧼"
-    if re.search(r"(phenyl|cleaner|detergent|wash|bleach|dish|broom|mop|household|cleaning|sanitizer|floor|fabric)", hay):
+    if re.search(r"\b(phenyl|cleaner|detergent|wash|bleach|dish|broom|mop|household|cleaning|sanitizer|floor|fabric|harpic|lizol|vim)\b", hay):
         return "Household & Cleaning", "🧹"
-    if re.search(r"(oil|ghee|butter-oil|sunflower|groundnut|mustard-oil|tel)", hay):
+    if re.search(r"\b(oil|ghee|butter-oil|sunflower|groundnut|mustard-oil|tel)\b", hay):
         return "Oil & Ghee", "🫗"
-    if re.search(r"(almond|cashew|raisin|pistachio|walnut|nut|dry-fruit|badam|kaju|pista)", hay):
+    if re.search(r"\b(almond|cashew|raisin|pistachio|walnut|nut|dry-fruit|badam|kaju|pista|kismis|akhrot)\b", hay):
         return "Dry Fruits", "🥜"
-    if re.search(r"(spice|masala|turmeric|chilli|cumin|salt|sugar|jaggery|pepper|condiment)", hay):
+    if re.search(r"\b(spice|masala|turmeric|chilli|cumin|salt|sugar|jaggery|pepper|condiment|haldi|jeera|rai)\b", hay):
         return "Spices & Staples", "🧂"
-    if re.search(r"(rice|wheat|flour|atta|besan|dal|lentil|grain|poha|suji|rava|pulse)", hay):
+    if re.search(r"\b(rice|wheat|flour|atta|besan|dal|lentil|grain|poha|suji|rava|pulse)\b", hay):
         return "Grains & Dal", "🌾"
-    if re.search(r"(chocolate|candy|sweet|biscuit|cookie|snack|chips|noodle|maggi|namkeen|wafer|cake|cola|soda|drink|juice|beverage)", hay):
+    if re.search(r"\b(chocolate|candy|sweet|biscuit|cookie|snack|chips|wafer|noodle|maggi|namkeen|cake|cola|soda|drink|juice|beverage)\b", hay):
         return "Sweets & Snacks", "🍫"
-    if re.search(r"(milk|dairy|butter|cheese|curd|tea|coffee)", hay):
+    if re.search(r"\b(milk|dairy|butter|cheese|curd|tea|coffee)\b", hay):
         return "Dairy & Daily", "🥛"
     return "Dairy & Daily", "🛒"
 
@@ -55,7 +67,9 @@ def _guess_unit(quantity_text: str, category: str) -> str:
         return "litre"
     if re.search(r"\b1(\.0)?\s*(kg|kilo)\b", q):
         return "kg"
-    if category in ("Personal Care & Soap", "Household & Cleaning") and re.search(r"(bottle|soap|bar|tube|jar|ml)", q):
+    if category in ("Stationery & General", "Electrical & Home", "Pooja & Festive"):
+        return "piece"
+    if category in ("Personal Care & Soap", "Household & Cleaning") and re.search(r"(bottle|soap|bar|tube|jar|ml|stick)", q):
         return "piece"
     return "packet"
 
@@ -73,7 +87,7 @@ def _fetch_json(url: str) -> dict | None:
     req = Request(
         url,
         headers={
-            "User-Agent": "DukaanOS-GroceryPOS/2.5 (https://dukan-os.pages.dev)",
+            "User-Agent": "DukaanOS-GroceryPOS/2.6 (https://dukan-os.pages.dev)",
             "Accept": "application/json",
         },
     )
@@ -166,7 +180,7 @@ def lookup_external_barcode(code: str) -> dict | None:
     """
     Waterfall lookup across food, personal care, household, and general retail APIs:
       1. Open Food Facts (v2)
-      2. Open Beauty Facts (v2)  -> soaps, shampoos, creams, cosmetics
+      2. Open Beauty Facts (v2)   -> soaps, shampoos, creams, cosmetics
       3. Open Products Facts (v2) -> household cleaners, phenyl, detergents, general
       4. UPCitemdb Trial API      -> general retail items fallback
     """
@@ -218,34 +232,17 @@ def lookup_external_barcode(code: str) -> dict | None:
     return result
 
 
-_search_cache_lock = Lock()
-_search_cache: dict[str, tuple[float, list[dict]]] = {}
-SEARCH_CACHE_TTL_SEC = 60 * 60 * 6  # 6 hours
-
-
-def search_external_products_by_name(query: str) -> list[dict]:
-    """Search Open Food Facts / Open Beauty Facts / Open Products Facts by product name and return photo matches."""
-    clean_q = re.sub(r"\s+", " ", str(query or "").strip())
-    if len(clean_q) < 2 or len(clean_q) > 80:
-        return []
-
-    cache_key = clean_q.lower()
-    now = time.monotonic()
-    with _search_cache_lock:
-        cached = _search_cache.get(cache_key)
-        if cached and (now - cached[0]) < SEARCH_CACHE_TTL_SEC:
-            return cached[1]
-
-    encoded_q = quote(clean_q, safe="")
+def _append_open_facts_search(matches: list[dict], seen_imgs: set[str], search_term: str):
+    encoded_q = quote(search_term, safe="")
     fields = "code,product_name,product_name_en,brands,quantity,image_front_small_url,image_front_url,image_url,categories_tags"
     sources = [
         (
-            f"https://world.openfoodfacts.org/cgi/search.pl?search_terms={encoded_q}&search_simple=1&action=process&json=1&page_size=5&fields={fields}",
+            f"https://world.openfoodfacts.org/cgi/search.pl?search_terms={encoded_q}&search_simple=1&action=process&json=1&page_size=4&fields={fields}",
             "Open Food Facts",
             "",
         ),
         (
-            f"https://world.openbeautyfacts.org/cgi/search.pl?search_terms={encoded_q}&search_simple=1&action=process&json=1&page_size=5&fields={fields}",
+            f"https://world.openbeautyfacts.org/cgi/search.pl?search_terms={encoded_q}&search_simple=1&action=process&json=1&page_size=4&fields={fields}",
             "Open Beauty Facts",
             "soap shampoo cosmetic beauty personal care lip balm",
         ),
@@ -256,9 +253,6 @@ def search_external_products_by_name(query: str) -> list[dict]:
         ),
     ]
 
-    matches: list[dict] = []
-    seen_imgs: set[str] = set()
-
     for url, label, hint in sources:
         if len(matches) >= 6:
             break
@@ -266,7 +260,6 @@ def search_external_products_by_name(query: str) -> list[dict]:
         products = (data or {}).get("products") if isinstance(data, dict) else None
         if not isinstance(products, list):
             continue
-
         for p in products:
             if not isinstance(p, dict):
                 continue
@@ -306,6 +299,136 @@ def search_external_products_by_name(query: str) -> list[dict]:
             if len(matches) >= 6:
                 break
 
+
+def _append_upcitemdb_search(matches: list[dict], seen_imgs: set[str], search_term: str):
+    if len(matches) >= 6:
+        return
+    encoded_q = quote(search_term, safe="")
+    data = _fetch_json(f"https://api.upcitemdb.com/prod/trial/search?s={encoded_q}&match_mode=0&type=product")
+    items = (data or {}).get("items") if isinstance(data, dict) else None
+    if not isinstance(items, list):
+        return
+    for item in items:
+        if len(matches) >= 6:
+            break
+        if not isinstance(item, dict):
+            continue
+        imgs = item.get("images") or []
+        img = _safe_https_image(imgs[0]) if isinstance(imgs, list) and imgs else ""
+        if not img or img in seen_imgs:
+            continue
+        raw_name = _clean_display_case(item.get("title") or "")
+        brand = str(item.get("brand") or "").strip()
+        if not raw_name and not brand:
+            continue
+        display_name = raw_name or brand
+        if brand and raw_name and brand.lower() not in raw_name.lower():
+            display_name = f"{brand} {raw_name}"
+        category, emoji = _map_category_and_emoji(f"{item.get('category') or ''} {display_name}")
+        seen_imgs.add(img)
+        matches.append(
+            {
+                "code": str(item.get("ean") or item.get("upc") or ""),
+                "name_en": display_name[:120],
+                "brand": brand[:60],
+                "quantity": str(item.get("size") or "")[:32],
+                "category": category,
+                "emoji": emoji,
+                "image_url": img,
+                "source": "UPCitemdb",
+            }
+        )
+
+
+def _append_wikipedia_images(matches: list[dict], seen_imgs: set[str], search_term: str):
+    if len(matches) >= 6:
+        return
+    encoded_q = quote(search_term, safe="")
+    url = (
+        "https://en.wikipedia.org/w/api.php"
+        f"?action=query&generator=search&gsrsearch={encoded_q}&gsrlimit=5"
+        "&prop=pageimages&pithumbsize=300&format=json"
+    )
+    data = _fetch_json(url)
+    pages = ((data or {}).get("query") or {}).get("pages")
+    if not isinstance(pages, dict):
+        return
+    for page in sorted(pages.values(), key=lambda p: p.get("index", 999)):
+        if len(matches) >= 6:
+            break
+        thumb = (page.get("thumbnail") or {}).get("source")
+        img = _safe_https_image(thumb or "")
+        if not img or img in seen_imgs:
+            continue
+        title = _clean_display_case(page.get("title") or search_term)
+        category, emoji = _map_category_and_emoji(f"{search_term} {title}")
+        seen_imgs.add(img)
+        matches.append(
+            {
+                "code": "",
+                "name_en": title[:120],
+                "brand": "",
+                "quantity": "",
+                "category": category,
+                "emoji": emoji,
+                "image_url": img,
+                "source": "Wiki Product Image",
+            }
+        )
+
+
+def _noun_fallback_terms(clean_q: str) -> list[str]:
+    """Generate helpful generic fallback terms for Indian brands (e.g. 'Goldex ballpen' -> 'ballpoint pen')."""
+    words = [w for w in re.split(r"\s+", clean_q.strip()) if len(w) >= 3]
+    out: list[str] = []
+    low = clean_q.lower()
+    if re.search(r"\b(ballpen|ball\s*pen|gel\s*pen|pen)\b", low):
+        out.append("ballpoint pen")
+    elif re.search(r"\b(lip\s*bam|lip\s*balm|lip\s*guard)\b", low):
+        out.append("lip balm")
+    elif re.search(r"\b(agarbatti|incense|dhoop)\b", low):
+        out.append("incense sticks")
+    elif re.search(r"\b(sabu|sabun|soap)\b", low):
+        out.append("bath soap")
+    if len(words) >= 2 and words[-1].lower() not in [x.lower() for x in out]:
+        out.append(words[-1])
+    return out[:2]
+
+
+def search_external_products_by_name(query: str) -> list[dict]:
+    """
+    Universal photo-by-name search across:
+      1. Open Food / Beauty / Products Facts
+      2. UPCitemdb Retail Search API
+      3. Wikipedia/Wikimedia Image Search
+      4. Generic noun fallback (so local brand + item like 'Goldex ballpen' still finds pen photos!)
+    """
+    clean_q = re.sub(r"\s+", " ", str(query or "").strip())
+    if len(clean_q) < 2 or len(clean_q) > 80:
+        return []
+
+    cache_key = clean_q.lower()
+    now = time.monotonic()
+    with _search_cache_lock:
+        cached = _search_cache.get(cache_key)
+        if cached and (now - cached[0]) < SEARCH_CACHE_TTL_SEC:
+            return cached[1]
+
+    matches: list[dict] = []
+    seen_imgs: set[str] = set()
+
+    _append_open_facts_search(matches, seen_imgs, clean_q)
+    if len(matches) < 4:
+        _append_upcitemdb_search(matches, seen_imgs, clean_q)
+    if len(matches) < 3:
+        _append_wikipedia_images(matches, seen_imgs, clean_q)
+
+    if len(matches) < 2:
+        for fallback_term in _noun_fallback_terms(clean_q):
+            _append_upcitemdb_search(matches, seen_imgs, fallback_term)
+            if len(matches) < 4:
+                _append_wikipedia_images(matches, seen_imgs, fallback_term)
+
     with _search_cache_lock:
         if len(_search_cache) > 500:
             stale = [k for k, (ts, _) in _search_cache.items() if (now - ts) >= SEARCH_CACHE_TTL_SEC]
@@ -314,4 +437,3 @@ def search_external_products_by_name(query: str) -> list[dict]:
         _search_cache[cache_key] = (now, matches)
 
     return matches
-
