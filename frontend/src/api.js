@@ -100,6 +100,7 @@ export const api = {
   },
   createProduct: (body) => request('/api/products', { method: 'POST', body: JSON.stringify(body) }),
   lookupBarcodeWaterfall: (code) => request(`/api/products/barcode-lookup/${encodeURIComponent(code.trim())}`),
+  searchPhotosByName: (q) => request(`/api/products/search-photos?q=${encodeURIComponent(q.trim())}`),
   getProductByBarcode: (code) => request(`/api/products/by-barcode/${encodeURIComponent(code.trim())}`),
   updateProduct: (id, body) => request(`/api/products/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   stockIn: (id, body) => request(`/api/products/${id}/stock-in`, { method: 'POST', body: JSON.stringify(body) }),

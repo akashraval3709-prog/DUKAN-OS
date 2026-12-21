@@ -903,6 +903,9 @@ export default function ProductsView({ products = [], onRefresh }) {
 
               <ProductPhotoField
                 imageUrl={form.image_url}
+                nameEn={form.name_en}
+                nameGu={form.name_gu}
+                category={form.category}
                 emoji={form.emoji}
                 emojis={EMOJIS}
                 isGu={isGu}
@@ -1068,6 +1071,9 @@ export default function ProductsView({ products = [], onRefresh }) {
 
               <ProductPhotoField
                 imageUrl={editForm.image_url}
+                nameEn={editForm.name_en}
+                nameGu={editForm.name_gu}
+                category={editForm.category}
                 emoji={editForm.emoji}
                 emojis={EMOJIS}
                 isGu={isGu}

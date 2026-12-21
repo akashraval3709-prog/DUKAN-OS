@@ -2,7 +2,7 @@ from decimal import Decimal
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from ..barcode_lookup import SAFE_BARCODE_RE, lookup_external_barcode
+from ..barcode_lookup import SAFE_BARCODE_RE, lookup_external_barcode, search_external_products_by_name
 from ..batches import (
     attach_active_batches_to_products,
     ensure_opening_batch_if_missing,
@@ -63,6 +63,12 @@ def list_products(
         products = [p for p in products if float(p.stock_qty) <= 0]
     batch_map = attach_active_batches_to_products(db, products)
     return [_serialize_product(p, batch_map.get(p.id, [])) for p in products]
+
+
+@router.get("/search-photos")
+def search_product_photos_by_name(q: str = Query(min_length=2, max_length=80)):
+    results = search_external_products_by_name(q)
+    return {"query": q.strip(), "results": results}
 
 
 @router.get("/barcode-lookup/{code}")

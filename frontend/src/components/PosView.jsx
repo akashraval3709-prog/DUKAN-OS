@@ -35,6 +35,7 @@ import BatchPickerModal, { getDefaultBatch, needsBatchPicker } from './BatchPick
 import OrderTallyModal from './OrderTallyModal';
 import PaymentModal from './PaymentModal';
 import ProductPhotoField from './ProductPhotoField';
+import ProductVisual from './ProductVisual';
 import QuickStockInModal from './QuickStockInModal';
 
 // Code-split html5-qrcode so initial web load stays fast on mobile 4G
@@ -1072,18 +1073,7 @@ export default function PosView({
                       }`}
                     >
                       <div className="flex items-start justify-between gap-1.5 flex-wrap">
-                        {p.image_url ? (
-                          <img
-                            src={p.image_url}
-                            alt={p.name_en}
-                            className={`w-9 h-9 rounded-lg object-cover bg-white border border-[#E4E8EC] shrink-0 ${
-                              out ? 'grayscale opacity-70' : ''
-                            }`}
-                            loading="lazy"
-                          />
-                        ) : (
-                          <span className={`text-xl leading-none ${out ? 'grayscale opacity-70' : ''}`}>{p.emoji}</span>
-                        )}
+                        <ProductVisual product={p} size="thumb" muted={out} />
                         <div className="flex items-center gap-1 flex-wrap justify-end">
                           <span
                             className={`text-[10px] font-semibold px-1.5 py-0.5 rounded tabular-nums ${
@@ -1491,37 +1481,40 @@ export default function PosView({
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold text-[#0F1F24] truncate">
-                            {item.product.emoji} {item.product.name_gu}
-                          </div>
-                          <div className="text-[11px] text-[#5B6B73] flex flex-wrap items-center gap-1.5">
-                            <span className="truncate">{item.product.name_en}</span>
-                            <span>·</span>
-                            <span className="tabular-nums font-medium">
-                              {formatINR(effectivePrice)}/{item.product.base_unit}
-                            </span>
-                            {item.batch_label && (
-                              <span className="px-1 py-0.2 rounded bg-[#FDF0E8] text-[#9A3412] text-[10px] font-bold">
-                                {item.batch_label}
+                        <div className="flex items-start gap-2 min-w-0">
+                          <ProductVisual product={item.product} size="mini" />
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-[#0F1F24] truncate">
+                              {item.product.name_gu}
+                            </div>
+                            <div className="text-[11px] text-[#5B6B73] flex flex-wrap items-center gap-1.5">
+                              <span className="truncate">{item.product.name_en}</span>
+                              <span>·</span>
+                              <span className="tabular-nums font-medium">
+                                {formatINR(effectivePrice)}/{item.product.base_unit}
                               </span>
-                            )}
-                          </div>
-                          <div
-                            className={`text-[10px] font-semibold mt-0.5 flex flex-wrap items-center gap-1.5 tabular-nums ${
-                              sInfo.over ? 'text-[#B91C1C]' : 'text-[#15803D]'
-                            }`}
-                          >
-                            <span>
-                              {isGu
-                                ? `ઉપલબ્ધ: ${formatStock(sInfo.avail, item.product.base_unit)}`
-                                : `Avail: ${formatStock(sInfo.avail, item.product.base_unit)}`}
-                            </span>
-                            {!sInfo.over && (
-                              <span className="text-[#5B6B73] font-medium">
-                                · {isGu ? `બાકી: ${formatStock(Math.max(0, sInfo.remaining), item.product.base_unit)}` : `Left: ${formatStock(Math.max(0, sInfo.remaining), item.product.base_unit)}`}
+                              {item.batch_label && (
+                                <span className="px-1 py-0.2 rounded bg-[#FDF0E8] text-[#9A3412] text-[10px] font-bold">
+                                  {item.batch_label}
+                                </span>
+                              )}
+                            </div>
+                            <div
+                              className={`text-[10px] font-semibold mt-0.5 flex flex-wrap items-center gap-1.5 tabular-nums ${
+                                sInfo.over ? 'text-[#B91C1C]' : 'text-[#15803D]'
+                              }`}
+                            >
+                              <span>
+                                {isGu
+                                  ? `ઉપલબ્ધ: ${formatStock(sInfo.avail, item.product.base_unit)}`
+                                  : `Avail: ${formatStock(sInfo.avail, item.product.base_unit)}`}
                               </span>
-                            )}
+                              {!sInfo.over && (
+                                <span className="text-[#5B6B73] font-medium">
+                                  · {isGu ? `બાકી: ${formatStock(Math.max(0, sInfo.remaining), item.product.base_unit)}` : `Left: ${formatStock(Math.max(0, sInfo.remaining), item.product.base_unit)}`}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
@@ -1939,6 +1932,9 @@ export default function PosView({
 
                   <ProductPhotoField
                     imageUrl={newProdForm.image_url}
+                    nameEn={newProdForm.name_en}
+                    nameGu={newProdForm.name_gu}
+                    category={newProdForm.category}
                     emoji={newProdForm.emoji}
                     emojis={EMOJIS}
                     isGu={isGu}
