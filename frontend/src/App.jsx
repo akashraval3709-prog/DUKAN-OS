@@ -44,12 +44,13 @@ const NAV_ITEMS = [
   { id: 'profile', key: 'navSettings', label: 'Settings', labelGu: 'સેટિંગ્સ', icon: Store },
 ];
 
-const APP_VERSION_CODE = Number(import.meta.env.VITE_APP_VERSION_CODE || 17);
+const APP_VERSION_CODE = Number(import.meta.env.VITE_APP_VERSION_CODE || 18);
+const APP_VERSION_NAME = import.meta.env.VITE_APP_VERSION_NAME || '1.0.0';
 const VALID_TABS = new Set([...NAV_ITEMS.map((n) => n.id), 'customer-demo']);
 const ACTIVE_TAB_KEY = 'dukanos_active_tab_v1';
 const CACHE_KEY = 'dukanos_bootstrap_cache_v2';
 
-function DukaanSplashOverlay({ shopName }) {
+function DukaanSplashOverlay({ shopName, versionName }) {
   return (
     <div className="fixed inset-0 z-[90] bg-[#1E3940] text-white flex flex-col items-center justify-center px-6 select-none">
       <div className="flex flex-col items-center text-center space-y-4 max-w-xs w-full">
@@ -65,7 +66,7 @@ function DukaanSplashOverlay({ shopName }) {
         </div>
       </div>
       <div className="absolute bottom-8 text-[11px] text-white/40 font-medium">
-        v2.6.3
+        v{versionName || APP_VERSION_NAME}
       </div>
     </div>
   );
@@ -122,6 +123,26 @@ function OwnerAdminApp() {
   const [authChecking, setAuthChecking] = useState(true);
   const [authStatus, setAuthStatus] = useState(null);
   const [authenticated, setAuthenticated] = useState(false);
+  const [nativeAppInfo, setNativeAppInfo] = useState({
+    versionCode: APP_VERSION_CODE,
+    versionName: APP_VERSION_NAME,
+  });
+
+  useEffect(() => {
+    const updater = window.Capacitor?.Plugins?.InAppUpdater;
+    if (!window.Capacitor?.isNativePlatform?.() || !updater?.getAppInfo) return;
+    updater
+      .getAppInfo()
+      .then((info) => {
+        if (info && Number(info.versionCode) > 0) {
+          setNativeAppInfo({
+            versionCode: Number(info.versionCode),
+            versionName: String(info.versionName || APP_VERSION_NAME),
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const cached = getAuthToken() ? readCachedBootstrap() : null;
   const [tab, setTab] = useState(getInitialTab);
@@ -302,7 +323,12 @@ function OwnerAdminApp() {
       : 'Local SQLite';
 
   if (authChecking) {
-    return <DukaanSplashOverlay shopName={authStatus?.shop_name_gu || shop?.shop_name_gu} />;
+    return (
+      <DukaanSplashOverlay
+        shopName={authStatus?.shop_name_gu || shop?.shop_name_gu}
+        versionName={nativeAppInfo.versionName}
+      />
+    );
   }
 
   if (!authenticated) {
@@ -341,7 +367,9 @@ function OwnerAdminApp() {
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-[#F4F6F8] text-[#0F1F24]">
-      {showSplashScreen && <DukaanSplashOverlay shopName={shop?.shop_name_gu} />}
+      {showSplashScreen && (
+        <DukaanSplashOverlay shopName={shop?.shop_name_gu} versionName={nativeAppInfo.versionName} />
+      )}
       {/* Enterprise Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-60 lg:flex-col lg:fixed lg:inset-y-0 bg-[#1E3940] text-white justify-between p-3.5 border-r border-black/10 z-30">
         <div className="space-y-4">
@@ -635,7 +663,11 @@ function OwnerAdminApp() {
         onClose={() => setExpensesOpen(false)}
         onRefresh={refreshAll}
       />
-      <ForceUpdateModal currentVersionCode={APP_VERSION_CODE} appVersion={appVersion} />
+      <ForceUpdateModal
+        currentVersionCode={nativeAppInfo.versionCode}
+        currentVersionName={nativeAppInfo.versionName}
+        appVersion={appVersion}
+      />
     </div>
   );
 }

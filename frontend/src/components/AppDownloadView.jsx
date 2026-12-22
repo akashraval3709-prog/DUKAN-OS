@@ -13,8 +13,8 @@ import {
 } from 'lucide-react';
 
 export default function AppDownloadView({ appVersion }) {
-  const versionName = appVersion?.latest_version_name || '2.6.3';
-  const versionCode = appVersion?.latest_version_code || 17;
+  const versionName = appVersion?.latest_version_name || '1.0.0';
+  const versionCode = appVersion?.latest_version_code || 18;
   const apkUrl = '/DukaanOS.apk';
 
   return (

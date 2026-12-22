@@ -6,7 +6,7 @@ function formatMb(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export default function ForceUpdateModal({ currentVersionCode, appVersion }) {
+export default function ForceUpdateModal({ currentVersionCode, currentVersionName, appVersion }) {
   const [stage, setStage] = useState('idle'); // idle | connecting | downloading | ready | permission_needed | installing | error
   const [percent, setPercent] = useState(0);
   const [downloadedBytes, setDownloadedBytes] = useState(0);
@@ -103,7 +103,7 @@ export default function ForceUpdateModal({ currentVersionCode, appVersion }) {
             DukaanOS નું નવું Update આવી ગયું છે!
           </h2>
           <p className="text-xs text-[#647880] mt-1">
-            Installed v{currentVersionCode} → Latest v{appVersion.latest_version_name}. એપ બંધ કર્યા વગર અહીંથી જ સીધું update થશે.
+            Installed v{currentVersionName || currentVersionCode} → Latest v{appVersion.latest_version_name}. એપ બંધ કર્યા વગર અહીંથી જ સીધું update થશે.
           </p>
         </div>
 

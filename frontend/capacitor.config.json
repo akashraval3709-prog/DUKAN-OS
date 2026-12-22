@@ -3,7 +3,11 @@
   "appName": "DukaanOS",
   "webDir": "dist",
   "server": {
-    "androidScheme": "https"
+    "url": "https://dukan-os.pages.dev",
+    "androidScheme": "https",
+    "allowNavigation": [
+      "dukan-os.pages.dev"
+    ]
   },
   "android": {
     "backgroundColor": "#315762"

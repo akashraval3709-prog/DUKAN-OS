@@ -2,6 +2,7 @@ package com.dukaanos.app;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -177,6 +178,24 @@ public class InAppUpdaterPlugin extends Plugin {
                 isDownloading.set(false);
             }
         });
+    }
+
+    @PluginMethod
+    public void getAppInfo(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            PackageInfo pInfo = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
+            long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                ? pInfo.getLongVersionCode()
+                : pInfo.versionCode;
+            String name = pInfo.versionName != null ? pInfo.versionName : "1.0.0";
+            JSObject ret = new JSObject();
+            ret.put("versionCode", (int) code);
+            ret.put("versionName", name);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Unable to read installed app version: " + e.getMessage());
+        }
     }
 
     @PluginMethod

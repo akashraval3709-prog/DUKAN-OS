@@ -34,15 +34,15 @@ def make_avatar_svg(initials: str, bg: str, ring: str, shirt: str) -> str:
     return "data:image/svg+xml;utf8," + urllib.parse.quote(svg)
 
 
-CURRENT_APK_VERSION_CODE = 17
-CURRENT_APK_VERSION_NAME = "2.6.3"
+CURRENT_APK_VERSION_CODE = 18
+CURRENT_APK_VERSION_NAME = "1.0.0"
 
 
 def ensure_app_version_current(db: Session):
     cfg = db.query(AppVersionConfig).first()
     notes = (
-        "Mobile-fixed Customer Storefront (/shop) header & QR Pickup Pass modal (no screen cutoff), "
-        "plus mobile OrdersView card alignment."
+        "DukaanOS v1.0.0 Live Cloud UI Shell: UI updates load automatically over internet without APK reinstalls, "
+        "clean No-Internet Retry screen, and In-App Native Version check."
     )
     if not cfg:
         cfg = AppVersionConfig(
