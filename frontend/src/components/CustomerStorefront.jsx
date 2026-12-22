@@ -443,7 +443,7 @@ export default function CustomerStorefront() {
       </div>
 
       {cart.length > 0 && (
-        <div className="p-4 border-t border-[#E4E8EC] bg-white space-y-2.5">
+        <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] border-t border-[#E4E8EC] bg-white space-y-2.5">
           <div className="flex items-baseline justify-between">
             <span className="text-xs font-medium text-[#5B6B73]">{t('sfEstTotal')}</span>
             <span className="text-xl font-extrabold tabular-nums text-[#0F1F24]">{formatINR(cartTotal)}</span>
@@ -474,28 +474,28 @@ export default function CustomerStorefront() {
 
   return (
     <div className="min-h-screen bg-[#F5F7F9] text-[#0F1F24] pb-24 xl:pb-10">
-      {/* Frosted Responsive Header (Phone / Tablet / PC) */}
+      {/* Frosted Responsive Header (2-row crisp layout on Phone, 1-row on Tablet/PC) */}
       <header className="bg-white/95 backdrop-blur-md border-b border-[#E4E8EC] sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2.5 sm:gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
             <div
-              className="w-10 h-10 rounded-xl bg-white border border-[#E4E8EC] flex items-center justify-center overflow-hidden shrink-0"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white border border-[#E4E8EC] flex items-center justify-center overflow-hidden shrink-0"
               style={{ boxShadow: `0 0 0 2px ${themeColor}18` }}
             >
               {shop?.logo_url ? (
                 <img src={shop.logo_url} alt={shop.shop_name_en} className="w-full h-full object-contain p-0.5" />
               ) : (
-                <span className="font-extrabold text-sm" style={{ color: themeColor }}>
+                <span className="font-extrabold text-xs sm:text-sm" style={{ color: themeColor }}>
                   {shopInitials || 'S'}
                 </span>
               )}
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <h1 className="text-sm font-bold text-[#0F1F24] truncate leading-tight">
+                <h1 className="text-[13px] sm:text-sm font-bold text-[#0F1F24] truncate leading-tight">
                   {shop?.shop_name_gu || 'Online Store'}
                 </h1>
-                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F0FDF4] text-[#15803D] text-[10px] font-semibold">
+                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F0FDF4] text-[#15803D] text-[10px] font-semibold shrink-0">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" /> {t('sfOpen')}
                 </span>
               </div>
@@ -504,16 +504,17 @@ export default function CustomerStorefront() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <LanguageToggle variant="light" compact={true} />
+            <div className="hidden sm:block">
+              <LanguageToggle variant="light" compact={true} />
+            </div>
             {activeOrder && (
               <button
                 type="button"
-                onClick={() => setShowTicket((v) => !v)}
-                className="px-2.5 sm:px-3 py-1.5 rounded-lg border border-[#E4E8EC] bg-[#FAFBFC] hover:border-[#315762] text-[#0F1F24] text-[11px] font-semibold inline-flex items-center gap-1.5 transition"
+                onClick={() => setShowTicket(true)}
+                className="hidden sm:inline-flex px-3 py-1.5 rounded-lg border border-[#E4E8EC] bg-[#FAFBFC] hover:border-[#315762] text-[#0F1F24] text-[11px] font-semibold items-center gap-1.5 transition"
               >
                 <QrCode className="w-3.5 h-3.5 text-[#E9631A]" />
-                <span className="hidden sm:inline">{showTicket ? 'Hide QR' : activeOrder.order_number}</span>
-                <span className="sm:hidden">QR</span>
+                <span>{activeOrder.order_number}</span>
               </button>
             )}
             {shop?.phone && (
@@ -529,7 +530,7 @@ export default function CustomerStorefront() {
             <button
               type="button"
               onClick={() => setCartOpen(true)}
-              className="xl:hidden relative h-9 px-3 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
+              className="xl:hidden relative h-9 px-2.5 sm:px-3 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
               style={{ backgroundColor: themeColor }}
             >
               <ShoppingBag className="w-4 h-4" />
@@ -537,9 +538,30 @@ export default function CustomerStorefront() {
             </button>
           </div>
         </div>
+
+        {/* Mobile Secondary Control Strip so Shop Name never gets crushed */}
+        <div className="sm:hidden border-t border-[#F0F2F4] bg-[#FAFBFC] px-3 py-1.5 flex items-center justify-between gap-2">
+          <LanguageToggle variant="light" compact={true} />
+          <div className="flex items-center gap-2">
+            {activeOrder ? (
+              <button
+                type="button"
+                onClick={() => setShowTicket(true)}
+                className="px-2.5 py-1 rounded-full bg-[#FFF8F4] border border-[#FDBA74] text-[#C2410C] text-[11px] font-bold inline-flex items-center gap-1"
+              >
+                <QrCode className="w-3.5 h-3.5 text-[#E9631A]" />
+                <span>{activeOrder.order_number}</span>
+              </button>
+            ) : (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] text-[10px] font-semibold">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" /> {t('sfOpen')}
+              </span>
+            )}
+          </div>
+        </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5">
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-5">
         {loadError && (
           <div className="p-3.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs font-medium">
             {loadError}
@@ -547,176 +569,46 @@ export default function CustomerStorefront() {
         )}
 
         {/* Brand Hero Strip (Clean & Architectural) */}
-        {!showTicket && (
-          <section
-            className="rounded-2xl text-white p-5 sm:p-6 relative overflow-hidden shadow-sm"
-            style={{
-              background: `linear-gradient(125deg, ${themeColor} 0%, ${themeColor}EB 68%, #0F1F24 100%)`,
-            }}
-          >
-            <div className="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-4">
-              <div className="space-y-1.5 max-w-2xl">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-medium text-white/95">
-                  <Clock className="w-3 h-3 text-[#FDBA74]" />
-                  <span>{t('sfQuickPickup')}</span>
-                </div>
-                <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-                  {shop?.shop_name_gu || 'Grocery Store'}
-                </h2>
-                <p className="text-xs sm:text-sm text-white/80 leading-relaxed">
-                  {shop?.tagline || t('sfDefaultTagline')}
-                </p>
-                {shop?.address && (
-                  <div className="pt-1 flex items-center gap-1.5 text-[11px] text-white/70">
-                    <MapPin className="w-3.5 h-3.5 shrink-0 text-[#FDBA74]" />
-                    <span className="truncate">{shop.address}</span>
-                  </div>
-                )}
+        <section
+          className="rounded-2xl text-white p-4 sm:p-6 relative overflow-hidden shadow-sm"
+          style={{
+            background: `linear-gradient(125deg, ${themeColor} 0%, ${themeColor}EB 68%, #0F1F24 100%)`,
+          }}
+        >
+          <div className="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-3.5 sm:gap-4">
+            <div className="space-y-1.5 max-w-2xl">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-medium text-white/95">
+                <Clock className="w-3 h-3 text-[#FDBA74]" />
+                <span>{t('sfQuickPickup')}</span>
               </div>
+              <h2 className="text-lg sm:text-2xl font-extrabold tracking-tight">
+                {shop?.shop_name_gu || 'Grocery Store'}
+              </h2>
+              <p className="text-xs sm:text-sm text-white/80 leading-relaxed">
+                {shop?.tagline || t('sfDefaultTagline')}
+              </p>
+              {shop?.address && (
+                <div className="pt-0.5 flex items-center gap-1.5 text-[11px] text-white/70">
+                  <MapPin className="w-3.5 h-3.5 shrink-0 text-[#FDBA74]" />
+                  <span className="truncate">{shop.address}</span>
+                </div>
+              )}
+            </div>
 
-              <div className="flex flex-wrap md:flex-col items-start md:items-end gap-2 text-[11px] text-white/85 shrink-0">
-                <div className="inline-flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg border border-white/10">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#86EFAC]" />
-                  <span>{t('sfPayCounter')}</span>
-                </div>
-                <div className="inline-flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg border border-white/10">
-                  <Tag className="w-3.5 h-3.5 text-[#FDBA74]" />
-                  <span>{inStockProducts.length} {t('sfAvailable')}</span>
-                </div>
+            <div className="flex flex-wrap md:flex-col items-start md:items-end gap-2 text-[11px] text-white/85 shrink-0">
+              <div className="inline-flex items-center gap-1.5 bg-white/10 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg border border-white/10">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#86EFAC]" />
+                <span>{t('sfPayCounter')}</span>
+              </div>
+              <div className="inline-flex items-center gap-1.5 bg-white/10 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg border border-white/10">
+                <Tag className="w-3.5 h-3.5 text-[#FDBA74]" />
+                <span>{inStockProducts.length} {t('sfAvailable')}</span>
               </div>
             </div>
-            <div className="pointer-events-none absolute -right-12 -top-12 w-48 h-48 rounded-full bg-white/5" />
-            <div className="pointer-events-none absolute -right-4 -bottom-16 w-40 h-40 rounded-full bg-[#E9631A]/15" />
-          </section>
-        )}
-
-        {/* Digital Wallet-Style Pickup QR Ticket */}
-        {activeOrder && showTicket && (
-          <section className="max-w-md mx-auto">
-            <div className="bg-white rounded-2xl border border-[#DCE2E7] shadow-lg overflow-hidden">
-              <div className="px-5 py-4 text-white flex items-center justify-between gap-3" style={{ backgroundColor: themeColor }}>
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-lg bg-white flex items-center justify-center overflow-hidden shrink-0">
-                    {shop?.logo_url ? (
-                      <img src={shop.logo_url} alt="" className="w-full h-full object-contain p-0.5" />
-                    ) : (
-                      <span className="font-extrabold text-xs" style={{ color: themeColor }}>
-                        {shopInitials}
-                      </span>
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-[10px] uppercase tracking-wider text-white/70 font-semibold">{t('sfPassTitle')}</div>
-                    <div className="text-sm font-bold truncate">{shop?.shop_name_gu || shop?.shop_name_en}</div>
-                  </div>
-                </div>
-                <div className="text-right shrink-0">
-                  <div className="text-[10px] text-white/70">Ref</div>
-                  <div className="font-mono text-sm font-extrabold tracking-wide">{activeOrder.order_number}</div>
-                </div>
-              </div>
-
-              <div className="p-5 text-center space-y-3.5">
-                {(() => {
-                  const meta = STATUS_META[activeOrder.status] || STATUS_META.qr_ready;
-                  return (
-                    <div className="space-y-1.5">
-                      <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-bold ${meta.badge}`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${meta.dot}`} />
-                        {meta.label}
-                      </span>
-                      <p className="text-[11px] text-[#5B6B73] max-w-xs mx-auto">{meta.sub}</p>
-                    </div>
-                  );
-                })()}
-
-                <div className="relative inline-block p-4 bg-white rounded-2xl border border-[#E4E8EC] shadow-sm">
-                  <span className="absolute top-2 left-2 w-4 h-4 border-t-2 border-l-2 border-[#E9631A] rounded-tl" />
-                  <span className="absolute top-2 right-2 w-4 h-4 border-t-2 border-r-2 border-[#E9631A] rounded-tr" />
-                  <span className="absolute bottom-2 left-2 w-4 h-4 border-b-2 border-l-2 border-[#E9631A] rounded-bl" />
-                  <span className="absolute bottom-2 right-2 w-4 h-4 border-b-2 border-r-2 border-[#E9631A] rounded-br" />
-                  {qrDataUrl ? (
-                    <img src={qrDataUrl} alt={`Order QR ${activeOrder.order_number}`} className="w-52 h-52 sm:w-56 sm:h-56 mx-auto" />
-                  ) : (
-                    <div className="w-52 h-52 flex items-center justify-center text-xs text-[#5B6B73]">Generating QR...</div>
-                  )}
-                </div>
-              </div>
-
-              <div className="relative flex items-center">
-                <span className="w-4 h-8 rounded-r-full bg-[#F5F7F9] border-y border-r border-[#DCE2E7] -ml-px" />
-                <div className="flex-1 border-t-2 border-dashed border-[#DCE2E7] mx-2" />
-                <span className="w-4 h-8 rounded-l-full bg-[#F5F7F9] border-y border-l border-[#DCE2E7] -mr-px" />
-              </div>
-
-              <div className="p-5 pt-3 space-y-3 text-xs">
-                <div className="flex items-center justify-between text-[11px] text-[#5B6B73]">
-                  <span>
-                    <strong className="text-[#0F1F24]">{activeOrder.customer_name}</strong> · {activeOrder.customer_phone}
-                  </span>
-                  <span className="font-semibold">{(activeOrder.items || []).length} items</span>
-                </div>
-
-                <div className="max-h-36 overflow-y-auto divide-y divide-[#EDF0F2] rounded-xl border border-[#E4E8EC] bg-[#FAFBFC]">
-                  {(activeOrder.items || []).map((it, idx) => (
-                    <div key={idx} className="px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
-                      <span className="truncate font-medium text-[#0F1F24]">
-                        {it.name_gu} <span className="text-[#5B6B73]">× {it.qty_input} {String(it.unit_input).toUpperCase()}</span>
-                      </span>
-                      <span className="font-semibold tabular-nums shrink-0">{formatINR(it.line_total)}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="flex items-baseline justify-between pt-1">
-                  <span className="text-xs font-medium text-[#5B6B73]">Estimated Payable</span>
-                  <span className="text-xl font-extrabold tabular-nums text-[#0F1F24]">
-                    {formatINR(activeOrder.total_amount)}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={handleDownloadQr}
-                    className="py-2.5 rounded-xl bg-[#1E3940] hover:bg-[#162C31] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
-                  >
-                    <Download className="w-3.5 h-3.5" /> {t('sfSaveQr')}
-                  </button>
-                  {activeOrder.status !== 'qr_ready' ? (
-                    <button
-                      type="button"
-                      onClick={refreshOrderStatus}
-                      disabled={refreshingOrder}
-                      className="py-2.5 rounded-xl bg-white border border-[#DCE2E7] text-[#0F1F24] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
-                    >
-                      <RefreshCw className={`w-3.5 h-3.5 ${refreshingOrder ? 'animate-spin' : ''}`} /> Status
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setShowTicket(false)}
-                      className="py-2.5 rounded-xl bg-white border border-[#DCE2E7] hover:border-[#315762] text-[#0F1F24] text-xs font-semibold"
-                    >
-                      {t('sfBrowseMore')}
-                    </button>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveOrder(null);
-                    setShowTicket(false);
-                  }}
-                  className="w-full py-1.5 text-[11px] font-medium text-[#5B6B73] hover:text-[#0F1F24]"
-                >
-                  {t('sfNewOrder')}
-                </button>
-              </div>
-            </div>
-          </section>
-        )}
+          </div>
+          <div className="pointer-events-none absolute -right-12 -top-12 w-48 h-48 rounded-full bg-white/5" />
+          <div className="pointer-events-none absolute -right-4 -bottom-16 w-40 h-40 rounded-full bg-[#E9631A]/15" />
+        </section>
 
         {/* Responsive PC/Tablet/Phone Workspace Grid */}
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
@@ -770,7 +662,7 @@ export default function CustomerStorefront() {
             </div>
 
             {/* Product Grid: 2-col Phone, 3-col Tablet Portrait, 4-col Tablet Landscape, 3-col PC (with right bag panel) */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-3 gap-3 sm:gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-3 gap-2.5 sm:gap-4">
               {filteredProducts.map((p) => {
                 const entry = cartMap[p.id];
                 const qtyInCart = entry?.item?.qty_input || 0;
@@ -785,7 +677,7 @@ export default function CustomerStorefront() {
                         : 'border-[#E4E8EC] hover:border-[#CBD5E1] hover:shadow-sm'
                     }`}
                   >
-                    <div className="relative h-28 sm:h-32 overflow-hidden border-b border-[#EDF0F2]">
+                    <div className="relative h-24 sm:h-32 overflow-hidden border-b border-[#EDF0F2]">
                       <ProductVisual product={p} size="card" />
 
                       {p.has_multiple_mrp ? (
@@ -803,7 +695,7 @@ export default function CustomerStorefront() {
                       </span>
                     </div>
 
-                    <div className="p-3 flex-1 flex flex-col justify-between gap-2.5">
+                    <div className="p-2.5 sm:p-3 flex-1 flex flex-col justify-between gap-2">
                       <div>
                         <h3 className="text-xs sm:text-[13px] font-bold text-[#0F1F24] leading-snug line-clamp-1">
                           {p.name_gu}
@@ -816,37 +708,37 @@ export default function CustomerStorefront() {
                         )}
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#F0F2F4]">
-                        <div>
-                          <span className="text-sm font-extrabold text-[#0F1F24] tabular-nums">
+                      <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-[#F0F2F4]">
+                        <div className="min-w-0 truncate">
+                          <span className="text-[13px] sm:text-sm font-extrabold text-[#0F1F24] tabular-nums">
                             {formatINR(p.selling_price)}
                           </span>
                           <span className="text-[10px] text-[#5B6B73]">/{p.base_unit}</span>
                         </div>
 
                         {qtyInCart > 0 ? (
-                          <div className="inline-flex items-center rounded-lg bg-[#E9631A] text-white shadow-2xs overflow-hidden">
+                          <div className="inline-flex items-center rounded-lg bg-[#E9631A] text-white shadow-2xs overflow-hidden shrink-0">
                             <button
                               type="button"
                               onClick={() => stepItem(p.id, -1)}
-                              className="w-7 h-7 flex items-center justify-center hover:bg-[#D35412] transition"
+                              className="w-6 sm:w-7 h-7 flex items-center justify-center hover:bg-[#D35412] transition"
                             >
-                              <Minus className="w-3.5 h-3.5 stroke-[2.5]" />
+                              <Minus className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[2.5]" />
                             </button>
-                            <span className="min-w-[22px] text-center text-xs font-bold tabular-nums">{qtyInCart}</span>
+                            <span className="min-w-[18px] sm:min-w-[22px] text-center text-[11px] sm:text-xs font-bold tabular-nums">{qtyInCart}</span>
                             <button
                               type="button"
                               onClick={() => stepItem(p.id, 1)}
-                              className="w-7 h-7 flex items-center justify-center hover:bg-[#D35412] transition"
+                              className="w-6 sm:w-7 h-7 flex items-center justify-center hover:bg-[#D35412] transition"
                             >
-                              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                              <Plus className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[2.5]" />
                             </button>
                           </div>
                         ) : (
                           <button
                             type="button"
                             onClick={() => addToCart(p)}
-                            className="h-7 px-3 rounded-lg bg-white border border-[#E9631A] text-[#E9631A] hover:bg-[#E9631A] hover:text-white text-[11px] font-bold tracking-wide transition"
+                            className="h-7 px-2.5 sm:px-3 rounded-lg bg-white border border-[#E9631A] text-[#E9631A] hover:bg-[#E9631A] hover:text-white text-[11px] font-bold tracking-wide transition shrink-0"
                           >
                             {t('sfAdd')}
                           </button>
@@ -880,8 +772,8 @@ export default function CustomerStorefront() {
       </main>
 
       {/* Floating Bottom Cart Bar (Phone & Tablet only — PC has sticky right bag!) */}
-      {cart.length > 0 && !cartOpen && (
-        <div className="xl:hidden fixed bottom-4 inset-x-4 z-40 max-w-lg mx-auto">
+      {cart.length > 0 && !cartOpen && !showTicket && (
+        <div className="xl:hidden fixed bottom-3 inset-x-3 z-40 max-w-lg mx-auto pb-[env(safe-area-inset-bottom)]">
           <button
             type="button"
             onClick={() => setCartOpen(true)}
@@ -908,9 +800,159 @@ export default function CustomerStorefront() {
 
       {/* Checkout Drawer (Phone bottom sheet / Tablet side sheet) */}
       {cartOpen && (
-        <div className="xl:hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-stretch sm:justify-end">
-          <div className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-none shadow-2xl max-h-[92vh] sm:max-h-full sm:h-full overflow-hidden">
+        <div
+          className="xl:hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-stretch sm:justify-end"
+          onClick={() => setCartOpen(false)}
+        >
+          <div
+            className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-none shadow-2xl max-h-[88dvh] sm:max-h-full sm:h-full overflow-hidden flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
             {renderBagForm(true)}
+          </div>
+        </div>
+      )}
+
+      {/* Focused, Mobile-Fit Digital Pickup QR Pass Modal (fits cleanly on phone screens without cutting buttons) */}
+      {activeOrder && showTicket && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs overflow-y-auto p-3 sm:p-5 flex items-start sm:items-center justify-center"
+          onClick={() => setShowTicket(false)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-sm w-full my-auto border border-[#DCE2E7] shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 text-white flex items-center justify-between gap-2.5" style={{ backgroundColor: themeColor }}>
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center overflow-hidden shrink-0">
+                  {shop?.logo_url ? (
+                    <img src={shop.logo_url} alt="" className="w-full h-full object-contain p-0.5" />
+                  ) : (
+                    <span className="font-extrabold text-xs" style={{ color: themeColor }}>
+                      {shopInitials}
+                    </span>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[10px] uppercase tracking-wider text-white/75 font-semibold">{t('sfPassTitle')}</div>
+                  <div className="text-xs sm:text-sm font-bold truncate">{shop?.shop_name_gu || shop?.shop_name_en}</div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="text-right">
+                  <div className="text-[9px] text-white/70 leading-none">Ref</div>
+                  <div className="font-mono text-xs font-extrabold tracking-wide">{activeOrder.order_number}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowTicket(false)}
+                  className="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center text-white"
+                  aria-label="Close QR Pass"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="px-4 pt-3.5 pb-3 text-center space-y-2.5">
+              {(() => {
+                const meta = STATUS_META[activeOrder.status] || STATUS_META.qr_ready;
+                return (
+                  <div className="space-y-1">
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${meta.badge}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${meta.dot}`} />
+                      {meta.label}
+                    </span>
+                    <p className="text-[11px] text-[#5B6B73] max-w-xs mx-auto leading-snug">{meta.sub}</p>
+                  </div>
+                );
+              })()}
+
+              <div className="relative inline-block p-2.5 sm:p-3 bg-white rounded-2xl border border-[#E4E8EC] shadow-sm">
+                <span className="absolute top-1.5 left-1.5 w-3.5 h-3.5 border-t-2 border-l-2 border-[#E9631A] rounded-tl" />
+                <span className="absolute top-1.5 right-1.5 w-3.5 h-3.5 border-t-2 border-r-2 border-[#E9631A] rounded-tr" />
+                <span className="absolute bottom-1.5 left-1.5 w-3.5 h-3.5 border-b-2 border-l-2 border-[#E9631A] rounded-bl" />
+                <span className="absolute bottom-1.5 right-1.5 w-3.5 h-3.5 border-b-2 border-r-2 border-[#E9631A] rounded-br" />
+                {qrDataUrl ? (
+                  <img src={qrDataUrl} alt={`Order QR ${activeOrder.order_number}`} className="w-40 h-40 sm:w-48 sm:h-48 mx-auto" />
+                ) : (
+                  <div className="w-40 h-40 sm:w-48 sm:h-48 flex items-center justify-center text-xs text-[#5B6B73]">Generating QR...</div>
+                )}
+              </div>
+            </div>
+
+            <div className="relative flex items-center">
+              <span className="w-3.5 h-6 rounded-r-full bg-[#E5E7EB] border-y border-r border-[#DCE2E7] -ml-px" />
+              <div className="flex-1 border-t-2 border-dashed border-[#DCE2E7] mx-2" />
+              <span className="w-3.5 h-6 rounded-l-full bg-[#E5E7EB] border-y border-l border-[#DCE2E7] -mr-px" />
+            </div>
+
+            <div className="px-4 pt-2.5 pb-4 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-[#5B6B73]">
+                <span className="truncate">
+                  <strong className="text-[#0F1F24]">{activeOrder.customer_name}</strong> · {activeOrder.customer_phone}
+                </span>
+                <span className="font-semibold shrink-0">{(activeOrder.items || []).length} items</span>
+              </div>
+
+              <div className="max-h-24 sm:max-h-32 overflow-y-auto divide-y divide-[#EDF0F2] rounded-xl border border-[#E4E8EC] bg-[#FAFBFC]">
+                {(activeOrder.items || []).map((it, idx) => (
+                  <div key={idx} className="px-3 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                    <span className="truncate font-medium text-[#0F1F24]">
+                      {it.name_gu} <span className="text-[#5B6B73]">× {it.qty_input} {String(it.unit_input).toUpperCase()}</span>
+                    </span>
+                    <span className="font-semibold tabular-nums shrink-0">{formatINR(it.line_total)}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex items-baseline justify-between pt-0.5">
+                <span className="text-xs font-medium text-[#5B6B73]">Estimated Payable</span>
+                <span className="text-lg sm:text-xl font-extrabold tabular-nums text-[#0F1F24]">
+                  {formatINR(activeOrder.total_amount)}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadQr}
+                  className="py-2.5 rounded-xl bg-[#1E3940] hover:bg-[#162C31] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" /> {t('sfSaveQr')}
+                </button>
+                {activeOrder.status !== 'qr_ready' ? (
+                  <button
+                    type="button"
+                    onClick={refreshOrderStatus}
+                    disabled={refreshingOrder}
+                    className="py-2.5 rounded-xl bg-white border border-[#DCE2E7] text-[#0F1F24] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${refreshingOrder ? 'animate-spin' : ''}`} /> Status
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowTicket(false)}
+                    className="py-2.5 rounded-xl bg-white border border-[#DCE2E7] hover:border-[#315762] text-[#0F1F24] text-xs font-semibold"
+                  >
+                    {t('sfBrowseMore')}
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveOrder(null);
+                  setShowTicket(false);
+                }}
+                className="w-full py-1 text-[11px] font-medium text-[#5B6B73] hover:text-[#0F1F24]"
+              >
+                {t('sfNewOrder')}
+              </button>
+            </div>
           </div>
         </div>
       )}

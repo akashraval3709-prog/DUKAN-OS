@@ -43,7 +43,7 @@ jobs:
         working-directory: frontend
         env:
           VITE_API_URL: https://dukaanos-api.onrender.com
-          VITE_APP_VERSION_CODE: '16'
+          VITE_APP_VERSION_CODE: '17'
         run: |
           npm ci
           rm -f public/DukaanOS.apk
@@ -60,11 +60,11 @@ jobs:
       - name: Verify APK output
         run: |
           ls -lh frontend/android/app/build/outputs/apk/debug/app-debug.apk
-          cp frontend/android/app/build/outputs/apk/debug/app-debug.apk DukaanOS-v2.6.2.apk
+          cp frontend/android/app/build/outputs/apk/debug/app-debug.apk DukaanOS-v2.6.3.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DukaanOS-v2.6.2-apk
-          path: DukaanOS-v2.6.2.apk
+          name: DukaanOS-v2.6.3-apk
+          path: DukaanOS-v2.6.3.apk
           retention-days: 14

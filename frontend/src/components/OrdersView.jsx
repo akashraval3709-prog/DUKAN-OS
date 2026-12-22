@@ -208,30 +208,30 @@ export default function OrdersView({
         {orders.map((ord) => (
           <div key={ord.id} className="bg-white rounded-2xl border border-[#E2E6E8] p-4 shadow-2xs space-y-3">
             {/* Customer Photo + Identity Header */}
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
+            <div className="flex items-start justify-between gap-2.5 sm:gap-3">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                 <img
                   src={ord.customer_photo}
                   alt={ord.customer_name}
-                  className="w-14 h-14 rounded-2xl object-cover ring-2 ring-[#E9631A]/40 bg-[#EFEFEF]"
+                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover ring-2 ring-[#E9631A]/40 bg-[#EFEFEF] shrink-0"
                 />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-extrabold text-[#1B3138]">{ord.customer_name}</span>
-                    <span className="text-[11px] font-mono text-[#647880]">{ord.order_number}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span className="text-sm font-extrabold text-[#1B3138] truncate">{ord.customer_name}</span>
+                    <span className="text-[11px] font-mono text-[#647880] shrink-0">{ord.order_number}</span>
                   </div>
                   <div className="text-xs text-[#647880] flex items-center gap-1 mt-0.5">
-                    <Phone className="w-3 h-3" /> {ord.customer_phone}
+                    <Phone className="w-3 h-3 shrink-0" /> {ord.customer_phone}
                   </div>
                   {ord.pickup_note && (
-                    <div className="text-[11px] text-[#315762] font-medium mt-1 bg-[#EFEFEF] inline-block px-2 py-0.5 rounded-md">
+                    <div className="text-[11px] text-[#315762] font-medium mt-1 bg-[#EFEFEF] inline-block px-2 py-0.5 rounded-md max-w-full truncate">
                       📝 {ord.pickup_note}
                     </div>
                   )}
                 </div>
               </div>
 
-              <div className="text-right">
+              <div className="text-right shrink-0">
                 <span
                   className={`inline-block text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full border ${
                     STATUS_BADGE[ord.status] || STATUS_BADGE.new

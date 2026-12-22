@@ -34,15 +34,15 @@ def make_avatar_svg(initials: str, bg: str, ring: str, shirt: str) -> str:
     return "data:image/svg+xml;utf8," + urllib.parse.quote(svg)
 
 
-CURRENT_APK_VERSION_CODE = 16
-CURRENT_APK_VERSION_NAME = "2.6.2"
+CURRENT_APK_VERSION_CODE = 17
+CURRENT_APK_VERSION_NAME = "2.6.3"
 
 
 def ensure_app_version_current(db: Session):
     cfg = db.query(AppVersionConfig).first()
     notes = (
-        "Safe Reset Data (clears only Sales/Udhar/Orders/Expenses while keeping all Products & Profile), "
-        "plus Yes/No Confirmation Alert popup."
+        "Mobile-fixed Customer Storefront (/shop) header & QR Pickup Pass modal (no screen cutoff), "
+        "plus mobile OrdersView card alignment."
     )
     if not cfg:
         cfg = AppVersionConfig(
