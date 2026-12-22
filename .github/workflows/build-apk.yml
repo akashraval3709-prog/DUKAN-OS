@@ -52,16 +52,31 @@ jobs:
           rm -f dist/DukaanOS.apk
           npx cap sync android
 
-      - name: Build Debug APK
+      - name: Build APK (Signed Release when KEYSTORE_BASE64 secret is configured, else Debug fallback)
         working-directory: frontend/android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          DUKAANOS_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          DUKAANOS_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          DUKAANOS_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > /tmp/dukaanos-release.jks
+            export DUKAANOS_KEYSTORE_PATH="/tmp/dukaanos-release.jks"
+            ./gradlew assembleRelease --no-daemon --stacktrace
+          else
+            ./gradlew assembleDebug --no-daemon --stacktrace
+          fi
 
       - name: Verify APK output
         run: |
-          ls -lh frontend/android/app/build/outputs/apk/debug/app-debug.apk
-          cp frontend/android/app/build/outputs/apk/debug/app-debug.apk DukaanOS-v1.0.0.apk
+          if [ -f frontend/android/app/build/outputs/apk/release/app-release.apk ]; then
+            cp frontend/android/app/build/outputs/apk/release/app-release.apk DukaanOS-v1.0.0.apk
+          else
+            cp frontend/android/app/build/outputs/apk/debug/app-debug.apk DukaanOS-v1.0.0.apk
+          fi
+          ls -lh DukaanOS-v1.0.0.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

@@ -95,6 +95,8 @@ export default function ProfileView({ shop, health, products = [], customers = [
   const [secErr, setSecErr] = useState('');
   const [secBusy, setSecBusy] = useState(false);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [resetPin, setResetPin] = useState('');
+  const [resetErr, setResetErr] = useState('');
   const logoInputRef = useRef(null);
 
   const handleChangePassword = async (e) => {
@@ -235,13 +237,24 @@ export default function ProfileView({ shop, health, products = [], customers = [
     }
   };
 
-  const confirmResetAccounts = async () => {
+  const confirmResetAccounts = async (e) => {
+    e?.preventDefault?.();
+    if (!resetPin.trim()) {
+      setResetErr(
+        isGu
+          ? 'કન્ફર્મ કરવા માટે તમારો હાલનો Owner Password / PIN લખો.'
+          : 'Enter your current Owner Password / PIN to confirm.'
+      );
+      return;
+    }
     setSaving(true);
+    setResetErr('');
     setErrMsg('');
     setSavedMsg('');
     try {
-      await api.resetDemo();
+      await api.resetDemo({ current_password: resetPin });
       await onRefresh();
+      setResetPin('');
       setShowResetConfirm(false);
       setSavedMsg(
         isGu
@@ -250,7 +263,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
       );
       setTimeout(() => setSavedMsg(''), 4000);
     } catch (err) {
-      setErrMsg(translateErrorMessage(err?.message, err?.status, lang));
+      setResetErr(translateErrorMessage(err?.message, err?.status, lang));
     } finally {
       setSaving(false);
     }
@@ -279,7 +292,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
   };
 
   const handleExportSales = async () => {
-    const sales = await api.getSales();
+    const sales = await api.getSales(200, 0);
     downloadCsv(
       'DukaanOS-Sales-Bills.csv',
       ['Bill No', 'Customer', 'Phone', 'Payment Method', 'Total Amount', 'Goods Cost', 'Date'],
@@ -332,7 +345,11 @@ export default function ProfileView({ shop, health, products = [], customers = [
           )}
           <button
             type="button"
-            onClick={() => setShowResetConfirm(true)}
+            onClick={() => {
+              setResetPin('');
+              setResetErr('');
+              setShowResetConfirm(true);
+            }}
             disabled={saving}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#E4E8EC] hover:border-[#E9631A] text-xs font-semibold text-[#5B6B73] hover:text-[#0F1F24]"
           >
@@ -788,7 +805,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
               </button>
             </div>
 
-            <div className="p-4 space-y-3 text-xs">
+            <form onSubmit={confirmResetAccounts} className="p-4 space-y-3 text-xs">
               <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] space-y-1">
                 <div className="font-bold">
                   {isGu ? '₹0 / ખાલી થઈ જશે:' : 'Will Reset to ₹0:'}
@@ -816,6 +833,26 @@ export default function ProfileView({ shop, health, products = [], customers = [
                 </p>
               </div>
 
+              <div>
+                <label className="font-semibold text-[#5B6B73]">
+                  {isGu ? 'કન્ફર્મ કરવા Owner Password / PIN દાખલ કરો *' : 'Confirm Owner Password / PIN *'}
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={resetPin}
+                  onChange={(e) => {
+                    setResetPin(e.target.value);
+                    if (resetErr) setResetErr('');
+                  }}
+                  placeholder={isGu ? 'તમારો PIN / પાસવર્ડ લખો' : 'Enter current PIN / password'}
+                  className="mt-1 w-full rounded-xl border border-[#E4E8EC] bg-[#FAFBFC] px-3 py-2 text-xs font-semibold focus:bg-white focus:border-[#E9631A] focus:outline-none"
+                />
+                {resetErr && (
+                  <p className="mt-1 text-[11px] font-semibold text-[#B91C1C]">{resetErr}</p>
+                )}
+              </div>
+
               <div className="flex items-center gap-2.5 pt-1">
                 <button
                   type="button"
@@ -826,9 +863,8 @@ export default function ProfileView({ shop, health, products = [], customers = [
                   {isGu ? 'No, રદ કરો (ના)' : 'No, Keep Data'}
                 </button>
                 <button
-                  type="button"
+                  type="submit"
                   disabled={saving}
-                  onClick={confirmResetAccounts}
                   className="flex-1 py-2.5 px-3 rounded-xl border border-[#DC2626] bg-[#FEF2F2] hover:bg-[#DC2626] text-[#B91C1C] hover:text-white font-bold text-xs transition disabled:opacity-60"
                 >
                   {saving
@@ -836,7 +872,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
                     : isGu ? 'Yes, ₹0 કરો (હા)' : 'Yes, Reset to ₹0'}
                 </button>
               </div>
-            </div>
+            </form>
           </div>
         </div>
       )}

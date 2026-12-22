@@ -8,10 +8,10 @@ from .security import validate_apk_download_url
 PHONE_RE = re.compile(r"^[0-9+\-\s()]{8,24}$")
 UPI_RE = re.compile(r"^[a-zA-Z0-9._\-]{2,64}@[a-zA-Z0-9.\-]{2,32}$")
 SAFE_HTTP_OR_DATA_IMG = re.compile(
-    r"^(https://[^\s\"'<>]{3,2000}|http://(localhost|127\.0\.0\.1)[:/][^\s\"'<>]{1,500}|data:image/(png|jpeg|jpg|webp|svg\+xml);(base64|utf8),.+)$",
-    re.IGNORECASE | re.DOTALL,
+    r"^(https://[^\s\"'<>]{3,2000}|http://(localhost|127\.0\.0\.1)[:/][^\s\"'<>]{1,500}|data:image/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=\s]+)$",
+    re.IGNORECASE,
 )
-DANGEROUS_SVG_PATTERNS = re.compile(r"(<script|javascript:|vbscript:|onload=|onerror=|onclick=)", re.IGNORECASE)
+DANGEROUS_SVG_PATTERNS = re.compile(r"(<script|javascript:|vbscript:|onload=|onerror=|onclick=|onfocus=|onbegin=)", re.IGNORECASE)
 
 
 def _ensure_finite(value: Optional[float], max_val: float = 10_000_000.0) -> Optional[float]:
@@ -396,8 +396,14 @@ class ExpenseOut(BaseModel):
     amount: float
     note: Optional[str] = None
     created_at: datetime
+    deleted_at: Optional[datetime] = None
+    deleted_by: Optional[str] = None
 
     model_config = {"from_attributes": True}
+
+
+class ResetDemoRequest(BaseModel):
+    current_password: Optional[str] = Field(default=None, max_length=128)
 
 
 class AppVersionOut(BaseModel):

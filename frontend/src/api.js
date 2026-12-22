@@ -21,9 +21,9 @@ export function setAuthToken(token) {
   }
 }
 
-async function request(path, options = {}) {
+async function request(path, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   const token = getAuthToken();
 
   let res;
@@ -44,7 +44,12 @@ async function request(path, options = {}) {
   }
 
   if (!res.ok) {
-    if (res.status === 401 && !path.startsWith('/api/auth/login') && !path.startsWith('/api/auth/change-password')) {
+    if (
+      res.status === 401 &&
+      !path.startsWith('/api/auth/login') &&
+      !path.startsWith('/api/auth/change-password') &&
+      !path.startsWith('/api/shop/demo-reset')
+    ) {
       setAuthToken('');
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('dukanos:unauthorized'));
@@ -72,7 +77,14 @@ export const api = {
   getAuthStatus: () => request('/api/auth/status'),
   setupAuth: (body) => request('/api/auth/setup', { method: 'POST', body: JSON.stringify(body) }),
   loginAuth: (body) => request('/api/auth/login', { method: 'POST', body: JSON.stringify(body) }),
-  logoutAuth: () => request('/api/auth/logout', { method: 'POST' }),
+  logoutAuth: async () => {
+    try {
+      return await request('/api/auth/logout', { method: 'POST' });
+    } finally {
+      setAuthToken('');
+    }
+  },
+  refreshAuth: () => request('/api/auth/refresh', { method: 'POST' }),
   changePassword: (body) => request('/api/auth/change-password', { method: 'POST', body: JSON.stringify(body) }),
 
   getBootstrap: () => request('/api/bootstrap'),
@@ -81,10 +93,11 @@ export const api = {
   getAppVersion: () => request('/api/shop/app-version'),
   getShop: () => request('/api/shop'),
   updateShop: (body) => request('/api/shop', { method: 'PUT', body: JSON.stringify(body) }),
-  resetDemo: () =>
+  resetDemo: (body = {}) =>
     request('/api/shop/demo-reset', {
       method: 'POST',
       headers: { 'X-DukaanOS-Confirm': 'reset' },
+      body: JSON.stringify(body),
     }),
 
   getDashboard: () => request('/api/dashboard'),
@@ -99,13 +112,15 @@ export const api = {
     return request(`/api/products${suffix}`);
   },
   createProduct: (body) => request('/api/products', { method: 'POST', body: JSON.stringify(body) }),
-  lookupBarcodeWaterfall: (code) => request(`/api/products/barcode-lookup/${encodeURIComponent(code.trim())}`),
-  searchPhotosByName: (q) => request(`/api/products/search-photos?q=${encodeURIComponent(q.trim())}`),
+  lookupBarcodeWaterfall: (code) =>
+    request(`/api/products/barcode-lookup/${encodeURIComponent(code.trim())}`, {}, 12000),
+  searchPhotosByName: (q) =>
+    request(`/api/products/search-photos?q=${encodeURIComponent(q.trim())}`, {}, 12000),
   getProductByBarcode: (code) => request(`/api/products/by-barcode/${encodeURIComponent(code.trim())}`),
   updateProduct: (id, body) => request(`/api/products/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   stockIn: (id, body) => request(`/api/products/${id}/stock-in`, { method: 'POST', body: JSON.stringify(body) }),
 
-  getSales: () => request('/api/sales'),
+  getSales: (limit = 40, offset = 0) => request(`/api/sales?limit=${limit}&offset=${offset}`),
   createSale: (body) => request('/api/sales', { method: 'POST', body: JSON.stringify(body) }),
 
   getCustomers: (params = {}) => {

@@ -12,7 +12,13 @@ services:
         value: "3.11.11"
       - key: DATABASE_URL
         sync: false
+      # Set DB_SSL="true" if Hostinger MySQL reports have_ssl=YES (`SHOW VARIABLES LIKE 'have_ssl';`).
+      # Optional: DB_SSL_CA=/etc/ssl/certs/ca-certificates.crt or DB_SSL_VERIFY="false" for self-signed host certs.
       - key: DB_SSL
         value: "false"
+      - key: TRUSTED_PROXY_COUNT
+        value: "1"
+      - key: ADMIN_API_KEY
+        sync: false
       - key: ALLOWED_ORIGINS
         value: "https://dukan-os.pages.dev,https://localhost,http://localhost,http://localhost:5173,capacitor://localhost"

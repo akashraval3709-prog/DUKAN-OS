@@ -147,6 +147,11 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
                 placeholder="Re-enter password or PIN"
                 className="mt-1 w-full rounded-lg border border-[#E4E8EC] bg-[#F4F6F8] px-3 py-2.5 text-sm font-medium text-[#0F1F24] focus:bg-white focus:border-[#315762] focus:outline-none"
               />
+              <p className="mt-1.5 text-[10px] text-[#5B6B73]">
+                {isGu
+                  ? 'સલાહ: 6+ અક્ષર અથવા અક્ષર+નંબર વાપરો (1234 / 0000 જેવા સહેલા PIN બ્લોક રહેશે).'
+                  : 'Recommended: 6+ characters mixing letters & numbers (weak PINs like 1234 or 0000 are blocked).'}
+              </p>
             </div>
           )}
 

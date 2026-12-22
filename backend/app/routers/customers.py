@@ -1,6 +1,7 @@
 from decimal import Decimal
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import Customer, ShopProfile, UdharTransaction
@@ -9,6 +10,47 @@ from ..security import lock_query
 from ..seed import make_avatar_svg
 
 router = APIRouter(prefix="/api/customers", tags=["Customers & Udhar"])
+
+
+def get_or_create_customer(
+    db: Session,
+    *,
+    name: str,
+    phone: str,
+    avatar_bg: str = "#E3ECEF",
+    avatar_ring: str = "#315762",
+    avatar_shirt: str = "#E9631A",
+    custom_avatar: str | None = None,
+    initial_visit_count: int = 0,
+) -> Customer:
+    """Idempotent customer lookup/create resilient to concurrent same-phone transactions."""
+    clean_phone = phone.strip()
+    existing = db.query(Customer).filter(Customer.phone == clean_phone).first()
+    if existing:
+        return existing
+
+    cname = (name or "Customer").strip() or "Customer"
+    initials = "".join([w[0].upper() for w in cname.split()[:2]]) or "CU"
+    avatar = custom_avatar or make_avatar_svg(initials, avatar_bg, avatar_ring, avatar_shirt)
+    cust = Customer(
+        name=cname,
+        phone=clean_phone,
+        customer_type="new",
+        avatar_url=avatar,
+        udhar_balance=Decimal("0.00"),
+        total_spent=Decimal("0.00"),
+        visit_count=initial_visit_count,
+    )
+    try:
+        with db.begin_nested():
+            db.add(cust)
+            db.flush()
+        return cust
+    except IntegrityError:
+        concurrent = db.query(Customer).filter(Customer.phone == clean_phone).first()
+        if concurrent:
+            return concurrent
+        raise
 
 
 @router.get("", response_model=list[CustomerOut])
@@ -48,8 +90,12 @@ def create_customer(payload: CustomerCreate, db: Session = Depends(get_db)):
         total_spent=Decimal("0.00"),
         visit_count=1,
     )
-    db.add(cust)
-    db.commit()
+    try:
+        db.add(cust)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Customer with this mobile number already exists")
     db.refresh(cust)
     return cust
 

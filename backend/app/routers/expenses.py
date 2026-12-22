@@ -1,16 +1,21 @@
+from datetime import datetime, timezone
 from decimal import Decimal
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
+from ..auth import require_owner_auth
 from ..database import get_db
-from ..models import Expense
+from ..models import AuthSession, Expense
 from ..schemas import ExpenseCreate, ExpenseOut
 
 router = APIRouter(prefix="/api/expenses", tags=["Shop Expenses"])
 
 
 @router.get("", response_model=list[ExpenseOut])
-def list_expenses(db: Session = Depends(get_db)):
-    return db.query(Expense).order_by(Expense.created_at.desc()).limit(100).all()
+def list_expenses(include_deleted: bool = Query(default=False), db: Session = Depends(get_db)):
+    q = db.query(Expense)
+    if not include_deleted:
+        q = q.filter(Expense.deleted_at.is_(None))
+    return q.order_by(Expense.created_at.desc()).limit(100).all()
 
 
 @router.post("", response_model=ExpenseOut)
@@ -28,10 +33,15 @@ def create_expense(payload: ExpenseCreate, db: Session = Depends(get_db)):
 
 
 @router.delete("/{expense_id}")
-def delete_expense(expense_id: int, db: Session = Depends(get_db)):
-    exp = db.query(Expense).filter(Expense.id == expense_id).first()
+def delete_expense(
+    expense_id: int,
+    db: Session = Depends(get_db),
+    sess: AuthSession = Depends(require_owner_auth),
+):
+    exp = db.query(Expense).filter(Expense.id == expense_id, Expense.deleted_at.is_(None)).first()
     if not exp:
         raise HTTPException(status_code=404, detail="Expense not found")
-    db.delete(exp)
+    exp.deleted_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    exp.deleted_by = sess.username
     db.commit()
-    return {"deleted": True, "id": expense_id}
+    return {"deleted": True, "soft_deleted": True, "id": expense_id, "deleted_by": exp.deleted_by}

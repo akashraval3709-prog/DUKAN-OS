@@ -1,12 +1,12 @@
 from decimal import Decimal
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
-from ..auth import require_owner_auth
+from ..auth import require_owner_auth, verify_secret
 from ..batches import attach_active_batches_to_products
-from ..database import DB_ENGINE_TYPE, get_db
+from ..database import DB_ENGINE_TYPE, DB_SSL_ENABLED, get_db
 from ..models import AppVersionConfig, Product, ShopProfile
-from ..schemas import AppVersionOut, AppVersionUpdate, ShopProfileOut, ShopProfileUpdate
-from ..security import require_admin_key, verify_reset_request
+from ..schemas import AppVersionOut, AppVersionUpdate, ResetDemoRequest, ShopProfileOut, ShopProfileUpdate
+from ..security import has_valid_admin_key, require_admin_key, verify_reset_request
 from ..seed import CURRENT_APK_VERSION_CODE, CURRENT_APK_VERSION_NAME, reset_accounts_only, seed_database
 
 router = APIRouter(prefix="/api/shop", tags=["Shop & Demo"])
@@ -159,11 +159,24 @@ def get_public_storefront(db: Session = Depends(get_db)):
 
 @router.get("/health")
 def health_check():
-    return {"status": "ok", "database_engine": DB_ENGINE_TYPE}
+    return {"status": "ok", "database_engine": DB_ENGINE_TYPE, "db_ssl_enabled": DB_SSL_ENABLED}
 
 
 @router.post("/demo-reset", dependencies=[Depends(require_owner_auth)])
-def reset_demo_data(request: Request, db: Session = Depends(get_db)):
+def reset_demo_data(
+    request: Request,
+    payload: ResetDemoRequest | None = Body(default=None),
+    db: Session = Depends(get_db),
+):
     verify_reset_request(request)
+    if not has_valid_admin_key(request):
+        shop = db.query(ShopProfile).first()
+        if shop and shop.owner_pin_hash:
+            pin = payload.current_password if payload else None
+            if not pin or not verify_secret(pin, shop.owner_pin_hash):
+                raise HTTPException(
+                    status_code=401,
+                    detail="Current Owner Password/PIN is required to reset store data.",
+                )
     kept_products = reset_accounts_only(db)
     return {"status": "reset_complete", "products_preserved": kept_products}

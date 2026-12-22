@@ -57,6 +57,28 @@ def sync_product_from_batches(db: Session, prod: Product):
             prod.stock_qty = Decimal("0")
 
 
+def sync_oldest_active_batch_price(
+    db: Session,
+    prod: Product,
+    new_sell: Decimal | None,
+    new_buy: Decimal | None,
+):
+    """Sync direct product price edits into the active front batch so future sales/sync stay consistent."""
+    active = get_active_batches(db, prod.id)
+    if not active and Decimal(str(prod.stock_qty or 0)) > 0:
+        ensure_opening_batch_if_missing(db, prod)
+        active = get_active_batches(db, prod.id)
+    if not active:
+        return
+    front = active[0]
+    if new_sell is not None:
+        front.selling_price = Decimal(str(new_sell))
+    if new_buy is not None:
+        front.purchase_price = Decimal(str(new_buy))
+    db.flush()
+    sync_product_from_batches(db, prod)
+
+
 def next_batch_label(db: Session, product_id: int) -> str:
     count = db.query(ProductBatch).filter(ProductBatch.product_id == product_id).count()
     return f"B{count + 1}"

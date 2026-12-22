@@ -23,24 +23,31 @@ connect_args = {}
 engine_kwargs = {"pool_pre_ping": True}
 
 if IS_SQLITE:
+    DB_SSL_ENABLED = False
     connect_args = {"check_same_thread": False}
 else:
     # Ensure full Gujarati + emoji UTF-8 support on Hostinger MySQL / MariaDB / TiDB
     connect_args["charset"] = "utf8mb4"
     engine_kwargs["pool_recycle"] = 280
 
-    # TiDB Cloud mandates TLS; Hostinger shared MySQL typically uses plain 3306 unless DB_SSL=true
+    # TiDB Cloud mandates TLS; Hostinger remote MySQL enables TLS when DB_SSL=true
     db_ssl = os.getenv("DB_SSL", "").strip().lower()
     tidb_ssl = os.getenv("TIDB_SSL", "").strip().lower()
-    use_ssl = (db_ssl in ("1", "true", "yes")) or (
-        IS_TIDB and tidb_ssl != "false" and db_ssl != "false"
+    use_ssl = (db_ssl in ("1", "true", "yes", "require")) or (
+        IS_TIDB and tidb_ssl != "false" and db_ssl not in ("false", "0", "no")
     )
+    DB_SSL_ENABLED = use_ssl
     if use_ssl:
-        ca_path = os.getenv("TIDB_SSL_CA", "").strip()
+        ca_path = (os.getenv("DB_SSL_CA") or os.getenv("TIDB_SSL_CA") or "").strip()
         if ca_path and os.path.exists(ca_path):
-            connect_args["ssl"] = {"ca": ca_path}
+            ctx = ssl.create_default_context(cafile=ca_path)
         else:
-            connect_args["ssl"] = ssl.create_default_context()
+            ctx = ssl.create_default_context()
+        if os.getenv("DB_SSL_VERIFY", "true").strip().lower() == "false":
+            # Optional compatibility for shared hosts without a hostname-matching MySQL cert (still TLS-encrypted)
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+        connect_args["ssl"] = ctx
 
 engine = create_engine(DATABASE_URL, connect_args=connect_args, **engine_kwargs)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

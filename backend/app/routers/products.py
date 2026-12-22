@@ -9,6 +9,7 @@ from ..batches import (
     get_active_batches,
     next_batch_label,
     serialize_batch,
+    sync_oldest_active_batch_price,
     sync_product_from_batches,
 )
 from ..database import get_db
@@ -163,7 +164,7 @@ def create_product(payload: ProductCreate, db: Session = Depends(get_db)):
 
 @router.patch("/{product_id}", response_model=ProductOut)
 def update_product(product_id: int, payload: ProductUpdate, db: Session = Depends(get_db)):
-    prod = db.query(Product).filter(Product.id == product_id).first()
+    prod = lock_query(db.query(Product).filter(Product.id == product_id)).first()
     if not prod:
         raise HTTPException(status_code=404, detail="Product not found")
 
@@ -187,10 +188,14 @@ def update_product(product_id: int, payload: ProductUpdate, db: Session = Depend
         prod.name_en = payload.name_en.strip()
     if payload.category is not None:
         prod.category = payload.category.strip()
-    if payload.selling_price is not None:
-        prod.selling_price = Decimal(str(payload.selling_price))
-    if payload.purchase_price is not None:
-        prod.purchase_price = Decimal(str(payload.purchase_price))
+    new_sell = Decimal(str(payload.selling_price)) if payload.selling_price is not None else None
+    new_buy = Decimal(str(payload.purchase_price)) if payload.purchase_price is not None else None
+    if new_sell is not None:
+        prod.selling_price = new_sell
+    if new_buy is not None:
+        prod.purchase_price = new_buy
+    if new_sell is not None or new_buy is not None:
+        sync_oldest_active_batch_price(db, prod, new_sell, new_buy)
     if payload.min_stock_alert is not None:
         prod.min_stock_alert = Decimal(str(payload.min_stock_alert))
     if payload.emoji is not None:

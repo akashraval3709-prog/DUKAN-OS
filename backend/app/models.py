@@ -199,6 +199,8 @@ class Expense(Base):
     amount = Column(Numeric(12, 2), nullable=False)
     note = Column(String(255), nullable=True)
     created_at = Column(DateTime, default=utcnow, index=True)
+    deleted_at = Column(DateTime, nullable=True, index=True)
+    deleted_by = Column(String(64), nullable=True)
 
 
 class AppVersionConfig(Base):

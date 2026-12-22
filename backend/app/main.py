@@ -11,7 +11,7 @@ from .auth import require_owner_auth, router as auth_router
 from .batches import backfill_missing_batches
 from .database import Base, SessionLocal, engine
 from .routers import customers, dashboard, expenses, orders, products, sales, shop
-from .security import SlidingWindowRateLimiter
+from .security import SlidingWindowRateLimiter, get_client_ip
 from .seed import seed_database
 
 logger = logging.getLogger("dukaanos")
@@ -81,6 +81,19 @@ def _ensure_schema_migrations():
                     if col_name not in sp_cols:
                         conn.execute(text(f"ALTER TABLE shop_profiles ADD COLUMN {col_name} {col_def}"))
                         logger.info("Applied migration: added shop_profiles.%s column", col_name)
+
+        if "shop_expenses" in inspector.get_table_names():
+            ex_cols = {c["name"] for c in inspector.get_columns("shop_expenses")}
+            dialect = engine.dialect.name.lower()
+            is_sqlite = "sqlite" in dialect
+            with engine.begin() as conn:
+                if "deleted_at" not in ex_cols:
+                    conn.execute(text("ALTER TABLE shop_expenses ADD COLUMN deleted_at DATETIME NULL"))
+                    logger.info("Applied migration: added shop_expenses.deleted_at column")
+                if "deleted_by" not in ex_cols:
+                    col_def = "VARCHAR(64)" if is_sqlite else "VARCHAR(64) NULL"
+                    conn.execute(text(f"ALTER TABLE shop_expenses ADD COLUMN deleted_by {col_def}"))
+                    logger.info("Applied migration: added shop_expenses.deleted_by column")
     except Exception:
         logger.exception("Schema migration check failed")
 
@@ -201,12 +214,7 @@ async def security_and_rate_limit_middleware(request: Request, call_next):
             except ValueError:
                 return JSONResponse(status_code=400, content={"detail": "Invalid Content-Length header."})
 
-        forwarded_for = request.headers.get("x-forwarded-for", "")
-        client_ip = (
-            forwarded_for.split(",")[0].strip()
-            if forwarded_for
-            else (request.client.host if request.client else "unknown")
-        )
+        client_ip = get_client_ip(request)
         allowed, retry_after = write_rate_limiter.check(client_ip)
         if not allowed:
             return JSONResponse(
@@ -220,6 +228,7 @@ async def security_and_rate_limit_middleware(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=()"
+    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
     return response

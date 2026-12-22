@@ -51,6 +51,16 @@ export function translateErrorMessage(rawMessage, status = 0, langOverride = nul
       ? 'હાલનો પાસવર્ડ / PIN ખોટો છે.'
       : 'Your current password/PIN is incorrect.';
   }
+  if (/current owner password\/pin is required/.test(lower)) {
+    return isGu
+      ? 'રીસેટ કરવા માટે સાચો Owner Password / PIN દાખલ કરો.'
+      : 'Please enter your valid Owner Password / PIN to reset data.';
+  }
+  if (/too weak or common/.test(lower)) {
+    return isGu
+      ? 'આ PIN બહુ સહેલો છે (1234, 0000 વગેરે ટાળો). મજબૂત 6+ અક્ષરનો પાસવર્ડ રાખો.'
+      : 'This password/PIN is too weak (avoid 1234, 0000, admin). Use 6+ strong characters.';
+  }
   if (/already configured/.test(lower)) {
     return isGu
       ? 'લોગઇન પહેલેથી સેટ છે. કૃપા કરીને સાઇન ઇન કરો.'

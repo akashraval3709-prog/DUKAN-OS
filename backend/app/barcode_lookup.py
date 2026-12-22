@@ -1,15 +1,53 @@
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import re
 import time
 from threading import Lock
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
-from urllib.request import Request, urlopen
+from urllib.parse import quote, urlparse
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 SAFE_BARCODE_RE = re.compile(r"^[0-9A-Za-z\-]{4,32}$")
 NUMERIC_BARCODE_RE = re.compile(r"^[0-9]{6,14}$")
-EXTERNAL_TIMEOUT_SEC = 4.5
-CACHE_TTL_SEC = 60 * 60 * 12  # 12 hours
+EXTERNAL_TIMEOUT_SEC = 2.8
+OVERALL_DEADLINE_SEC = 5.5
+CACHE_TTL_SEC = 60 * 60 * 12  # 12 hours for positive hits
+EMPTY_CACHE_TTL_SEC = 60 * 5  # 5 minutes for confirmed not-found (never cache timeouts long-term)
+
+ALLOWED_EXTERNAL_HOSTS = {
+    "world.openfoodfacts.org",
+    "world.openbeautyfacts.org",
+    "world.openproductsfacts.org",
+    "api.upcitemdb.com",
+    "en.wikipedia.org",
+}
+ALLOWED_EXTERNAL_SUFFIXES = (
+    ".openfoodfacts.org",
+    ".openbeautyfacts.org",
+    ".openproductsfacts.org",
+    ".wikipedia.org",
+)
+
+
+def _is_allowed_external_url(url: str) -> bool:
+    parsed = urlparse(str(url or "").strip())
+    if parsed.scheme != "https" or not parsed.netloc:
+        return False
+    host = (parsed.hostname or "").lower()
+    if host in ALLOWED_EXTERNAL_HOSTS:
+        return True
+    return any(host.endswith(suf) for suf in ALLOWED_EXTERNAL_SUFFIXES)
+
+
+class _SafeRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        next_req = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if next_req is None or not _is_allowed_external_url(next_req.full_url):
+            raise URLError("Blocked unsafe or non-allowlisted external redirect")
+        return next_req
+
+
+_SAFE_OPENER = build_opener(_SafeRedirectHandler())
 
 _cache_lock = Lock()
 _lookup_cache: dict[str, tuple[float, dict | None]] = {}
@@ -83,7 +121,17 @@ def _safe_https_image(url: str) -> str:
     return ""
 
 
-def _fetch_json(url: str) -> dict | None:
+def _fetch_json(url: str, deadline: float | None = None) -> tuple[dict | None, bool]:
+    """Fetch JSON safely over HTTPS from allowlisted hosts. Returns (payload_or_none, had_transient_error)."""
+    if not _is_allowed_external_url(url):
+        return None, True
+    timeout = EXTERNAL_TIMEOUT_SEC
+    if deadline is not None:
+        rem = deadline - time.monotonic()
+        if rem <= 0.15:
+            return None, True
+        timeout = min(EXTERNAL_TIMEOUT_SEC, rem)
+
     req = Request(
         url,
         headers={
@@ -92,13 +140,15 @@ def _fetch_json(url: str) -> dict | None:
         },
     )
     try:
-        with urlopen(req, timeout=EXTERNAL_TIMEOUT_SEC) as resp:
+        with _SAFE_OPENER.open(req, timeout=timeout) as resp:
             if getattr(resp, "status", 200) != 200:
-                return None
+                return None, getattr(resp, "status", 200) >= 500
             raw = resp.read(512 * 1024).decode("utf-8", errors="ignore")
-            return json.loads(raw)
-    except (HTTPError, URLError, TimeoutError, json.JSONDecodeError, ValueError):
-        return None
+            return json.loads(raw), False
+    except HTTPError as exc:
+        return None, exc.code >= 500 or exc.code == 429
+    except (URLError, TimeoutError, json.JSONDecodeError, ValueError):
+        return None, True
 
 
 def _parse_open_facts(code: str, data: dict, source_label: str, default_hint: str = "") -> dict | None:
@@ -191,48 +241,78 @@ def lookup_external_barcode(code: str) -> dict | None:
     now = time.monotonic()
     with _cache_lock:
         cached = _lookup_cache.get(clean)
-        if cached and (now - cached[0]) < CACHE_TTL_SEC:
+        if cached and now < cached[0]:
             return cached[1]
 
     safe_code = quote(clean, safe="")
-    result: dict | None = None
-
-    open_facts_chain = [
-        (f"https://world.openfoodfacts.org/api/v2/product/{safe_code}.json", "Open Food Facts", ""),
+    deadline = now + OVERALL_DEADLINE_SEC
+    sources = [
+        (0, f"https://world.openfoodfacts.org/api/v2/product/{safe_code}.json", "Open Food Facts", "", "off"),
         (
+            1,
             f"https://world.openbeautyfacts.org/api/v2/product/{safe_code}.json",
             "Open Beauty Facts",
             "soap shampoo cosmetic beauty personal care",
+            "off",
         ),
         (
+            2,
             f"https://world.openproductsfacts.org/api/v2/product/{safe_code}.json",
             "Open Products Facts",
             "household cleaner detergent",
+            "off",
         ),
+        (3, f"https://api.upcitemdb.com/prod/trial/lookup?upc={safe_code}", "UPCitemdb", "", "upc"),
     ]
 
-    for url, label, hint in open_facts_chain:
-        payload = _fetch_json(url)
-        parsed = _parse_open_facts(clean, payload or {}, label, hint)
-        if parsed:
-            result = parsed
+    parsed_by_rank: dict[int, dict | None] = {}
+    had_transient_error = False
+
+    def _query_one(item):
+        rank, url, label, hint, kind = item
+        payload, errored = _fetch_json(url, deadline=deadline)
+        if not payload:
+            return rank, None, errored
+        if kind == "upc":
+            return rank, _parse_upcitemdb(clean, payload), errored
+        return rank, _parse_open_facts(clean, payload, label, hint), errored
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = [pool.submit(_query_one, s) for s in sources]
+        remaining_budget = max(0.2, deadline - time.monotonic())
+        try:
+            for fut in as_completed(futures, timeout=remaining_budget):
+                try:
+                    rank, parsed, errored = fut.result()
+                    parsed_by_rank[rank] = parsed
+                    if errored:
+                        had_transient_error = True
+                except Exception:
+                    had_transient_error = True
+        except TimeoutError:
+            had_transient_error = True
+
+    result = None
+    for rank in range(len(sources)):
+        if parsed_by_rank.get(rank):
+            result = parsed_by_rank[rank]
             break
 
-    if not result:
-        upc_payload = _fetch_json(f"https://api.upcitemdb.com/prod/trial/lookup?upc={safe_code}")
-        result = _parse_upcitemdb(clean, upc_payload or {})
-
-    with _cache_lock:
-        if len(_lookup_cache) > 1000:
-            stale = [k for k, (ts, _) in _lookup_cache.items() if (now - ts) >= CACHE_TTL_SEC]
-            for k in stale[:300]:
-                del _lookup_cache[k]
-        _lookup_cache[clean] = (now, result)
+    if result or not had_transient_error:
+        ttl = CACHE_TTL_SEC if result else EMPTY_CACHE_TTL_SEC
+        exp = time.monotonic() + ttl
+        with _cache_lock:
+            if len(_lookup_cache) > 1000:
+                cur = time.monotonic()
+                stale = [k for k, (ts, _) in _lookup_cache.items() if cur >= ts]
+                for k in stale[:300]:
+                    del _lookup_cache[k]
+            _lookup_cache[clean] = (exp, result)
 
     return result
 
 
-def _append_open_facts_search(matches: list[dict], seen_imgs: set[str], search_term: str):
+def _append_open_facts_search(matches: list[dict], seen_imgs: set[str], search_term: str, deadline: float | None = None) -> bool:
     encoded_q = quote(search_term, safe="")
     fields = "code,product_name,product_name_en,brands,quantity,image_front_small_url,image_front_url,image_url,categories_tags"
     sources = [
@@ -253,10 +333,25 @@ def _append_open_facts_search(matches: list[dict], seen_imgs: set[str], search_t
         ),
     ]
 
-    for url, label, hint in sources:
+    had_error = False
+    payloads: list[tuple[str, str, dict | None]] = []
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        futs = [
+            (label, hint, pool.submit(_fetch_json, url, deadline))
+            for url, label, hint in sources
+        ]
+        for label, hint, fut in futs:
+            try:
+                data, err = fut.result(timeout=max(0.2, (deadline - time.monotonic()) if deadline else EXTERNAL_TIMEOUT_SEC))
+                if err:
+                    had_error = True
+                payloads.append((label, hint, data))
+            except Exception:
+                had_error = True
+
+    for label, hint, data in payloads:
         if len(matches) >= 6:
             break
-        data = _fetch_json(url)
         products = (data or {}).get("products") if isinstance(data, dict) else None
         if not isinstance(products, list):
             continue
@@ -298,16 +393,20 @@ def _append_open_facts_search(matches: list[dict], seen_imgs: set[str], search_t
             )
             if len(matches) >= 6:
                 break
+    return had_error
 
 
-def _append_upcitemdb_search(matches: list[dict], seen_imgs: set[str], search_term: str):
+def _append_upcitemdb_search(matches: list[dict], seen_imgs: set[str], search_term: str, deadline: float | None = None) -> bool:
     if len(matches) >= 6:
-        return
+        return False
     encoded_q = quote(search_term, safe="")
-    data = _fetch_json(f"https://api.upcitemdb.com/prod/trial/search?s={encoded_q}&match_mode=0&type=product")
+    data, had_error = _fetch_json(
+        f"https://api.upcitemdb.com/prod/trial/search?s={encoded_q}&match_mode=0&type=product",
+        deadline=deadline,
+    )
     items = (data or {}).get("items") if isinstance(data, dict) else None
     if not isinstance(items, list):
-        return
+        return had_error
     for item in items:
         if len(matches) >= 6:
             break
@@ -338,21 +437,22 @@ def _append_upcitemdb_search(matches: list[dict], seen_imgs: set[str], search_te
                 "source": "UPCitemdb",
             }
         )
+    return had_error
 
 
-def _append_wikipedia_images(matches: list[dict], seen_imgs: set[str], search_term: str):
+def _append_wikipedia_images(matches: list[dict], seen_imgs: set[str], search_term: str, deadline: float | None = None) -> bool:
     if len(matches) >= 6:
-        return
+        return False
     encoded_q = quote(search_term, safe="")
     url = (
         "https://en.wikipedia.org/w/api.php"
         f"?action=query&generator=search&gsrsearch={encoded_q}&gsrlimit=5"
         "&prop=pageimages&pithumbsize=300&format=json"
     )
-    data = _fetch_json(url)
+    data, had_error = _fetch_json(url, deadline=deadline)
     pages = ((data or {}).get("query") or {}).get("pages")
     if not isinstance(pages, dict):
-        return
+        return had_error
     for page in sorted(pages.values(), key=lambda p: p.get("index", 999)):
         if len(matches) >= 6:
             break
@@ -375,6 +475,7 @@ def _append_wikipedia_images(matches: list[dict], seen_imgs: set[str], search_te
                 "source": "Wiki Product Image",
             }
         )
+    return had_error
 
 
 def _noun_fallback_terms(clean_q: str) -> list[str]:
@@ -411,29 +512,42 @@ def search_external_products_by_name(query: str) -> list[dict]:
     now = time.monotonic()
     with _search_cache_lock:
         cached = _search_cache.get(cache_key)
-        if cached and (now - cached[0]) < SEARCH_CACHE_TTL_SEC:
+        if cached and now < cached[0]:
             return cached[1]
 
+    deadline = now + OVERALL_DEADLINE_SEC
     matches: list[dict] = []
     seen_imgs: set[str] = set()
+    had_error = False
 
-    _append_open_facts_search(matches, seen_imgs, clean_q)
-    if len(matches) < 4:
-        _append_upcitemdb_search(matches, seen_imgs, clean_q)
-    if len(matches) < 3:
-        _append_wikipedia_images(matches, seen_imgs, clean_q)
+    if _append_open_facts_search(matches, seen_imgs, clean_q, deadline=deadline):
+        had_error = True
+    if len(matches) < 4 and time.monotonic() < deadline:
+        if _append_upcitemdb_search(matches, seen_imgs, clean_q, deadline=deadline):
+            had_error = True
+    if len(matches) < 3 and time.monotonic() < deadline:
+        if _append_wikipedia_images(matches, seen_imgs, clean_q, deadline=deadline):
+            had_error = True
 
-    if len(matches) < 2:
+    if len(matches) < 2 and time.monotonic() < deadline:
         for fallback_term in _noun_fallback_terms(clean_q):
-            _append_upcitemdb_search(matches, seen_imgs, fallback_term)
-            if len(matches) < 4:
-                _append_wikipedia_images(matches, seen_imgs, fallback_term)
+            if time.monotonic() >= deadline:
+                break
+            if _append_upcitemdb_search(matches, seen_imgs, fallback_term, deadline=deadline):
+                had_error = True
+            if len(matches) < 4 and time.monotonic() < deadline:
+                if _append_wikipedia_images(matches, seen_imgs, fallback_term, deadline=deadline):
+                    had_error = True
 
-    with _search_cache_lock:
-        if len(_search_cache) > 500:
-            stale = [k for k, (ts, _) in _search_cache.items() if (now - ts) >= SEARCH_CACHE_TTL_SEC]
-            for k in stale[:200]:
-                del _search_cache[k]
-        _search_cache[cache_key] = (now, matches)
+    if matches or not had_error:
+        ttl = SEARCH_CACHE_TTL_SEC if matches else EMPTY_CACHE_TTL_SEC
+        exp = time.monotonic() + ttl
+        with _search_cache_lock:
+            if len(_search_cache) > 500:
+                cur = time.monotonic()
+                stale = [k for k, (ts, _) in _search_cache.items() if cur >= ts]
+                for k in stale[:200]:
+                    del _search_cache[k]
+            _search_cache[cache_key] = (exp, matches)
 
     return matches

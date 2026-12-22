@@ -195,7 +195,7 @@ def get_bootstrap(db: Session = Depends(get_db)):
     month_sales_rows = db.query(Sale).filter(Sale.created_at >= start_of_month).all()
     month_expenses_rows = (
         db.query(Expense)
-        .filter(Expense.created_at >= start_of_month)
+        .filter(Expense.created_at >= start_of_month, Expense.deleted_at.is_(None))
         .order_by(Expense.created_at.desc())
         .all()
     )
@@ -345,7 +345,11 @@ def get_dashboard(db: Session = Depends(get_db)):
     customers = db.query(Customer).all()
     orders = db.query(CustomerOrder).order_by(CustomerOrder.created_at.desc()).all()
     month_sales_rows = db.query(Sale).filter(Sale.created_at >= start_of_month).all()
-    month_expenses_rows = db.query(Expense).filter(Expense.created_at >= start_of_month).all()
+    month_expenses_rows = (
+        db.query(Expense)
+        .filter(Expense.created_at >= start_of_month, Expense.deleted_at.is_(None))
+        .all()
+    )
     dashboard_data, _ = _compute_dashboard_and_analytics(
         shop, products, customers, orders, month_sales_rows, [], month_expenses_rows
     )

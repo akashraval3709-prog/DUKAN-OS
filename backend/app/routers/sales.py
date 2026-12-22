@@ -1,6 +1,6 @@
 from decimal import Decimal
 import uuid
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from ..batches import (
     deduct_batches_fifo,
@@ -20,8 +20,8 @@ from ..models import (
 )
 from ..schemas import SaleCreate
 from ..security import lock_query
-from ..seed import make_avatar_svg
 from ..units import convert_to_base_qty, round_money
+from .customers import get_or_create_customer
 
 router = APIRouter(prefix="/api/sales", tags=["Billing / POS"])
 
@@ -71,9 +71,13 @@ def _format_sale(sale: Sale, shop: ShopProfile | None = None) -> dict:
 
 
 @router.get("")
-def list_sales(db: Session = Depends(get_db)):
+def list_sales(
+    limit: int = Query(default=40, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+):
     shop = db.query(ShopProfile).first()
-    sales = db.query(Sale).order_by(Sale.created_at.desc()).limit(40).all()
+    sales = db.query(Sale).order_by(Sale.created_at.desc()).offset(offset).limit(limit).all()
     return [_format_sale(s, shop) for s in sales]
 
 
@@ -88,22 +92,15 @@ def create_sale(payload: SaleCreate, db: Session = Depends(get_db)):
         if not customer:
             raise HTTPException(status_code=404, detail="Customer not found")
     elif payload.customer_phone and payload.customer_phone.strip():
-        clean_phone = payload.customer_phone.strip()
-        customer = db.query(Customer).filter(Customer.phone == clean_phone).first()
-        if not customer:
-            cname = (payload.customer_name or "Customer").strip()
-            initials = "".join([w[0].upper() for w in cname.split()[:2]]) or "CU"
-            customer = Customer(
-                name=cname,
-                phone=clean_phone,
-                customer_type="new",
-                avatar_url=make_avatar_svg(initials, "#E3ECEF", "#315762", "#E9631A"),
-                udhar_balance=Decimal("0.00"),
-                total_spent=Decimal("0.00"),
-                visit_count=0,
-            )
-            db.add(customer)
-            db.flush()
+        customer = get_or_create_customer(
+            db,
+            name=payload.customer_name or "Customer",
+            phone=payload.customer_phone,
+            avatar_bg="#E3ECEF",
+            avatar_ring="#315762",
+            avatar_shirt="#E9631A",
+            initial_visit_count=0,
+        )
 
     if payload.payment_method == "udhar" and not customer:
         raise HTTPException(

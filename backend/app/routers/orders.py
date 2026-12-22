@@ -17,8 +17,8 @@ from ..models import (
 )
 from ..schemas import OrderCompletePaymentRequest, OrderCreate, OrderStatusUpdate
 from ..security import lock_query
-from ..seed import make_avatar_svg
 from ..units import convert_to_base_qty, round_money
+from .customers import get_or_create_customer
 from .sales import _format_sale
 
 router = APIRouter(prefix="/api/orders", tags=["Customer Home Orders"])
@@ -51,25 +51,33 @@ def _load_products_map(db: Session, product_ids: list[int], lock: bool = False) 
 
 
 def _deduct_order_stock(db: Session, order: CustomerOrder, prods_map: dict[int, Product]):
+    updated_items = []
     for line in order.items or []:
-        prod = prods_map.get(line["product_id"])
+        line_copy = dict(line)
+        prod = prods_map.get(line_copy["product_id"])
         if prod:
-            b_qty = Decimal(str(line["base_qty"]))
+            b_qty = Decimal(str(line_copy["base_qty"]))
             if Decimal(str(prod.stock_qty)) < b_qty:
                 raise HTTPException(
                     status_code=400,
                     detail=f"Insufficient stock for {prod.name_en} while packing",
                 )
-            deduct_batches_fifo(db, prod, b_qty)
+            actual_cost, fifo_rows = deduct_batches_fifo(db, prod, b_qty)
+            rounded_cost = round_money(actual_cost)
+            line_copy["batch_id"] = fifo_rows[0][0].id if fifo_rows else line_copy.get("batch_id")
+            line_copy["deducted_cost"] = float(rounded_cost)
+            unit_cost = round_money(rounded_cost / b_qty) if b_qty > 0 else prod.purchase_price
             db.add(
                 StockMovement(
                     product_id=prod.id,
                     movement_type="order_out",
                     qty_delta=-b_qty,
-                    unit_cost=prod.purchase_price,
+                    unit_cost=unit_cost,
                     note=f"{order.order_number} packed",
                 )
             )
+        updated_items.append(line_copy)
+    order.items = updated_items
     order.stock_deducted = 1
 
 
@@ -98,23 +106,16 @@ def create_order(payload: OrderCreate, db: Session = Depends(get_db)):
     if payload.customer_id:
         customer = db.query(Customer).filter(Customer.id == payload.customer_id).first()
     if not customer:
-        clean_phone = payload.customer_phone.strip()
-        customer = db.query(Customer).filter(Customer.phone == clean_phone).first()
-
-    if not customer:
-        initials = "".join([w[0].upper() for w in payload.customer_name.strip().split()[:2]]) or "CU"
-        photo = payload.customer_photo or make_avatar_svg(initials, "#FDF0E8", "#E9631A", "#315762")
-        customer = Customer(
-            name=payload.customer_name.strip(),
-            phone=payload.customer_phone.strip(),
-            customer_type="new",
-            avatar_url=photo,
-            udhar_balance=Decimal("0.00"),
-            total_spent=Decimal("0.00"),
-            visit_count=1,
+        customer = get_or_create_customer(
+            db,
+            name=payload.customer_name,
+            phone=payload.customer_phone,
+            avatar_bg="#FDF0E8",
+            avatar_ring="#E9631A",
+            avatar_shirt="#315762",
+            custom_avatar=payload.customer_photo,
+            initial_visit_count=1,
         )
-        db.add(customer)
-        db.flush()
 
     prods_map = _load_products_map(db, [item_in.product_id for item_in in payload.items])
     pending_stock_left = {pid: Decimal(str(p.stock_qty)) for pid, p in prods_map.items()}
@@ -242,18 +243,16 @@ def complete_order_with_payment(
         customer = db.query(Customer).filter(Customer.phone == order.customer_phone).first()
 
     if payload.payment_method == "udhar" and not customer:
-        initials = "".join([w[0].upper() for w in order.customer_name.split()[:2]]) or "CU"
-        customer = Customer(
+        customer = get_or_create_customer(
+            db,
             name=order.customer_name,
             phone=order.customer_phone,
-            customer_type="new",
-            avatar_url=order.customer_photo or make_avatar_svg(initials, "#E3ECEF", "#315762", "#E9631A"),
-            udhar_balance=Decimal("0.00"),
-            total_spent=Decimal("0.00"),
-            visit_count=0,
+            avatar_bg="#E3ECEF",
+            avatar_ring="#315762",
+            avatar_shirt="#E9631A",
+            custom_avatar=order.customer_photo,
+            initial_visit_count=0,
         )
-        db.add(customer)
-        db.flush()
 
     total_amount = Decimal("0.00")
     cost_total = Decimal("0.00")
@@ -382,6 +381,7 @@ def complete_order_with_payment(
                     "base_qty": float(b_qty),
                     "rate_per_base": float(rate),
                     "line_total": float(line_total),
+                    "deducted_cost": float(si.line_cost),
                 }
             )
 
@@ -396,13 +396,17 @@ def complete_order_with_payment(
             prod = prods_map.get(line["product_id"])
             b_qty = Decimal(str(line["base_qty"]))
             rate = Decimal(str(line.get("rate_per_base") or (prod.selling_price if prod else 0)))
-            line_total = round_money(Decimal(str(line.get("line_total") or (rate * b_qty))))
-            line_cost = round_money((Decimal(str(prod.purchase_price)) if prod else Decimal("0")) * b_qty)
+            line_total = round_money(rate * b_qty)
+            if line.get("deducted_cost") is not None:
+                line_cost = round_money(Decimal(str(line["deducted_cost"])))
+            else:
+                line_cost = round_money((Decimal(str(prod.purchase_price)) if prod else Decimal("0")) * b_qty)
             total_amount += line_total
             cost_total += line_cost
             sale_items.append(
                 SaleItem(
                     product_id=prod.id if prod else None,
+                    batch_id=line.get("batch_id"),
                     product_name_gu=line["name_gu"],
                     product_name_en=line["name_en"],
                     qty_input=Decimal(str(line["qty_input"])),

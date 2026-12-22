@@ -1,0 +1,190 @@
+-- DukaanOS Hostinger MySQL / MariaDB Schema & Clean Demo Template
+-- Charset: utf8mb4 (Supports Gujarati text + Emojis cleanly)
+-- NOTE: Replace placeholder shop profile values before importing to production.
+
+SET NAMES utf8mb4;
+SET time_zone = '+00:00';
+SET FOREIGN_KEY_CHECKS = 0;
+
+CREATE TABLE IF NOT EXISTS `shop_profiles` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `shop_name_gu` VARCHAR(160) NOT NULL,
+  `shop_name_en` VARCHAR(160) NOT NULL,
+  `owner_name` VARCHAR(120) NOT NULL,
+  `phone` VARCHAR(32) NOT NULL,
+  `address` VARCHAR(300) NOT NULL,
+  `upi_id` VARCHAR(120) NOT NULL,
+  `monthly_fixed_expense` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `logo_url` MEDIUMTEXT NULL,
+  `tagline` VARCHAR(160) NULL,
+  `gst_number` VARCHAR(32) NULL,
+  `bill_prefix` VARCHAR(16) NULL DEFAULT 'BILL',
+  `bill_theme_color` VARCHAR(16) NULL DEFAULT '#1E3940',
+  `bill_footer_note` VARCHAR(300) NULL,
+  `bill_terms` VARCHAR(300) NULL,
+  `signature_label` VARCHAR(120) NULL,
+  `show_watermark` INT NOT NULL DEFAULT 1,
+  `show_powered_by` INT NOT NULL DEFAULT 0,
+  `owner_username` VARCHAR(64) NULL DEFAULT 'admin',
+  `owner_pin_hash` VARCHAR(255) NULL,
+  `updated_at` DATETIME NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `auth_sessions` (
+  `token_hash` VARCHAR(128) NOT NULL,
+  `username` VARCHAR(64) NOT NULL,
+  `created_at` DATETIME NULL,
+  `expires_at` DATETIME NOT NULL,
+  PRIMARY KEY (`token_hash`),
+  KEY `ix_auth_sessions_expires_at` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `app_version_config` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `latest_version_code` INT NOT NULL DEFAULT 18,
+  `min_supported_version_code` INT NOT NULL DEFAULT 18,
+  `latest_version_name` VARCHAR(32) NOT NULL DEFAULT '1.0.0',
+  `force_update` INT NOT NULL DEFAULT 1,
+  `download_url` VARCHAR(500) NOT NULL,
+  `release_notes` VARCHAR(500) NOT NULL,
+  `updated_at` DATETIME NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `products` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `barcode` VARCHAR(64) NULL,
+  `name_gu` VARCHAR(160) NOT NULL,
+  `name_en` VARCHAR(160) NOT NULL,
+  `category` VARCHAR(80) NOT NULL,
+  `base_unit` VARCHAR(24) NOT NULL,
+  `selling_price` DECIMAL(12,2) NOT NULL,
+  `purchase_price` DECIMAL(12,2) NOT NULL,
+  `stock_qty` DECIMAL(12,3) NOT NULL DEFAULT 0.000,
+  `min_stock_alert` DECIMAL(12,3) NOT NULL DEFAULT 5.000,
+  `emoji` VARCHAR(16) NOT NULL DEFAULT '🛒',
+  `image_url` MEDIUMTEXT NULL,
+  `created_at` DATETIME NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_products_barcode` (`barcode`),
+  KEY `ix_products_category` (`category`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `product_batches` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `product_id` INT NOT NULL,
+  `batch_label` VARCHAR(64) NULL,
+  `selling_price` DECIMAL(12,2) NOT NULL,
+  `purchase_price` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `stock_qty` DECIMAL(12,3) NOT NULL DEFAULT 0.000,
+  `expiry_date` VARCHAR(16) NULL,
+  `created_at` DATETIME NULL,
+  PRIMARY KEY (`id`),
+  KEY `ix_product_batches_product_id` (`product_id`),
+  CONSTRAINT `fk_batches_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `customers` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `name` VARCHAR(120) NOT NULL,
+  `phone` VARCHAR(32) NOT NULL,
+  `customer_type` VARCHAR(24) NOT NULL DEFAULT 'new',
+  `avatar_url` MEDIUMTEXT NULL,
+  `udhar_balance` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `total_spent` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `visit_count` INT NOT NULL DEFAULT 1,
+  `created_at` DATETIME NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_customers_phone` (`phone`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `sales` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `bill_number` VARCHAR(40) NOT NULL,
+  `customer_id` INT NULL,
+  `customer_name` VARCHAR(120) NULL,
+  `customer_phone` VARCHAR(32) NULL,
+  `total_amount` DECIMAL(12,2) NOT NULL,
+  `cost_total` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `payment_method` VARCHAR(24) NOT NULL,
+  `payment_details` JSON NULL,
+  `created_at` DATETIME NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_sales_bill_number` (`bill_number`),
+  KEY `ix_sales_created_at` (`created_at`),
+  CONSTRAINT `fk_sales_customer` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `sale_items` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `sale_id` INT NOT NULL,
+  `product_id` INT NULL,
+  `batch_id` INT NULL,
+  `product_name_gu` VARCHAR(160) NOT NULL,
+  `product_name_en` VARCHAR(160) NOT NULL,
+  `qty_input` DECIMAL(12,3) NOT NULL,
+  `unit_input` VARCHAR(24) NOT NULL,
+  `base_qty` DECIMAL(12,3) NOT NULL,
+  `rate_per_base` DECIMAL(12,2) NOT NULL,
+  `line_total` DECIMAL(12,2) NOT NULL,
+  `line_cost` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  PRIMARY KEY (`id`),
+  KEY `ix_sale_items_sale_id` (`sale_id`),
+  CONSTRAINT `fk_sale_items_sale` FOREIGN KEY (`sale_id`) REFERENCES `sales` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_sale_items_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_sale_items_batch` FOREIGN KEY (`batch_id`) REFERENCES `product_batches` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `udhar_transactions` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `customer_id` INT NOT NULL,
+  `sale_id` INT NULL,
+  `tx_type` VARCHAR(24) NOT NULL,
+  `amount` DECIMAL(12,2) NOT NULL,
+  `note` VARCHAR(255) NULL,
+  `created_at` DATETIME NULL,
+  PRIMARY KEY (`id`),
+  KEY `ix_udhar_customer_id` (`customer_id`),
+  CONSTRAINT `fk_udhar_customer` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_udhar_sale` FOREIGN KEY (`sale_id`) REFERENCES `sales` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `customer_orders` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `order_number` VARCHAR(40) NOT NULL,
+  `customer_id` INT NULL,
+  `customer_name` VARCHAR(120) NOT NULL,
+  `customer_phone` VARCHAR(32) NOT NULL,
+  `customer_photo` MEDIUMTEXT NULL,
+  `items` JSON NOT NULL,
+  `total_amount` DECIMAL(12,2) NOT NULL,
+  `status` VARCHAR(32) NOT NULL DEFAULT 'new',
+  `pickup_note` VARCHAR(255) NULL,
+  `stock_deducted` INT NOT NULL DEFAULT 0,
+  `created_at` DATETIME NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_customer_orders_order_number` (`order_number`),
+  KEY `ix_customer_orders_created_at` (`created_at`),
+  CONSTRAINT `fk_orders_customer` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `shop_expenses` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `title` VARCHAR(160) NOT NULL,
+  `category` VARCHAR(64) NOT NULL DEFAULT 'Other',
+  `amount` DECIMAL(12,2) NOT NULL,
+  `note` VARCHAR(255) NULL,
+  `created_at` DATETIME NULL,
+  `deleted_at` DATETIME NULL,
+  `deleted_by` VARCHAR(64) NULL,
+  PRIMARY KEY (`id`),
+  KEY `ix_shop_expenses_created_at` (`created_at`),
+  KEY `ix_shop_expenses_deleted_at` (`deleted_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Placeholder demo shop (no credentials included)
+INSERT INTO `shop_profiles` (`id`, `shop_name_gu`, `shop_name_en`, `owner_name`, `phone`, `address`, `upi_id`, `monthly_fixed_expense`)
+VALUES (1, 'ડેમો કિરાણા સ્ટોર', 'Demo Kirana Store', 'Store Owner', '99999 00000', 'Main Bazaar', 'demokirana@okaxis', 0.00);
+
+SET FOREIGN_KEY_CHECKS = 1;

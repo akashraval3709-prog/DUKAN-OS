@@ -11,12 +11,17 @@ frontend/android/local.properties
 *.apk
 !frontend/public/DukaanOS.apk
 
-# Local secrets & SQLite database
+# Local secrets, SQLite DBs, real SQL dumps & Android keystores
 .env
 backend/.env
 frontend/.env
 *.db
 *.sqlite3
+*.sql
+!*.sql.example
+*.jks
+*.keystore
+keystore.properties
 
 # OS / Editor
 .DS_Store
