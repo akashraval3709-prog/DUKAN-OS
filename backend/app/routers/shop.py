@@ -7,7 +7,7 @@ from ..database import DB_ENGINE_TYPE, get_db
 from ..models import AppVersionConfig, Product, ShopProfile
 from ..schemas import AppVersionOut, AppVersionUpdate, ShopProfileOut, ShopProfileUpdate
 from ..security import require_admin_key, verify_reset_request
-from ..seed import CURRENT_APK_VERSION_CODE, CURRENT_APK_VERSION_NAME, seed_database
+from ..seed import CURRENT_APK_VERSION_CODE, CURRENT_APK_VERSION_NAME, reset_accounts_only, seed_database
 
 router = APIRouter(prefix="/api/shop", tags=["Shop & Demo"])
 
@@ -165,5 +165,5 @@ def health_check():
 @router.post("/demo-reset", dependencies=[Depends(require_owner_auth)])
 def reset_demo_data(request: Request, db: Session = Depends(get_db)):
     verify_reset_request(request)
-    seed_database(db, force=True)
-    return {"status": "reset_complete"}
+    kept_products = reset_accounts_only(db)
+    return {"status": "reset_complete", "products_preserved": kept_products}

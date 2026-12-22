@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   Download,
   FileBadge2,
@@ -7,8 +8,10 @@ import {
   Lock,
   Receipt,
   RotateCcw,
+  ShieldCheck,
   Store,
   Trash2,
+  X,
 } from 'lucide-react';
 import { api } from '../api';
 import { LanguageToggle, useLang } from '../i18n/LanguageContext';
@@ -91,6 +94,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
   const [secMsg, setSecMsg] = useState('');
   const [secErr, setSecErr] = useState('');
   const [secBusy, setSecBusy] = useState(false);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
   const logoInputRef = useRef(null);
 
   const handleChangePassword = async (e) => {
@@ -231,26 +235,20 @@ export default function ProfileView({ shop, health, products = [], customers = [
     }
   };
 
-  const handleResetDemo = async () => {
-    if (!window.confirm(
-      isGu
-        ? 'બધા બિલ, ગ્રાહકો, ઓર્ડર અને ખર્ચ ₹0 પર રીસેટ કરવા છે? (વસ્તુઓ રહેશે)'
-        : 'Reset all sales, customers, orders & expenses back to ₹0 (keeping products)?'
-    )) {
-      return;
-    }
+  const confirmResetAccounts = async () => {
     setSaving(true);
     setErrMsg('');
     setSavedMsg('');
     try {
       await api.resetDemo();
       await onRefresh();
+      setShowResetConfirm(false);
       setSavedMsg(
         isGu
-          ? 'વેચાણ અને ખાતા ₹0 પર રીસેટ થઈ ગયા છે.'
-          : 'Store sales & accounts reset to 0.'
+          ? 'વેચાણ અને ખાતા ₹0 પર રીસેટ થઈ ગયા છે — તમારી બધી વસ્તુઓ સુરક્ષિત છે!'
+          : 'Sales & accounts reset to ₹0 — all your products & settings were preserved!'
       );
-      setTimeout(() => setSavedMsg(''), 3000);
+      setTimeout(() => setSavedMsg(''), 4000);
     } catch (err) {
       setErrMsg(translateErrorMessage(err?.message, err?.status, lang));
     } finally {
@@ -334,12 +332,12 @@ export default function ProfileView({ shop, health, products = [], customers = [
           )}
           <button
             type="button"
-            onClick={handleResetDemo}
+            onClick={() => setShowResetConfirm(true)}
             disabled={saving}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#E4E8EC] hover:border-[#E9631A] text-xs font-semibold text-[#5B6B73] hover:text-[#0F1F24]"
           >
             <RotateCcw className="w-3.5 h-3.5 text-[#E9631A]" />
-            <span>Reset Data</span>
+            <span>{t('resetData')}</span>
           </button>
         </div>
       </div>
@@ -753,6 +751,95 @@ export default function ProfileView({ shop, health, products = [], customers = [
           </form>
         </div>
       </div>
+
+      {/* Safe Yes / No Reset Confirmation Popup (Web & Android App) */}
+      {showResetConfirm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
+          onClick={() => {
+            if (!saving) setShowResetConfirm(false);
+          }}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-md w-full border border-[#E4E8EC] shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3.5 bg-[#FFF8F4] border-b border-[#FED7AA] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#E9631A] text-white flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-[#0F1F24]">
+                    {isGu ? 'શું તમે ખાતા ₹0 રીસેટ કરવા માંગો છો?' : 'Reset Store Accounts to ₹0?'}
+                  </h3>
+                  <p className="text-[11px] text-[#9A3412]">
+                    {isGu ? 'ભૂલથી દબાઈ ન જાય તે માટે ખાતરી કરો' : 'Please confirm Yes or No before proceeding'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => setShowResetConfirm(false)}
+                className="p-1 rounded-lg text-[#5B6B73] hover:bg-white/80"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 space-y-3 text-xs">
+              <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] space-y-1">
+                <div className="font-bold">
+                  {isGu ? '₹0 / ખાલી થઈ જશે:' : 'Will Reset to ₹0:'}
+                </div>
+                <p className="text-[11px] leading-relaxed">
+                  {isGu
+                    ? 'બધા બિલ (Sales), ગ્રાહકો (Customers), ઉધાર ખાતા (Udhar), ઓર્ડર (Orders), રોજિંદા ખર્ચ (Expenses) અને સ્ટોક આવક-જાવક હિસ્ટ્રી.'
+                    : 'All Sales/Bills, Customers, Udhar balances, Customer Orders, Daily Expenses & Stock movement history.'}
+                </p>
+              </div>
+
+              <div className="p-3 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-[#166534] space-y-1">
+                <div className="font-bold inline-flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>
+                    {isGu
+                      ? `સુરક્ષિત રહેશે (${products.length} વસ્તુઓ):`
+                      : `Preserved Safely (${products.length} Products):`}
+                  </span>
+                </div>
+                <p className="text-[11px] leading-relaxed">
+                  {isGu
+                    ? 'તમે ઉમેરેલી બધી વસ્તુઓ, બારકોડ, ફોટા, ભાવ, હાલનો સ્ટોક, દુકાનની વિગતો અને Login PIN એમનેમ રહેશે.'
+                    : 'All your products, scanned barcodes, photos, prices, current stock, Shop Profile & Login PIN remain untouched.'}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setShowResetConfirm(false)}
+                  className="flex-1 py-2.5 px-3 rounded-xl border-2 border-[#1E3940] bg-[#1E3940] hover:bg-[#162C31] text-white font-bold text-xs transition"
+                >
+                  {isGu ? 'No, રદ કરો (ના)' : 'No, Keep Data'}
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={confirmResetAccounts}
+                  className="flex-1 py-2.5 px-3 rounded-xl border border-[#DC2626] bg-[#FEF2F2] hover:bg-[#DC2626] text-[#B91C1C] hover:text-white font-bold text-xs transition disabled:opacity-60"
+                >
+                  {saving
+                    ? isGu ? 'રીસેટ થાય છે...' : 'Resetting...'
+                    : isGu ? 'Yes, ₹0 કરો (હા)' : 'Yes, Reset to ₹0'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

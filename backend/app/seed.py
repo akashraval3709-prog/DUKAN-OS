@@ -34,15 +34,15 @@ def make_avatar_svg(initials: str, bg: str, ring: str, shirt: str) -> str:
     return "data:image/svg+xml;utf8," + urllib.parse.quote(svg)
 
 
-CURRENT_APK_VERSION_CODE = 15
-CURRENT_APK_VERSION_NAME = "2.6.1"
+CURRENT_APK_VERSION_CODE = 16
+CURRENT_APK_VERSION_NAME = "2.6.2"
 
 
 def ensure_app_version_current(db: Session):
     cfg = db.query(AppVersionConfig).first()
     notes = (
-        "Universal Photo Search (Stationery/Pen/Lip Balm/Soap), "
-        "auto Category & Unit detection from product name, and crisp Name Badges."
+        "Safe Reset Data (clears only Sales/Udhar/Orders/Expenses while keeping all Products & Profile), "
+        "plus Yes/No Confirmation Alert popup."
     )
     if not cfg:
         cfg = AppVersionConfig(
@@ -63,6 +63,23 @@ def ensure_app_version_current(db: Session):
         cfg.download_url = "https://dukan-os.pages.dev/DukaanOS.apk"
         cfg.release_notes = notes
         db.commit()
+
+
+def reset_accounts_only(db: Session) -> int:
+    """Clear transactional/account records back to zero while preserving all products, batches & shop profile."""
+    if db.query(ShopProfile).first() is None:
+        seed_database(db, force=False)
+        return db.query(Product).count()
+
+    db.query(Expense).delete()
+    db.query(UdharTransaction).delete()
+    db.query(SaleItem).delete()
+    db.query(Sale).delete()
+    db.query(CustomerOrder).delete()
+    db.query(StockMovement).delete()
+    db.query(Customer).delete()
+    db.commit()
+    return db.query(Product).count()
 
 
 def seed_database(db: Session, force: bool = False):
