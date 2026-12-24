@@ -1,7 +1,7 @@
 import { translateErrorMessage } from './utils/friendlyError';
 
 const BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
-const REQUEST_TIMEOUT_MS = 25000;
+const REQUEST_TIMEOUT_MS = 45000;
 export const AUTH_TOKEN_KEY = 'dukanos_owner_token_v1';
 
 let _memToken = null;
@@ -72,55 +72,70 @@ export function setAuthToken(token) {
 }
 
 async function request(path, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-  const token = getAuthToken();
+  const method = String(options.method || 'GET').toUpperCase();
+  const maxAttempts = method === 'GET' ? 2 : 1;
 
-  let res;
-  try {
-    res = await fetch(`${BASE_URL}${path}`, {
-      signal: controller.signal,
-      ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(options.headers || {}),
-      },
-    });
-  } catch (err) {
-    throw new Error(translateErrorMessage(err?.name === 'AbortError' ? 'timeout' : err?.message || 'failed to fetch', 0));
-  } finally {
-    clearTimeout(timeoutId);
-  }
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    const token = getAuthToken();
 
-  if (!res.ok) {
-    if (
-      res.status === 401 &&
-      !path.startsWith('/api/auth/login') &&
-      !path.startsWith('/api/auth/change-password') &&
-      !path.startsWith('/api/shop/demo-reset')
-    ) {
-      setAuthToken('');
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('dukanos:unauthorized'));
-      }
-    }
-    let rawDetail = '';
+    let res;
     try {
-      const data = await res.json();
-      if (typeof data?.detail === 'string') {
-        rawDetail = data.detail;
-      } else if (Array.isArray(data?.detail) && data.detail[0]?.msg) {
-        rawDetail = String(data.detail[0].msg);
+      res = await fetch(`${BASE_URL}${path}`, {
+        signal: controller.signal,
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(options.headers || {}),
+        },
+      });
+    } catch (err) {
+      clearTimeout(timeoutId);
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 450));
+        continue;
       }
-    } catch {
-      // ignore non-JSON error body
+      throw new Error(translateErrorMessage(err?.name === 'AbortError' ? 'timeout' : err?.message || 'failed to fetch', 0));
+    } finally {
+      clearTimeout(timeoutId);
     }
-    const friendly = new Error(translateErrorMessage(rawDetail, res.status));
-    friendly.status = res.status;
-    throw friendly;
+
+    if ((res.status === 502 || res.status === 503) && attempt < maxAttempts) {
+      await new Promise((r) => setTimeout(r, 600));
+      continue;
+    }
+
+    if (!res.ok) {
+      if (
+        res.status === 401 &&
+        !path.startsWith('/api/auth/login') &&
+        !path.startsWith('/api/auth/change-password') &&
+        !path.startsWith('/api/shop/demo-reset')
+      ) {
+        setAuthToken('');
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('dukanos:unauthorized'));
+        }
+      }
+      let rawDetail = '';
+      try {
+        const data = await res.json();
+        if (typeof data?.detail === 'string') {
+          rawDetail = data.detail;
+        } else if (Array.isArray(data?.detail) && data.detail[0]?.msg) {
+          rawDetail = String(data.detail[0].msg);
+        }
+      } catch {
+        // ignore non-JSON error body
+      }
+      const friendly = new Error(translateErrorMessage(rawDetail, res.status));
+      friendly.status = res.status;
+      throw friendly;
+    }
+    return res.json();
   }
-  return res.json();
 }
 
 export const api = {

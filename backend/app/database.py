@@ -30,9 +30,9 @@ else:
     # Ensure full Gujarati + emoji UTF-8 support on Hostinger MySQL / MariaDB / TiDB
     connect_args["charset"] = "utf8mb4"
     connect_args["connect_timeout"] = 10
-    # Avoid pool_pre_ping SELECT 1 on every request over high-latency remote MySQL; recycle every 90s instead.
-    engine_kwargs["pool_pre_ping"] = False
-    engine_kwargs["pool_recycle"] = 90
+    # Keep pool_pre_ping=True + short recycle so Hostinger MySQL idle drops never cause 500 on first write
+    engine_kwargs["pool_pre_ping"] = True
+    engine_kwargs["pool_recycle"] = 60
     engine_kwargs["pool_size"] = 5
     engine_kwargs["max_overflow"] = 10
 
