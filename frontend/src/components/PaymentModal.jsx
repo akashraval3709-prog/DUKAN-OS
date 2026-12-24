@@ -123,9 +123,9 @@ export default function PaymentModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60  p-4">
-      <div className="bg-white rounded-2xl max-w-lg w-full border border-[#E3E6E4] shadow-lg overflow-hidden max-h-[92vh] flex flex-col">
-        <div className="bg-[#1B3A3D] text-white px-5 py-3.5 flex items-center justify-between">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4">
+      <div className="bg-white rounded-xl max-w-lg w-full border border-[#E3E6E4] shadow-lg overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="bg-[#142326] text-white px-5 py-3.5 flex items-center justify-between">
           <div>
             <div className="text-xs text-white/75">{title || 'Select Payment Mode'}</div>
             <div className="text-base font-semibold tabular-nums">
@@ -157,10 +157,10 @@ export default function PaymentModal({
                     setLocalError('');
                     if (onClearError) onClearError();
                   }}
-                  className={`py-2.5 px-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition ${
+                  className={`py-2.5 px-2 rounded-lg border text-xs font-semibold flex flex-col items-center gap-1 transition-colors ${
                     active
-                      ? 'bg-[#C2410C] border-[#C2410C] text-white shadow-sm'
-                      : 'bg-[#F1F3F2]/60 border-[#E3E6E4] text-[#1B3A3D] hover:border-[#1B3A3D]'
+                      ? 'bg-[#C2410C] border-[#C2410C] text-white'
+                      : 'bg-[#F9FAFA] border-[#E3E6E4] text-[#161B1A] hover:border-[#1B3A3D]'
                   }`}
                 >
                   <Icon className="w-4 h-4" />
@@ -197,8 +197,8 @@ export default function PaymentModal({
                   return (
                     <div
                       key={val}
-                      className={`rounded-xl border-2 p-2.5 transition ${
-                        cnt > 0 ? 'border-[#C2410C] bg-[#FFF3ED]/60' : 'border-[#E3E6E4] bg-[#F1F3F2]/40'
+                      className={`rounded-lg border p-2.5 transition-colors ${
+                        cnt > 0 ? 'border-[#C2410C] bg-[#FFF3ED]/70' : 'border-[#E3E6E4] bg-[#F9FAFA]'
                       }`}
                     >
                       <div className="flex items-center justify-between">

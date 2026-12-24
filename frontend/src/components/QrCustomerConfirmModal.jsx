@@ -20,13 +20,13 @@ export default function QrCustomerConfirmModal({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60  p-4"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4"
       onClick={() => {
         if (!busy) onCancel?.();
       }}
     >
       <div
-        className="bg-white rounded-2xl max-w-md w-full border border-[#E3E6E4] shadow-lg overflow-hidden"
+        className="bg-white rounded-xl max-w-md w-full border border-[#E3E6E4] shadow-lg overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-4 py-3.5 bg-[#FEFCE8] border-b border-[#FEF08A] flex items-center justify-between gap-2">

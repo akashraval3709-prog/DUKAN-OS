@@ -423,10 +423,10 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-4 sm:space-y-5">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold tracking-tight text-[#161B1A]">
+          <h1 className="text-[20px] sm:text-[22px] font-semibold tracking-tight leading-tight text-[#161B1A]">
             {t('invTitle')}
           </h1>
           <p className="text-xs text-[#4F5856] mt-0.5">
@@ -446,12 +446,64 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
             setAddScanActive(false);
             setShowAddModal(true);
           }}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-semibold transition"
+          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-semibold transition-colors shrink-0"
         >
           <Plus className="w-4 h-4" />
           <span>{t('addProduct')}</span>
         </button>
-      </div>
+      </header>
+
+      {/* Unified Clickable Inventory Summary Strip */}
+      <section className="surface-card overflow-hidden grid grid-cols-2 lg:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => setStockFilter('all')}
+          className={`text-left px-4 py-3 border-b border-r lg:border-b-0 border-[#ECEFED] transition-colors ${
+            stockFilter === 'all' ? 'bg-[#F9FAFA]' : 'hover:bg-[#F9FAFA]'
+          }`}
+        >
+          <div className="text-[11px] font-medium text-[#4F5856]">{isGu ? 'કુલ વસ્તુઓ' : 'Total SKUs'}</div>
+          <div className="text-xl sm:text-[24px] font-semibold text-[#161B1A] tabular-nums leading-tight mt-0.5">
+            {counts.all}
+          </div>
+        </button>
+        <button
+          type="button"
+          onClick={() => setStockFilter('low')}
+          className={`text-left px-4 py-3 border-b lg:border-b-0 lg:border-r border-[#ECEFED] transition-colors ${
+            stockFilter === 'low' ? 'bg-[#FEFCE8]/60' : 'hover:bg-[#F9FAFA]'
+          }`}
+        >
+          <div className="text-[11px] font-medium text-[#4F5856]">{isGu ? 'ઓછો સ્ટોક' : 'Low Stock'}</div>
+          <div className="text-xl sm:text-[24px] font-semibold text-[#A16207] tabular-nums leading-tight mt-0.5">
+            {counts.low}
+          </div>
+        </button>
+        <button
+          type="button"
+          onClick={() => setStockFilter('out')}
+          className={`text-left px-4 py-3 border-r border-[#ECEFED] transition-colors ${
+            stockFilter === 'out' ? 'bg-[#FEF2F2]/70' : 'hover:bg-[#F9FAFA]'
+          }`}
+        >
+          <div className="text-[11px] font-medium text-[#4F5856]">{isGu ? 'ખલાસ સ્ટોક' : 'Out of Stock'}</div>
+          <div className="text-xl sm:text-[24px] font-semibold text-[#B91C1C] tabular-nums leading-tight mt-0.5">
+            {counts.out}
+          </div>
+        </button>
+        <button
+          type="button"
+          onClick={() => setStockFilter('no_barcode')}
+          className={`text-left px-4 py-3 transition-colors ${
+            stockFilter === 'no_barcode' ? 'bg-[#F9FAFA]' : 'hover:bg-[#F9FAFA]'
+          }`}
+        >
+          <div className="text-[11px] font-medium text-[#4F5856]">{isGu ? 'બારકોડ બાકી' : 'No Barcode'}</div>
+          <div className="text-xl sm:text-[24px] font-semibold text-[#1B3A3D] tabular-nums leading-tight mt-0.5">
+            {counts.noBc}
+          </div>
+        </button>
+      </section>
 
       {/* Filters Toolbar */}
       <div className="surface-card p-3 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
@@ -590,7 +642,7 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                   <button
                     type="button"
                     onClick={() => openStockIn(p)}
-                    className="py-2 rounded-lg bg-[#142326] text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1.5"
+                    className="py-2 rounded-lg bg-[#142326] hover:bg-[#1B3A3D] text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
                   >
                     <PackagePlus className="w-3.5 h-3.5" /> Stock In
                   </button>

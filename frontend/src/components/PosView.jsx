@@ -921,9 +921,9 @@ export default function PosView({
   return (
     <div className="space-y-4">
       {/* Crisp Unified Billing Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold tracking-tight text-[#161B1A]">
+          <h1 className="text-[20px] sm:text-[22px] font-semibold tracking-tight leading-tight text-[#161B1A]">
             {t('posTitle')}
           </h1>
           <p className="text-xs text-[#4F5856] mt-0.5">
@@ -983,7 +983,7 @@ export default function PosView({
             </button>
           )}
         </div>
-      </div>
+      </header>
 
       {error && !payModalOpen && (
         <div className="bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs font-medium px-3.5 py-2.5 rounded-lg flex items-center justify-between gap-2">
@@ -1046,7 +1046,7 @@ export default function PosView({
                       setMode('scan');
                       setCameraActive(true);
                     }}
-                    className="px-3 py-2 rounded-lg bg-[#1B3A3D] hover:bg-[#1B3A3D] text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition"
+                    className="px-3 py-2 rounded-lg bg-[#1B3A3D] hover:bg-[#142326] text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
                     title="Switch to camera barcode scanner"
                   >
                     <ScanBarcode className="w-3.5 h-3.5 text-[#F6CEBA]" />
@@ -1488,7 +1488,7 @@ export default function PosView({
                   : 'Tap items, scan a barcode, or use Voice to start this bill.'}
               </div>
             ) : (
-              <div className="space-y-2 max-h-[260px] lg:max-h-[360px] overflow-y-auto pr-0.5">
+              <div className="divide-y divide-[#ECEFED] border border-[#E3E6E4] rounded-lg overflow-hidden max-h-[280px] lg:max-h-[380px] overflow-y-auto">
                 {cart.map((item, idx) => {
                   const unitOpts = UNIT_OPTIONS[item.product.base_unit] || [];
                   const quickChips = QUICK_WEIGHTS[item.product.base_unit] || [];
@@ -1506,10 +1506,10 @@ export default function PosView({
                   return (
                     <div
                       key={`${item.product.id}-${item.batch_id ?? 'def'}-${idx}`}
-                      className={`p-2.5 rounded-lg border space-y-2 ${
+                      className={`p-3 space-y-2 ${
                         sInfo.over
-                          ? 'bg-[#FEF2F2] border-[#FECACA]'
-                          : 'bg-[#F6F7F6]/80 border-[#E3E6E4]'
+                          ? 'bg-[#FEF2F2]/80'
+                          : 'bg-white'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -1564,11 +1564,11 @@ export default function PosView({
                       </div>
 
                       {sInfo.over && (
-                        <div className="flex items-center justify-between gap-2 text-[10px] font-semibold text-[#B91C1C] bg-white/80 border border-[#FECACA] rounded-md px-2 py-1">
+                        <div className="flex items-center justify-between gap-2 text-[10px] font-medium text-[#B91C1C] bg-white border border-[#FECACA] rounded-md px-2 py-1">
                           <span>
                             {isGu
-                              ? 'સ્ટોક કરતા વધારે જથ્થો છે! ઘટાડો અથવા માલ ઉમેરો.'
-                              : 'Qty exceeds stock! Reduce qty or add stock.'}
+                              ? 'સ્ટોક કરતા વધારે જથ્થો છે. ઘટાડો અથવા માલ ઉમેરો.'
+                              : 'Qty exceeds stock. Reduce qty or add stock.'}
                           </span>
                           <button
                             type="button"
@@ -1660,7 +1660,7 @@ export default function PosView({
                   setError('');
                   setPayModalOpen(true);
                 }}
-                className="w-full py-2.5 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] disabled:bg-[#E3E6E4] disabled:text-[#4F5856] text-white text-sm font-semibold transition"
+                className="w-full py-2.5 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] disabled:bg-[#E3E6E4] disabled:text-[#4F5856] text-white text-sm font-semibold transition-colors"
               >
                 {t('collectPayment')} · {formatINR(grandTotal)}
               </button>

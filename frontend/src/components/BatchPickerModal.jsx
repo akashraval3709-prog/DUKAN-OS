@@ -23,9 +23,9 @@ export default function BatchPickerModal({ product, onSelectBatch, onClose }) {
   const activeBatches = (product.batches || []).filter((b) => Number(b.stock_qty) > 0);
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60  p-4">
-      <div className="bg-white rounded-2xl max-w-sm w-full border border-[#E3E6E4] shadow-lg overflow-hidden">
-        <div className="bg-[#1B3A3D] text-white px-5 py-3.5 flex items-center justify-between">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4">
+      <div className="bg-white rounded-xl max-w-sm w-full border border-[#E3E6E4] shadow-lg overflow-hidden">
+        <div className="bg-[#142326] text-white px-5 py-3.5 flex items-center justify-between">
           <div className="min-w-0">
             <div className="text-[10px] font-bold font-medium text-[#F6CEBA] flex items-center gap-1">
               <Layers className="w-3 h-3" /> Select MRP Batch · બેચ પસંદ કરો

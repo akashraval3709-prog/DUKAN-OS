@@ -327,9 +327,9 @@ export default function ProfileView({ shop, health, products = [], customers = [
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold tracking-tight text-[#161B1A]">
+          <h1 className="text-[20px] sm:text-[22px] font-semibold tracking-tight leading-tight text-[#161B1A]">
             {t('settingsTitle')}
           </h1>
           <p className="text-xs text-[#4F5856] mt-0.5">
@@ -353,13 +353,13 @@ export default function ProfileView({ shop, health, products = [], customers = [
               setShowResetConfirm(true);
             }}
             disabled={saving}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#E3E6E4] hover:border-[#C2410C] text-xs font-semibold text-[#4F5856] hover:text-[#161B1A]"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#E3E6E4] hover:border-[#C2410C] text-xs font-semibold text-[#4F5856] hover:text-[#161B1A] transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5 text-[#C2410C]" />
             <span>{t('resetData')}</span>
           </button>
         </div>
-      </div>
+      </header>
 
       {savedMsg && (
         <div className="p-2.5 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-[#166534] text-xs font-semibold flex items-center gap-1.5">
@@ -780,7 +780,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
           }}
         >
           <div
-            className="bg-white rounded-2xl max-w-md w-full border border-[#E3E6E4] shadow-lg overflow-hidden"
+            className="bg-white rounded-xl max-w-md w-full border border-[#E3E6E4] shadow-lg overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-4 py-3.5 bg-[#FFF3ED] border-b border-[#F6CEBA] flex items-center justify-between gap-2">

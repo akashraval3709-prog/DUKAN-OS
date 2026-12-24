@@ -207,9 +207,9 @@ export default function ReceiptModal({ sale, shop, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/60  p-4">
-      <div className="bg-white rounded-2xl max-w-md w-full border border-[#E3E6E4] shadow-lg overflow-hidden max-h-[92vh] flex flex-col">
-        <div className="bg-[#1B3A3D] text-white px-5 py-3.5 flex items-center justify-between">
+    <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/60 p-4">
+      <div className="bg-white rounded-xl max-w-md w-full border border-[#E3E6E4] shadow-lg overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="bg-[#142326] text-white px-5 py-3.5 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-5 h-5 text-[#86EFAC]" />
             <div>
