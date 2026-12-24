@@ -82,6 +82,13 @@ def _ensure_schema_migrations():
                         conn.execute(text(f"ALTER TABLE shop_profiles ADD COLUMN {col_name} {col_def}"))
                         logger.info("Applied migration: added shop_profiles.%s column", col_name)
 
+        if "auth_sessions" in inspector.get_table_names():
+            as_cols = {c["name"] for c in inspector.get_columns("auth_sessions")}
+            if "abs_expires_at" not in as_cols:
+                with engine.begin() as conn:
+                    conn.execute(text("ALTER TABLE auth_sessions ADD COLUMN abs_expires_at DATETIME NULL"))
+                logger.info("Applied migration: added auth_sessions.abs_expires_at column")
+
         if "shop_expenses" in inspector.get_table_names():
             ex_cols = {c["name"] for c in inspector.get_columns("shop_expenses")}
             dialect = engine.dialect.name.lower()
@@ -201,19 +208,8 @@ app.add_middleware(
 
 @app.middleware("http")
 async def security_and_rate_limit_middleware(request: Request, call_next):
-    # Enforce payload size and write rate limiting on state-changing requests
+    # Rate limit state-changing requests
     if request.method in ("POST", "PUT", "PATCH", "DELETE"):
-        content_length = request.headers.get("content-length")
-        if content_length:
-            try:
-                if int(content_length) > MAX_WRITE_BODY_BYTES:
-                    return JSONResponse(
-                        status_code=413,
-                        content={"detail": "Request payload too large (max 512 KB)."},
-                    )
-            except ValueError:
-                return JSONResponse(status_code=400, content={"detail": "Invalid Content-Length header."})
-
         client_ip = get_client_ip(request)
         allowed, retry_after = write_rate_limiter.check(client_ip)
         if not allowed:
@@ -232,6 +228,75 @@ async def security_and_rate_limit_middleware(request: Request, call_next):
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
     return response
+
+
+class ChunkSafeBodyLimitMiddleware:
+    """Pure ASGI byte-counting middleware rejecting > max_bytes payloads even with chunked encoding."""
+
+    def __init__(self, app, max_bytes: int = MAX_WRITE_BODY_BYTES):
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope.get("method") not in ("POST", "PUT", "PATCH", "DELETE"):
+            await self.app(scope, receive, send)
+            return
+
+        # Fast-reject when Content-Length is already oversized
+        for name, val in scope.get("headers") or []:
+            if name.lower() == b"content-length":
+                try:
+                    if int(val.decode("ascii")) > self.max_bytes:
+                        resp = JSONResponse(
+                            status_code=413,
+                            content={"detail": "Request payload too large (max 512 KB)."},
+                        )
+                        await resp(scope, receive, send)
+                        return
+                except ValueError:
+                    resp = JSONResponse(status_code=400, content={"detail": "Invalid Content-Length header."})
+                    await resp(scope, receive, send)
+                    return
+
+        chunks: list[bytes] = []
+        received = 0
+        more_body = True
+        while more_body:
+            message = await receive()
+            msg_type = message.get("type")
+            if msg_type == "http.disconnect":
+                await self.app(scope, receive, send)
+                return
+            if msg_type == "http.request":
+                body = message.get("body", b"")
+                received += len(body)
+                if received > self.max_bytes:
+                    resp = JSONResponse(
+                        status_code=413,
+                        content={"detail": "Request payload too large (max 512 KB)."},
+                    )
+                    await resp(scope, receive, send)
+                    return
+                if body:
+                    chunks.append(body)
+                more_body = bool(message.get("more_body", False))
+            else:
+                break
+
+        full_body = b"".join(chunks)
+        body_sent = False
+
+        async def replay_receive():
+            nonlocal body_sent
+            if not body_sent:
+                body_sent = True
+                return {"type": "http.request", "body": full_body, "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay_receive, send)
+
+
+app.add_middleware(ChunkSafeBodyLimitMiddleware, max_bytes=MAX_WRITE_BODY_BYTES)
 
 
 @app.exception_handler(Exception)

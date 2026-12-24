@@ -56,6 +56,21 @@ export function translateErrorMessage(rawMessage, status = 0, langOverride = nul
       ? 'રીસેટ કરવા માટે સાચો Owner Password / PIN દાખલ કરો.'
       : 'Please enter your valid Owner Password / PIN to reset data.';
   }
+  if (/invalid setup token|setup_token/.test(lower)) {
+    return isGu
+      ? 'સેટઅપ ટોકન ખોટો છે અથવા સર્વર પર SETUP_TOKEN સેટ નથી.'
+      : 'Invalid Setup Token or SETUP_TOKEN is not configured on the server.';
+  }
+  if (/session revoked/.test(lower)) {
+    return isGu
+      ? 'ઘણા બધા ખોટા PIN પ્રયાસોના કારણે સેશન બંધ કરાયું છે. ફરી લોગઇન કરો.'
+      : 'Session revoked after repeated wrong PIN attempts. Please sign in again.';
+  }
+  if (/numeric pin must be|alphanumeric password must be|simple sequence|stronger pin/.test(lower)) {
+    return isGu
+      ? 'મજબૂત 6+ અંકનો PIN (123456 જેવો નહીં) અથવા 8+ અક્ષરનો પાસવર્ડ રાખો.'
+      : 'Use a stronger 6+ digit PIN (avoid sequences like 123456) or 8+ character password.';
+  }
   if (/too weak or common/.test(lower)) {
     return isGu
       ? 'આ PIN બહુ સહેલો છે (1234, 0000 વગેરે ટાળો). મજબૂત 6+ અક્ષરનો પાસવર્ડ રાખો.'

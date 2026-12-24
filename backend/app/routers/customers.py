@@ -12,6 +12,26 @@ from ..seed import make_avatar_svg
 router = APIRouter(prefix="/api/customers", tags=["Customers & Udhar"])
 
 
+def _phone_digits_tail(phone: str) -> str:
+    digits = "".join(ch for ch in str(phone or "") if ch.isdigit())
+    return digits[-10:] if len(digits) >= 10 else digits
+
+
+def _find_customer_by_phone(db: Session, phone: str) -> Customer | None:
+    clean_phone = str(phone or "").strip()
+    if not clean_phone:
+        return None
+    exact = db.query(Customer).filter(Customer.phone == clean_phone).first()
+    if exact:
+        return exact
+    tail = _phone_digits_tail(clean_phone)
+    if len(tail) >= 8:
+        for c in db.query(Customer).filter(Customer.phone.contains(tail)).all():
+            if _phone_digits_tail(c.phone) == tail:
+                return c
+    return None
+
+
 def get_or_create_customer(
     db: Session,
     *,
@@ -25,7 +45,7 @@ def get_or_create_customer(
 ) -> Customer:
     """Idempotent customer lookup/create resilient to concurrent same-phone transactions."""
     clean_phone = phone.strip()
-    existing = db.query(Customer).filter(Customer.phone == clean_phone).first()
+    existing = _find_customer_by_phone(db, clean_phone)
     if existing:
         return existing
 
@@ -98,6 +118,23 @@ def create_customer(payload: CustomerCreate, db: Session = Depends(get_db)):
         raise HTTPException(status_code=409, detail="Customer with this mobile number already exists")
     db.refresh(cust)
     return cust
+
+
+@router.get("/by-phone/{phone}")
+def lookup_customer_by_phone(phone: str, db: Session = Depends(get_db)):
+    cust = _find_customer_by_phone(db, phone)
+    if not cust:
+        return {"found": False, "customer": None}
+    return {
+        "found": True,
+        "customer": {
+            "id": cust.id,
+            "name": cust.name,
+            "phone": cust.phone,
+            "customer_type": cust.customer_type,
+            "udhar_balance": float(cust.udhar_balance),
+        },
+    }
 
 
 @router.get("/{customer_id}/udhar-ledger")

@@ -26,6 +26,7 @@ export default function OrderTallyModal({
   const isGu = lang === 'gu';
   const [rows, setRows] = useState([]);
   const [payOpen, setPayOpen] = useState(false);
+  const [identityConfirmed, setIdentityConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -62,6 +63,7 @@ export default function OrderTallyModal({
     });
     setRows(initialized);
     setPayOpen(false);
+    setIdentityConfirmed(false);
     setError('');
   }, [order, products]);
 
@@ -308,6 +310,22 @@ export default function OrderTallyModal({
 
           {/* Sticky Footer */}
           <div className="p-4 border-t border-[#E4E8EC] bg-[#FAFBFC] space-y-2.5">
+            {order.customer_phone && order.status !== 'completed' && order.status !== 'cancelled' && (
+              <label className="flex items-start gap-2 p-2.5 rounded-lg bg-[#FFF8F4] border border-[#FED7AA] text-[11px] text-[#9A3412] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={identityConfirmed}
+                  onChange={(e) => setIdentityConfirmed(e.target.checked)}
+                  className="mt-0.5 rounded border-[#D97706] text-[#E9631A] focus:ring-[#E9631A]"
+                />
+                <span>
+                  {isGu
+                    ? `ગ્રાહક ઓળખ કન્ફર્મ: ${order.customer_name} (${order.customer_phone}) — ખાસ કરીને ઉધાર બિલ પહેલાં ચકાસો.`
+                    : `Verified customer identity: ${order.customer_name} (${order.customer_phone}) before billing / Udhar.`}
+                </span>
+              </label>
+            )}
+
             <div className="flex items-baseline justify-between">
               <span className="text-xs font-medium text-[#5B6B73]">Verified Bill Total</span>
               <span className="text-xl font-extrabold text-[#0F1F24] tabular-nums">{formatINR(verifiedTotal)}</span>
@@ -327,16 +345,26 @@ export default function OrderTallyModal({
               )}
               <button
                 type="button"
-                disabled={busy || !allPacked || order.status === 'completed' || order.status === 'cancelled'}
+                disabled={
+                  busy ||
+                  !allPacked ||
+                  (Boolean(order.customer_phone) && !identityConfirmed) ||
+                  order.status === 'completed' ||
+                  order.status === 'cancelled'
+                }
                 onClick={() => {
                   setError('');
                   setPayOpen(true);
                 }}
                 className="flex-1 py-2.5 rounded-lg bg-[#E9631A] hover:bg-[#D35412] disabled:bg-[#E4E8EC] disabled:text-[#5B6B73] text-white text-xs sm:text-sm font-bold transition"
               >
-                {allPacked
-                  ? `Collect Payment · ${formatINR(verifiedTotal)}`
-                  : `Tally ${rows.length - packedCount} more item${rows.length - packedCount > 1 ? 's' : ''}`}
+                {!allPacked
+                  ? `Tally ${rows.length - packedCount} more item${rows.length - packedCount > 1 ? 's' : ''}`
+                  : order.customer_phone && !identityConfirmed
+                  ? isGu
+                    ? 'પહેલા ગ્રાહક ઓળખ ટીક કરો'
+                    : 'Confirm Customer Identity Above'
+                  : `Collect Payment · ${formatINR(verifiedTotal)}`}
               </button>
             </div>
           </div>

@@ -13,7 +13,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { api, getAuthToken, setAuthToken } from './api';
+import { api, getAuthToken, hydrateNativeAuthToken, setAuthToken } from './api';
 import { LanguageToggle, useLang } from './i18n/LanguageContext';
 import AnalyticsView from './components/AnalyticsView';
 import AppDownloadView from './components/AppDownloadView';
@@ -220,6 +220,7 @@ function OwnerAdminApp() {
   const checkAuth = useCallback(async () => {
     setAuthChecking(true);
     try {
+      await hydrateNativeAuthToken();
       const st = await api.getAuthStatus();
       setAuthStatus(st);
       if (st.configured && st.authenticated) {

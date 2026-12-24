@@ -71,8 +71,10 @@ export function parseScannedOrderQr(rawText) {
 
 /**
  * Helper used by shopkeeper scanners (Dashboard, Orders, POS):
- *  - If DUKAANOS_CART QR -> creates real order in backend NOW (only upon scan!)
- *  - If legacy ORD-501 QR -> looks up existing order
+ *  - If DUKAANOS_CART QR -> checks if phone already belongs to an existing shop customer (requires confirmation!)
+ *  - If no existing customer conflict -> creates order right away and returns { order }
+ *  - If existing customer matches -> returns { needsConfirm: true, parsed, existingCustomer }
+ *  - If legacy ORD-501 QR -> returns { order }
  */
 export async function resolveOrCreateOrderFromQr(api, rawText) {
   const parsed = parseScannedOrderQr(rawText);
@@ -82,14 +84,38 @@ export async function resolveOrCreateOrderFromQr(api, rawText) {
     if (!parsed.customer_phone || parsed.customer_phone.replace(/\D/g, '').length < 8) {
       throw new Error('Customer phone number missing inside QR code.');
     }
+    try {
+      const lookup = await api.lookupCustomerByPhone(parsed.customer_phone);
+      if (lookup?.found && lookup?.customer) {
+        return {
+          needsConfirm: true,
+          parsed,
+          existingCustomer: lookup.customer,
+        };
+      }
+    } catch {
+      // proceed cautiously; OrderTallyModal still requires identity tick
+    }
     const created = await api.createOrder({
       customer_name: parsed.customer_name,
       customer_phone: parsed.customer_phone,
       pickup_note: parsed.pickup_note || `QR Pass ${parsed.refCode}`,
       items: parsed.items,
     });
-    return created;
+    return { order: created };
   }
 
-  return await api.getOrderByNumber(parsed.orderNumber);
+  const ord = await api.getOrderByNumber(parsed.orderNumber);
+  return { order: ord };
+}
+
+export async function confirmAndCreateOrderFromQr(api, parsed, existingCustomer) {
+  const created = await api.createOrder({
+    customer_id: existingCustomer?.id || null,
+    customer_name: existingCustomer?.name || parsed.customer_name,
+    customer_phone: existingCustomer?.phone || parsed.customer_phone,
+    pickup_note: parsed.pickup_note || `QR Pass ${parsed.refCode}`,
+    items: parsed.items,
+  });
+  return created;
 }

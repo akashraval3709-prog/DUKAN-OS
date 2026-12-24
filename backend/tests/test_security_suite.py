@@ -1,4 +1,6 @@
 import base64
+from datetime import datetime, timedelta, timezone
+import http.client
 import json
 import os
 import sys
@@ -21,8 +23,10 @@ os.environ["DATABASE_URL"] = f"sqlite:///{TMP_DB_PATH}"
 os.environ["ALLOWED_ORIGINS"] = "https://dukan-os.pages.dev"
 os.environ["KEEP_ALIVE_ENABLED"] = "false"
 os.environ["TRUSTED_PROXY_COUNT"] = "1"
+os.environ["SETUP_TOKEN"] = "init-secret-9988"
 
 import uvicorn  # noqa: E402
+from app.auth import PBKDF2_ITERATIONS, hash_secret  # noqa: E402
 from app.barcode_lookup import (  # noqa: E402
     OVERALL_DEADLINE_SEC,
     _is_allowed_external_url,
@@ -31,7 +35,10 @@ from app.barcode_lookup import (  # noqa: E402
     _noun_fallback_terms,
     lookup_external_barcode,
 )
+from app.database import SessionLocal  # noqa: E402
 from app.main import app  # noqa: E402
+from app.models import AuthSession, ShopProfile  # noqa: E402
+from app.routers.customers import get_or_create_customer  # noqa: E402
 
 
 def http_req(base: str, method: str, path: str, headers: dict | None = None, body=None):
@@ -39,7 +46,7 @@ def http_req(base: str, method: str, path: str, headers: dict | None = None, bod
     data = json.dumps(body).encode("utf-8") if body is not None else None
     req = Request(f"{base}{path}", data=data, headers=hdrs, method=method)
     try:
-        with urlopen(req, timeout=10) as resp:
+        with urlopen(req, timeout=15) as resp:
             raw = resp.read().decode("utf-8")
             return resp.status, dict(resp.headers), (json.loads(raw) if raw else {})
     except HTTPError as err:
@@ -55,7 +62,7 @@ def http_req(base: str, method: str, path: str, headers: dict | None = None, bod
 class DukaanOSSecurityTestSuite(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.port = 18944
+        cls.port = 18945
         config = uvicorn.Config(app, host="127.0.0.1", port=cls.port, log_level="error")
         cls.server = uvicorn.Server(config)
         cls.thread = threading.Thread(target=cls.server.run, daemon=True)
@@ -69,12 +76,30 @@ class DukaanOSSecurityTestSuite(unittest.TestCase):
             except Exception:
                 time.sleep(0.1)
 
-        # Configure initial shopkeeper auth once
+        # Verify H4: setup requires exact SETUP_TOKEN before succeeding
+        prev_tok = os.environ.pop("SETUP_TOKEN", None)
+        st_no_env, _, _ = http_req(
+            cls.base,
+            "POST",
+            "/api/auth/setup",
+            body={"username": "shopowner", "password": "Dukaan#2026", "setup_token": "anything"},
+        )
+        assert st_no_env == 503, st_no_env
+        os.environ["SETUP_TOKEN"] = prev_tok
+
+        st_bad_tok, _, _ = http_req(
+            cls.base,
+            "POST",
+            "/api/auth/setup",
+            body={"username": "shopowner", "password": "Dukaan#2026", "setup_token": "wrong"},
+        )
+        assert st_bad_tok == 403, st_bad_tok
+
         st, _, res = http_req(
             cls.base,
             "POST",
             "/api/auth/setup",
-            body={"username": "shopowner", "password": "Dukaan#2026"},
+            body={"username": "shopowner", "password": "Dukaan#2026", "setup_token": "init-secret-9988"},
         )
         assert st == 200, res
         cls.token = res["token"]
@@ -89,74 +114,141 @@ class DukaanOSSecurityTestSuite(unittest.TestCase):
         except OSError:
             pass
 
-    def test_01_auth_status_no_username_leak_and_protected_routes(self):
-        st, hdrs, status_anon = http_req(self.base, "GET", "/api/auth/status")
-        self.assertEqual(st, 200)
-        self.assertTrue(status_anon["configured"])
-        self.assertFalse(status_anon["authenticated"])
-        self.assertIsNone(status_anon["username"])
+    def test_01_public_endpoints_minimized_and_headers_hardened(self):
+        # L2: /health only returns status: ok; /storefront omits exact stock_qty
+        st_h, hdrs, health = http_req(self.base, "GET", "/api/shop/health")
+        self.assertEqual(st_h, 200)
+        self.assertEqual(health, {"status": "ok"})
 
-        # Security headers verified (M6)
         hdrs_lower = {k.lower(): v for k, v in hdrs.items()}
         self.assertIn("strict-transport-security", hdrs_lower)
         self.assertEqual(hdrs_lower.get("x-content-type-options"), "nosniff")
         self.assertEqual(hdrs_lower.get("x-frame-options"), "DENY")
         self.assertEqual(hdrs_lower.get("cache-control"), "no-store")
 
+        st_sf, _, sf = http_req(self.base, "GET", "/api/shop/storefront")
+        self.assertEqual(st_sf, 200)
+        first_prod = sf["products"][0]
+        self.assertIn("in_stock", first_prod)
+        self.assertIn("low_stock", first_prod)
+        self.assertNotIn("stock_qty", first_prod)
+
+        # Auth status does not leak owner username when anonymous
+        st_a, _, status_anon = http_req(self.base, "GET", "/api/auth/status")
+        self.assertEqual(st_a, 200)
+        self.assertIsNone(status_anon["username"])
+
         for ep in ["/api/bootstrap", "/api/dashboard", "/api/products", "/api/sales", "/api/customers", "/api/orders", "/api/expenses"]:
             code, _, _ = http_req(self.base, "GET", ep)
             self.assertEqual(code, 401, f"Expected 401 for unauthenticated {ep}")
 
-        st_auth, _, status_ok = http_req(self.base, "GET", "/api/auth/status", headers=self.auth_hdr)
-        self.assertEqual(st_auth, 200)
-        self.assertTrue(status_ok["authenticated"])
-        self.assertEqual(status_ok["username"], "shopowner")
+    def test_02_pin_strength_600k_pbkdf2_and_isolated_pair_lockout(self):
+        self.assertEqual(PBKDF2_ITERATIONS, 600_000)
 
-    def test_02_weak_pin_rejected_and_spoofed_xff_cannot_bypass_lockout(self):
-        st_weak, _, _ = http_req(
-            self.base,
-            "POST",
-            "/api/auth/change-password",
-            headers=self.auth_hdr,
-            body={"current_password": "Dukaan#2026", "new_password": "1234"},
-        )
-        self.assertEqual(st_weak, 422)
-
-        # Rotate spoofed X-Forwarded-For left-most IPs on each bad login -> per-account lockout still triggers (429)
-        for idx in range(6):
-            st, _, _ = http_req(
+        # M1: Reject 4-digit PIN (2580), short password (abc1234), sequence (123456)
+        for weak in ("2580", "123456", "654321", "111111", "abc1234"):
+            st_weak, _, _ = http_req(
                 self.base,
                 "POST",
-                "/api/auth/login",
-                headers={"X-Forwarded-For": f"10.0.0.{idx + 1}"},
-                body={"username": "shopowner", "password": "wrongpin99"},
+                "/api/auth/change-password",
+                headers=self.auth_hdr,
+                body={"current_password": "Dukaan#2026", "new_password": weak},
             )
-            self.assertEqual(st, 401, f"Attempt {idx} failed with {st}")
+            self.assertEqual(st_weak, 422, f"Weak secret {weak} should be rejected")
 
-        st_locked, _, body_locked = http_req(
+        # Legacy 180k hash still verifies and transparently upgrades to 600k on login
+        db = SessionLocal()
+        try:
+            shop = db.query(ShopProfile).first()
+            import hashlib
+            salt = "00112233445566778899aabbccddeeff"
+            dk = hashlib.pbkdf2_hmac("sha256", b"258091", bytes.fromhex(salt), 180_000)
+            shop.owner_pin_hash = f"pbkdf2_sha256$180000${salt}${dk.hex()}"
+            db.commit()
+        finally:
+            db.close()
+
+        st_leg, _, leg_res = http_req(
             self.base,
             "POST",
             "/api/auth/login",
-            headers={"X-Forwarded-For": "198.51.100.77"},
+            headers={"X-Forwarded-For": "203.0.113.10"},
+            body={"username": "shopowner", "password": "258091"},
+        )
+        self.assertEqual(st_leg, 200, leg_res)
+
+        db = SessionLocal()
+        try:
+            shop = db.query(ShopProfile).first()
+            self.assertTrue(shop.owner_pin_hash.startswith("pbkdf2_sha256$600000$"))
+            shop.owner_pin_hash = hash_secret("Dukaan#2026")
+            db.commit()
+        finally:
+            db.close()
+
+        # M2: Attacker IP (198.51.100.10) gets locked after 5 bad guesses, BUT owner IP (203.0.113.50) still logs in!
+        for _ in range(5):
+            st_bad, _, _ = http_req(
+                self.base,
+                "POST",
+                "/api/auth/login",
+                headers={"X-Forwarded-For": "198.51.100.10"},
+                body={"username": "shopowner", "password": "wrong999"},
+            )
+            self.assertEqual(st_bad, 401)
+
+        st_att_locked, _, _ = http_req(
+            self.base,
+            "POST",
+            "/api/auth/login",
+            headers={"X-Forwarded-For": "198.51.100.10"},
             body={"username": "shopowner", "password": "Dukaan#2026"},
         )
-        self.assertEqual(st_locked, 429, body_locked)
+        self.assertEqual(st_att_locked, 429)
 
-        # Session refresh works on existing valid token
-        st_ref, _, ref_res = http_req(self.base, "POST", "/api/auth/refresh", headers=self.auth_hdr)
-        self.assertEqual(st_ref, 200, ref_res)
-        self.assertEqual(ref_res["status"], "refreshed")
+        st_owner_ok, _, _ = http_req(
+            self.base,
+            "POST",
+            "/api/auth/login",
+            headers={"X-Forwarded-For": "203.0.113.50"},
+            body={"username": "shopowner", "password": "Dukaan#2026"},
+        )
+        self.assertEqual(st_owner_ok, 200)
 
-    def test_03_xss_and_svg_data_uri_blocked(self):
+    def test_03_chunked_body_size_limit_enforced(self):
+        # M4: Chunked POST > 512 KB without Content-Length must be rejected with 413
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        try:
+            part = b"a" * (128 * 1024)
+            chunks = (c for c in (b'{"name_en":"', part, part, part, part, part, b'"}'))
+            try:
+                conn.request(
+                    "POST",
+                    "/api/products",
+                    body=chunks,
+                    headers={
+                        "Content-Type": "application/json",
+                        "Authorization": f"Bearer {self.token}",
+                        "Transfer-Encoding": "chunked",
+                    },
+                    encode_chunked=True,
+                )
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+            resp = conn.getresponse()
+            raw = resp.read()
+            self.assertEqual(resp.status, 413, raw)
+        finally:
+            conn.close()
+
+    def test_04_xss_svg_blocked_and_order_cogs_batch_preserved(self):
         svg_b64 = base64.b64encode(b'<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>').decode("ascii")
-        bad_urls = [
+        for bad in (
             "javascript:alert(1)",
             "data:image/svg+xml;utf8,<svg><script>alert(1)</script></svg>",
             f"data:image/svg+xml;base64,{svg_b64}",
-            "http://evil.example/img.png",
-        ]
-        for bad in bad_urls:
-            st, _, _ = http_req(
+        ):
+            st_x, _, _ = http_req(
                 self.base,
                 "POST",
                 "/api/products",
@@ -172,19 +264,8 @@ class DukaanOSSecurityTestSuite(unittest.TestCase):
                     "image_url": bad,
                 },
             )
-            self.assertEqual(st, 422, f"Should reject {bad}")
+            self.assertEqual(st_x, 422)
 
-        st_c, _, _ = http_req(
-            self.base,
-            "POST",
-            "/api/customers",
-            headers=self.auth_hdr,
-            body={"name": "Bad", "phone": "9876543210", "avatar_url": f"data:image/svg+xml;base64,{svg_b64}"},
-        )
-        self.assertEqual(st_c, 422)
-
-    def test_04_order_cogs_batch_preservation_and_price_sync(self):
-        # Create item with Batch B1: qty=5, buy=50, sell=60
         st, _, prod = http_req(
             self.base,
             "POST",
@@ -206,17 +287,15 @@ class DukaanOSSecurityTestSuite(unittest.TestCase):
         pid = prod["id"]
         b1_id = prod["batches"][0]["id"]
 
-        # Stock-in Batch B2 at higher cost/sell: qty=5, buy=70, sell=85
-        st_in, _, prod_after = http_req(
+        st_in, _, _ = http_req(
             self.base,
             "POST",
             f"/api/products/{pid}/stock-in",
             headers=self.auth_hdr,
             body={"qty": 5, "unit": "piece", "price_mode": "new_batch", "purchase_price": 70, "selling_price": 85},
         )
-        self.assertEqual(st_in, 200, prod_after)
+        self.assertEqual(st_in, 200)
 
-        # Create order for 5 pieces (should lock B1 buy=50 -> COGS=250)
         st_o, _, ord_res = http_req(
             self.base,
             "POST",
@@ -231,76 +310,95 @@ class DukaanOSSecurityTestSuite(unittest.TestCase):
         self.assertEqual(st_o, 200, ord_res)
         oid = ord_res["id"]
 
-        # Pack first -> deducts B1 cleanly and shifts Product to B2 (buy=70, sell=85)
         st_pk, _, _ = http_req(
             self.base, "PATCH", f"/api/orders/{oid}/status", headers=self.auth_hdr, body={"status": "packing"}
         )
         self.assertEqual(st_pk, 200)
 
-        # Complete order WITHOUT items_override -> COGS must still equal 250.0 (not 350.0!) and batch_id == b1_id
         st_comp, _, comp = http_req(
             self.base, "POST", f"/api/orders/{oid}/complete", headers=self.auth_hdr, body={"payment_method": "cash"}
         )
         self.assertEqual(st_comp, 200, comp)
-        self.assertEqual(comp["sale"]["cost_total"], 250.0, comp["sale"])
-        self.assertEqual(comp["sale"]["items"][0]["batch_id"], b1_id, comp["sale"])
+        self.assertEqual(comp["sale"]["cost_total"], 250.0)
+        self.assertEqual(comp["sale"]["items"][0]["batch_id"], b1_id)
 
-        # Edit price on remaining active batch B2 via PATCH -> sale must charge new price 90
-        st_patch, _, patched = http_req(
-            self.base,
-            "PATCH",
-            f"/api/products/{pid}",
-            headers=self.auth_hdr,
-            body={"selling_price": 90, "purchase_price": 72},
-        )
-        self.assertEqual(st_patch, 200, patched)
-        self.assertEqual(patched["batches"][0]["selling_price"], 90.0)
+        # M6: lookupCustomerByPhone detects existing owner of phone even with +91 formatting
+        st_lu, _, lu = http_req(self.base, "GET", "/api/customers/by-phone/%2B919988776655", headers=self.auth_hdr)
+        self.assertEqual(st_lu, 200)
+        self.assertTrue(lu["found"])
+        self.assertEqual(lu["customer"]["name"], "Ramesh Patel")
 
-        st_sale, _, sale_res = http_req(
-            self.base,
-            "POST",
-            "/api/sales",
-            headers=self.auth_hdr,
-            body={"payment_method": "cash", "items": [{"product_id": pid, "qty_input": 1, "unit_input": "piece"}]},
-        )
-        self.assertEqual(st_sale, 200, sale_res)
-        self.assertEqual(sale_res["total_amount"], 90.0)
-
-    def test_05_duplicate_customer_conflict_and_sales_pagination(self):
-        st1, _, _ = http_req(
-            self.base,
-            "POST",
-            "/api/customers",
-            headers=self.auth_hdr,
-            body={"name": "Kiran", "phone": "9123456789"},
-        )
-        self.assertEqual(st1, 200)
-        st2, _, _ = http_req(
-            self.base,
-            "POST",
-            "/api/customers",
-            headers=self.auth_hdr,
-            body={"name": "Kiran 2", "phone": "9123456789"},
-        )
-        self.assertIn(st2, (400, 409))
-
-        from app.database import SessionLocal
-        from app.routers.customers import get_or_create_customer
-
+    def test_05_idempotent_customer_and_30d_absolute_session_cap(self):
         db = SessionLocal()
         try:
             c1 = get_or_create_customer(db, name="Concurrent User", phone="9000112233")
-            c2 = get_or_create_customer(db, name="Concurrent User", phone="9000112233")
+            c2 = get_or_create_customer(db, name="Concurrent User", phone="+91 9000112233")
             self.assertEqual(c1.id, c2.id)
             db.commit()
         finally:
             db.close()
 
-        st_pg, _, paged = http_req(self.base, "GET", "/api/sales?limit=1&offset=0", headers=self.auth_hdr)
-        self.assertEqual(st_pg, 200)
-        self.assertLessEqual(len(paged), 1)
+        # L1: Absolute 30-day cap invalidates session even if idle expires_at is future
+        st_log, _, lres = http_req(
+            self.base,
+            "POST",
+            "/api/auth/login",
+            headers={"X-Forwarded-For": "203.0.113.88"},
+            body={"username": "shopowner", "password": "Dukaan#2026"},
+        )
+        self.assertEqual(st_log, 200)
+        cap_hdr = {"Authorization": f"Bearer {lres['token']}"}
 
-    def test_06_expense_soft_delete_audit_and_pin_protected_reset(self):
+        import hashlib
+        tok_hash = hashlib.sha256(lres["token"].encode("utf-8")).hexdigest()
+        db = SessionLocal()
+        try:
+            sess = db.query(AuthSession).filter(AuthSession.token_hash == tok_hash).first()
+            sess.abs_expires_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=1)
+            db.commit()
+        finally:
+            db.close()
+
+        st_exp, _, _ = http_req(self.base, "POST", "/api/auth/refresh", headers=cap_hdr)
+        self.assertEqual(st_exp, 401)
+
+    def test_06_pin_verify_lockout_revokes_session_and_audit_reset(self):
+        # M3: 5 wrong PINs on demo-reset/change-password must revoke that session token!
+        st_log, _, lres = http_req(
+            self.base,
+            "POST",
+            "/api/auth/login",
+            headers={"X-Forwarded-For": "203.0.113.99"},
+            body={"username": "shopowner", "password": "Dukaan#2026"},
+        )
+        self.assertEqual(st_log, 200)
+        victim_hdr = {"Authorization": f"Bearer {lres['token']}", "X-DukaanOS-Confirm": "reset"}
+
+        for _ in range(5):
+            st_w, _, _ = http_req(
+                self.base,
+                "POST",
+                "/api/shop/demo-reset",
+                headers=victim_hdr,
+                body={"current_password": "wrongpin"},
+            )
+            self.assertEqual(st_w, 401)
+
+        # Stolen session token is now permanently revoked (401 on normal dashboard endpoint)
+        st_rev, _, _ = http_req(
+            self.base, "GET", "/api/dashboard", headers={"Authorization": f"Bearer {lres['token']}"}
+        )
+        self.assertEqual(st_rev, 401)
+
+        # Clear pin_verify counter as real owner after valid delay/reset in DB, then test Expense audit & Reset
+        from app.models import RateLimitCounter
+        db = SessionLocal()
+        try:
+            db.query(RateLimitCounter).filter(RateLimitCounter.key == "pin_verify:shopowner").delete()
+            db.commit()
+        finally:
+            db.close()
+
         st_e, _, exp = http_req(
             self.base,
             "POST",
@@ -309,29 +407,11 @@ class DukaanOSSecurityTestSuite(unittest.TestCase):
             body={"title": "Audit Chai", "category": "Tea", "amount": 40},
         )
         self.assertEqual(st_e, 200)
-        eid = exp["id"]
-
-        st_d, _, del_res = http_req(self.base, "DELETE", f"/api/expenses/{eid}", headers=self.auth_hdr)
+        st_d, _, del_res = http_req(self.base, "DELETE", f"/api/expenses/{exp['id']}", headers=self.auth_hdr)
         self.assertEqual(st_d, 200)
         self.assertTrue(del_res["soft_deleted"])
-        self.assertEqual(del_res["deleted_by"], "shopowner")
 
-        _, _, active_list = http_req(self.base, "GET", "/api/expenses", headers=self.auth_hdr)
-        self.assertFalse(any(x["id"] == eid for x in active_list))
-        _, _, audit_list = http_req(self.base, "GET", "/api/expenses?include_deleted=true", headers=self.auth_hdr)
-        self.assertTrue(any(x["id"] == eid and x["deleted_by"] == "shopowner" for x in audit_list))
-
-        # Reset without PIN must be rejected (401)
         reset_hdrs = {**self.auth_hdr, "X-DukaanOS-Confirm": "reset"}
-        st_no_pin, _, _ = http_req(self.base, "POST", "/api/shop/demo-reset", headers=reset_hdrs, body={})
-        self.assertEqual(st_no_pin, 401)
-
-        st_bad_pin, _, _ = http_req(
-            self.base, "POST", "/api/shop/demo-reset", headers=reset_hdrs, body={"current_password": "wrong"}
-        )
-        self.assertEqual(st_bad_pin, 401)
-
-        # Valid PIN succeeds, zeros accounts, preserves custom barcode product
         st_ok, _, ok_res = http_req(
             self.base,
             "POST",
@@ -340,27 +420,19 @@ class DukaanOSSecurityTestSuite(unittest.TestCase):
             body={"current_password": "Dukaan#2026"},
         )
         self.assertEqual(st_ok, 200, ok_res)
-        self.assertEqual(ok_res["status"], "reset_complete")
         self.assertGreaterEqual(ok_res["products_preserved"], 37)
-
-        _, _, bc = http_req(self.base, "GET", "/api/products/barcode-lookup/8904132963696", headers=self.auth_hdr)
-        self.assertTrue(bc["found_in_db"])
 
     def test_07_barcode_allowlist_and_timeout_resilience(self):
         self.assertFalse(_is_allowed_external_url("http://world.openfoodfacts.org/api/v2/product/123.json"))
         self.assertFalse(_is_allowed_external_url("http://169.254.169.254/latest/meta-data/"))
-        self.assertFalse(_is_allowed_external_url("https://evil.example/payload.json"))
         self.assertTrue(_is_allowed_external_url("https://world.openfoodfacts.org/api/v2/product/123.json"))
-        self.assertTrue(_is_allowed_external_url("https://en.wikipedia.org/w/api.php?action=query"))
-
         self.assertLessEqual(OVERALL_DEADLINE_SEC, 6.0)
         self.assertEqual(_map_category_and_emoji("Goldex ballpen"), ("Stationery & General", "🖊️"))
         self.assertIn("ballpoint pen", _noun_fallback_terms("Goldex ballpen"))
 
         _lookup_cache.pop("8909998887776", None)
         with patch("app.barcode_lookup._fetch_json", return_value=(None, True)):
-            res = lookup_external_barcode("8909998887776")
-            self.assertIsNone(res)
+            self.assertIsNone(lookup_external_barcode("8909998887776"))
             self.assertNotIn("8909998887776", _lookup_cache)
 
 

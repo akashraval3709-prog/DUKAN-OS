@@ -28,7 +28,7 @@ import { playScanFeedback } from '../utils/barcodeSound';
 import { lookupOpenFoodFacts } from '../utils/openFoodFacts';
 import { detectProductMetaFromName } from '../utils/productBadge';
 import { translateErrorMessage } from '../utils/friendlyError';
-import { parseScannedOrderQr, resolveOrCreateOrderFromQr } from '../utils/orderQr';
+import { parseScannedOrderQr, confirmAndCreateOrderFromQr, resolveOrCreateOrderFromQr } from '../utils/orderQr';
 import { readStorage, writeStorage } from '../utils/storage';
 import { QUICK_WEIGHTS, UNIT_OPTIONS, calcLineTotal, formatINR, formatStock, toBaseQty } from '../utils/units';
 import { parseVoiceOrder } from '../utils/voiceParser';
@@ -37,6 +37,7 @@ import OrderTallyModal from './OrderTallyModal';
 import PaymentModal from './PaymentModal';
 import ProductPhotoField from './ProductPhotoField';
 import ProductVisual from './ProductVisual';
+import QrCustomerConfirmModal from './QrCustomerConfirmModal';
 import QuickStockInModal from './QuickStockInModal';
 
 // Code-split html5-qrcode so initial web load stays fast on mobile 4G
@@ -119,6 +120,8 @@ export default function PosView({
   // Batch Picker Queue (handles single clicks, scans, and multi-item voice batches cleanly)
   const [batchQueue, setBatchQueue] = useState([]); // [{ product, qty, unit, source, code }]
   const [scannedOrder, setScannedOrder] = useState(null);
+  const [pendingQrConfirm, setPendingQrConfirm] = useState(null);
+  const [confirmingQrBusy, setConfirmingQrBusy] = useState(false);
 
   // Unknown Barcode Modal (Create New + Open Food Facts OR Link Existing)
   const [unknownCode, setUnknownCode] = useState(null);
@@ -522,18 +525,25 @@ export default function PosView({
       if (parsedOrderQr) {
         setLookingUp(true);
         try {
-          const ord = await resolveOrCreateOrderFromQr(api, code);
-          playScanFeedback('success', soundEnabled);
-          setCameraActive(false);
-          setScannedOrder(ord);
-          onRefresh?.();
-          setLastScan({
-            status: 'added',
-            code: ord.order_number,
-            message: isGu
-              ? `ગ્રાહક ઓર્ડર ${ord.order_number} મળી ગયો છે!`
-              : `Customer Order ${ord.order_number} verified & loaded for tally!`,
-          });
+          const res = await resolveOrCreateOrderFromQr(api, code);
+          if (res?.needsConfirm) {
+            playScanFeedback('success', soundEnabled);
+            setCameraActive(false);
+            setPendingQrConfirm(res);
+          } else if (res?.order) {
+            const ord = res.order;
+            playScanFeedback('success', soundEnabled);
+            setCameraActive(false);
+            setScannedOrder(ord);
+            onRefresh?.();
+            setLastScan({
+              status: 'added',
+              code: ord.order_number,
+              message: isGu
+                ? `ગ્રાહક ઓર્ડર ${ord.order_number} મળી ગયો છે!`
+                : `Customer Order ${ord.order_number} verified & loaded for tally!`,
+            });
+          }
         } catch (err) {
           playScanFeedback('error', soundEnabled);
           setLastScan({
@@ -2083,6 +2093,31 @@ export default function PosView({
             setLastScan(null);
           }
         }}
+      />
+
+      <QrCustomerConfirmModal
+        pending={pendingQrConfirm}
+        busy={confirmingQrBusy}
+        onConfirm={async () => {
+          if (!pendingQrConfirm || confirmingQrBusy) return;
+          setConfirmingQrBusy(true);
+          try {
+            const ord = await confirmAndCreateOrderFromQr(
+              api,
+              pendingQrConfirm.parsed,
+              pendingQrConfirm.existingCustomer
+            );
+            setPendingQrConfirm(null);
+            setScannedOrder(ord);
+            onRefresh?.();
+          } catch (err) {
+            setError(translateErrorMessage(err.message, err.status, lang));
+            setPendingQrConfirm(null);
+          } finally {
+            setConfirmingQrBusy(false);
+          }
+        }}
+        onCancel={() => setPendingQrConfirm(null)}
       />
     </div>
   );

@@ -18,10 +18,11 @@ import {
 import { api } from '../api';
 import { useLang } from '../i18n/LanguageContext';
 import { translateErrorMessage } from '../utils/friendlyError';
-import { resolveOrCreateOrderFromQr } from '../utils/orderQr';
+import { confirmAndCreateOrderFromQr, resolveOrCreateOrderFromQr } from '../utils/orderQr';
 import { formatINR } from '../utils/units';
 import OrderTallyModal from './OrderTallyModal';
 import PaymentModal from './PaymentModal';
+import QrCustomerConfirmModal from './QrCustomerConfirmModal';
 
 const BarcodeCameraScanner = lazy(() => import('./BarcodeCameraScanner'));
 
@@ -57,6 +58,7 @@ export default function OrdersView({
   const [qrInput, setQrInput] = useState('');
   const [qrError, setQrError] = useState('');
   const [qrBusy, setQrBusy] = useState(false);
+  const [pendingQrConfirm, setPendingQrConfirm] = useState(null);
 
   // Share Customer Storefront URL & Counter QR modal
   const [shareOpen, setShareOpen] = useState(false);
@@ -77,8 +79,8 @@ export default function OrdersView({
     setQrError('');
     setQrBusy(true);
     try {
-      const ord = await resolveOrCreateOrderFromQr(api, clean);
-      if (!ord) {
+      const res = await resolveOrCreateOrderFromQr(api, clean);
+      if (!res) {
         setQrError(
           isGu
             ? 'આ માન્ય ગ્રાહક ઓર્ડર QR નથી.'
@@ -86,6 +88,14 @@ export default function OrdersView({
         );
         return;
       }
+      if (res.needsConfirm) {
+        setQrCamActive(false);
+        setQrScanOpen(false);
+        setQrInput('');
+        setPendingQrConfirm(res);
+        return;
+      }
+      const ord = res.order;
       setQrCamActive(false);
       setQrScanOpen(false);
       setQrInput('');
@@ -93,6 +103,26 @@ export default function OrdersView({
       onOrderSynced?.(ord);
     } catch (err) {
       setQrError(translateErrorMessage(err?.message, err?.status, lang));
+    } finally {
+      setQrBusy(false);
+    }
+  };
+
+  const handleConfirmQrCustomer = async () => {
+    if (!pendingQrConfirm || qrBusy) return;
+    setQrBusy(true);
+    try {
+      const ord = await confirmAndCreateOrderFromQr(
+        api,
+        pendingQrConfirm.parsed,
+        pendingQrConfirm.existingCustomer
+      );
+      setPendingQrConfirm(null);
+      setTallyOrder(ord);
+      onOrderSynced?.(ord);
+    } catch (err) {
+      setError(translateErrorMessage(err?.message, err?.status, lang));
+      setPendingQrConfirm(null);
     } finally {
       setQrBusy(false);
     }
@@ -463,6 +493,13 @@ export default function OrdersView({
         onClearError={() => setError('')}
         onClose={() => setCompletingOrder(null)}
         onConfirm={handleCompletePayment}
+      />
+
+      <QrCustomerConfirmModal
+        pending={pendingQrConfirm}
+        busy={qrBusy}
+        onConfirm={handleConfirmQrCustomer}
+        onCancel={() => setPendingQrConfirm(null)}
       />
     </div>
   );

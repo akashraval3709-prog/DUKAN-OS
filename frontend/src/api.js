@@ -4,7 +4,45 @@ const BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const REQUEST_TIMEOUT_MS = 25000;
 export const AUTH_TOKEN_KEY = 'dukanos_owner_token_v1';
 
+let _memToken = null;
+
+function getNativeSecureStorage() {
+  if (typeof window === 'undefined') return null;
+  if (!window.Capacitor?.isNativePlatform?.()) return null;
+  return window.Capacitor?.Plugins?.SecureStorage || null;
+}
+
+export async function hydrateNativeAuthToken() {
+  const sec = getNativeSecureStorage();
+  if (!sec?.getToken) return getAuthToken();
+  try {
+    const res = await sec.getToken();
+    const nativeTok = String(res?.value || '').trim();
+    if (nativeTok) {
+      _memToken = nativeTok;
+      try {
+        localStorage.removeItem(AUTH_TOKEN_KEY);
+      } catch {
+        // ignore
+      }
+      return nativeTok;
+    }
+    // Migrate one-time legacy localStorage token into Android Keystore SecureStorage
+    const legacy = localStorage.getItem(AUTH_TOKEN_KEY) || '';
+    if (legacy) {
+      _memToken = legacy;
+      await sec.setToken({ value: legacy });
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+      return legacy;
+    }
+  } catch {
+    // ignore native bridge issues and fall back cleanly
+  }
+  return getAuthToken();
+}
+
 export function getAuthToken() {
+  if (_memToken !== null) return _memToken;
   try {
     return localStorage.getItem(AUTH_TOKEN_KEY) || '';
   } catch {
@@ -13,8 +51,20 @@ export function getAuthToken() {
 }
 
 export function setAuthToken(token) {
+  const clean = String(token || '');
+  _memToken = clean;
+  const sec = getNativeSecureStorage();
+  if (sec?.setToken) {
+    Promise.resolve(clean ? sec.setToken({ value: clean }) : sec.clearToken?.()).catch(() => {});
+    try {
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+    } catch {
+      // ignore
+    }
+    return;
+  }
   try {
-    if (token) localStorage.setItem(AUTH_TOKEN_KEY, token);
+    if (clean) localStorage.setItem(AUTH_TOKEN_KEY, clean);
     else localStorage.removeItem(AUTH_TOKEN_KEY);
   } catch {
     // ignore storage quota errors
@@ -130,6 +180,8 @@ export const api = {
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
     return request(`/api/customers${suffix}`);
   },
+  lookupCustomerByPhone: (phone) =>
+    request(`/api/customers/by-phone/${encodeURIComponent(String(phone || '').trim())}`),
   createCustomer: (body) => request('/api/customers', { method: 'POST', body: JSON.stringify(body) }),
   getUdharLedger: (id) => request(`/api/customers/${id}/udhar-ledger`),
   payUdhar: (id, body) => request(`/api/customers/${id}/udhar-pay`, { method: 'POST', body: JSON.stringify(body) }),

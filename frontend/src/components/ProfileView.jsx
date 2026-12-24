@@ -103,11 +103,13 @@ export default function ProfileView({ shop, health, products = [], customers = [
     e.preventDefault();
     setSecMsg('');
     setSecErr('');
-    if (secForm.new_password.length < 4) {
+    const cleanNew = secForm.new_password.trim();
+    const isDigits = /^\d+$/.test(cleanNew);
+    if ((isDigits && cleanNew.length < 6) || (!isDigits && cleanNew.length < 8)) {
       setSecErr(
         isGu
-          ? 'નવો પાસવર્ડ / PIN ઓછામાં ઓછા 4 અક્ષરનો હોવો જોઈએ.'
-          : 'New password / PIN must be at least 4 characters.'
+          ? 'નવો PIN ઓછામાં ઓછા 6 અંકનો અથવા પાસવર્ડ 8+ અક્ષરનો હોવો જોઈએ.'
+          : 'New PIN must be 6+ digits (or password 8+ characters).'
       );
       return;
     }
@@ -755,7 +757,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
               required
               value={secForm.new_password}
               onChange={(e) => setSecForm({ ...secForm, new_password: e.target.value })}
-              placeholder="New Password / PIN (min 4 chars) *"
+              placeholder="New PIN (6+ digits) or Password (8+ chars) *"
               className="w-full rounded-lg border border-[#E4E8EC] px-3 py-2"
             />
             <button

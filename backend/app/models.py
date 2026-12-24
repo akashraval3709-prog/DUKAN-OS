@@ -50,6 +50,16 @@ class AuthSession(Base):
     username = Column(String(64), nullable=False)
     created_at = Column(DateTime, default=utcnow)
     expires_at = Column(DateTime, nullable=False, index=True)
+    abs_expires_at = Column(DateTime, nullable=True, index=True)
+
+
+class RateLimitCounter(Base):
+    __tablename__ = "rate_limit_counters"
+
+    key = Column(String(160), primary_key=True, index=True)
+    fail_count = Column(Integer, nullable=False, default=0)
+    locked_until = Column(DateTime, nullable=True, index=True)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)
 
 
 class Product(Base):

@@ -11,6 +11,7 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
   const [username, setUsername] = useState(authStatus?.username || 'admin');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [setupToken, setSetupToken] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -21,11 +22,21 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
     e.preventDefault();
     setError('');
     if (isSetup) {
-      if (password.length < 4) {
+      const cleanPass = password.trim();
+      const isDigits = /^\d+$/.test(cleanPass);
+      if ((isDigits && cleanPass.length < 6) || (!isDigits && cleanPass.length < 8)) {
         setError(
           isGu
-            ? 'પાસવર્ડ / PIN ઓછામાં ઓછા 4 અક્ષરનો હોવો જોઈએ.'
-            : 'Password / PIN must be at least 4 characters.'
+            ? 'ઓછામાં ઓછા 6 અંકનો PIN અથવા 8+ અક્ષરનો મજબૂત પાસવર્ડ રાખો.'
+            : 'Use at least a 6-digit PIN or an 8+ character mixed password.'
+        );
+        return;
+      }
+      if (!setupToken.trim()) {
+        setError(
+          isGu
+            ? 'નવું સેટઅપ કરવા માટે સર્વરનો Setup Token દાખલ કરો.'
+            : 'Server Setup Token is required to initialize owner access.'
         );
         return;
       }
@@ -42,7 +53,11 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
     setBusy(true);
     try {
       const res = isSetup
-        ? await api.setupAuth({ username: username.trim() || 'admin', password })
+        ? await api.setupAuth({
+            username: username.trim() || 'admin',
+            password,
+            setup_token: setupToken.trim(),
+          })
         : await api.loginAuth({ username: username.trim() || 'admin', password });
       setAuthToken(res.token);
       onAuthenticated?.(res.username);
@@ -136,23 +151,38 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
           </div>
 
           {isSetup && (
-            <div>
-              <label className="font-semibold text-[#5B6B73]">{t('confirmPasswordPin')}</label>
-              <input
-                type={showPass ? 'text' : 'password'}
-                required
-                autoComplete="new-password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter password or PIN"
-                className="mt-1 w-full rounded-lg border border-[#E4E8EC] bg-[#F4F6F8] px-3 py-2.5 text-sm font-medium text-[#0F1F24] focus:bg-white focus:border-[#315762] focus:outline-none"
-              />
-              <p className="mt-1.5 text-[10px] text-[#5B6B73]">
-                {isGu
-                  ? 'સલાહ: 6+ અક્ષર અથવા અક્ષર+નંબર વાપરો (1234 / 0000 જેવા સહેલા PIN બ્લોક રહેશે).'
-                  : 'Recommended: 6+ characters mixing letters & numbers (weak PINs like 1234 or 0000 are blocked).'}
-              </p>
-            </div>
+            <>
+              <div>
+                <label className="font-semibold text-[#5B6B73]">
+                  {isGu ? 'Setup Token (Render Server Env) *' : 'Setup Token *'}
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={setupToken}
+                  onChange={(e) => setSetupToken(e.target.value)}
+                  placeholder="Enter server SETUP_TOKEN"
+                  className="mt-1 w-full rounded-lg border border-[#E4E8EC] bg-[#F4F6F8] px-3 py-2.5 text-sm font-medium text-[#0F1F24] focus:bg-white focus:border-[#315762] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-[#5B6B73]">{t('confirmPasswordPin')}</label>
+                <input
+                  type={showPass ? 'text' : 'password'}
+                  required
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Re-enter password or PIN"
+                  className="mt-1 w-full rounded-lg border border-[#E4E8EC] bg-[#F4F6F8] px-3 py-2.5 text-sm font-medium text-[#0F1F24] focus:bg-white focus:border-[#315762] focus:outline-none"
+                />
+                <p className="mt-1.5 text-[10px] text-[#5B6B73]">
+                  {isGu
+                    ? 'નિયમ: 6+ અંકનો PIN અથવા 8+ અક્ષરનો પાસવર્ડ રાખો (123456 / 000000 જેવા સહેલા PIN બ્લોક રહેશે).'
+                    : 'Required: 6+ digit PIN or 8+ character password (sequences like 123456 or repeats are blocked).'}
+                </p>
+              </div>
+            </>
           )}
 
           <button

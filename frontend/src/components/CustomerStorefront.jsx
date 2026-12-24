@@ -161,7 +161,13 @@ export default function CustomerStorefront() {
     }
   }, [activeOrder?.order_number, activeOrder?.status]);
 
-  const inStockProducts = useMemo(() => products.filter((p) => Number(p.stock_qty) > 0), [products]);
+  const inStockProducts = useMemo(
+    () =>
+      products.filter((p) =>
+        p.in_stock !== undefined ? Boolean(p.in_stock) : Number(p.stock_qty) > 0
+      ),
+    [products]
+  );
 
   const categoryCounts = useMemo(() => {
     const map = { All: inStockProducts.length };
@@ -666,7 +672,10 @@ export default function CustomerStorefront() {
               {filteredProducts.map((p) => {
                 const entry = cartMap[p.id];
                 const qtyInCart = entry?.item?.qty_input || 0;
-                const low = Number(p.stock_qty) <= Number(p.min_stock_alert);
+                const low =
+                  p.low_stock !== undefined
+                    ? Boolean(p.low_stock)
+                    : Number(p.stock_qty) <= Number(p.min_stock_alert);
 
                 return (
                   <article
@@ -702,8 +711,8 @@ export default function CustomerStorefront() {
                         </h3>
                         <p className="text-[11px] text-[#5B6B73] truncate mt-0.5">{p.name_en}</p>
                         {!p.has_multiple_mrp && (
-                          <div className="text-[10px] text-[#15803D] font-medium mt-1 tabular-nums">
-                            {formatStock(p.stock_qty, p.base_unit)} available
+                          <div className={`text-[10px] font-medium mt-1 ${low ? 'text-[#B45309]' : 'text-[#15803D]'}`}>
+                            {low ? (lang === 'gu' ? 'થોડો જ સ્ટોક બાકી' : 'Low stock') : (lang === 'gu' ? 'ઉપલબ્ધ' : 'In stock')}
                           </div>
                         )}
                       </div>

@@ -1,9 +1,9 @@
 from decimal import Decimal
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
-from ..auth import require_owner_auth, verify_secret
+from ..auth import require_owner_auth, verify_pin_with_lockout
 from ..batches import attach_active_batches_to_products
-from ..database import DB_ENGINE_TYPE, DB_SSL_ENABLED, get_db
+from ..database import get_db
 from ..models import AppVersionConfig, Product, ShopProfile
 from ..schemas import AppVersionOut, AppVersionUpdate, ResetDemoRequest, ShopProfileOut, ShopProfileUpdate
 from ..security import has_valid_admin_key, require_admin_key, verify_reset_request
@@ -146,8 +146,8 @@ def get_public_storefront(db: Session = Depends(get_db)):
                 "category": p.category,
                 "base_unit": p.base_unit,
                 "selling_price": float(p.selling_price),
-                "stock_qty": float(p.stock_qty),
-                "min_stock_alert": float(p.min_stock_alert),
+                "in_stock": float(p.stock_qty) > 0,
+                "low_stock": 0 < float(p.stock_qty) <= float(p.min_stock_alert),
                 "emoji": p.emoji,
                 "image_url": p.image_url,
                 "has_multiple_mrp": len({round(b["selling_price"], 2) for b in batch_map.get(p.id, [])}) > 1,
@@ -159,13 +159,14 @@ def get_public_storefront(db: Session = Depends(get_db)):
 
 @router.get("/health")
 def health_check():
-    return {"status": "ok", "database_engine": DB_ENGINE_TYPE, "db_ssl_enabled": DB_SSL_ENABLED}
+    return {"status": "ok"}
 
 
-@router.post("/demo-reset", dependencies=[Depends(require_owner_auth)])
+@router.post("/demo-reset")
 def reset_demo_data(
     request: Request,
     payload: ResetDemoRequest | None = Body(default=None),
+    sess=Depends(require_owner_auth),
     db: Session = Depends(get_db),
 ):
     verify_reset_request(request)
@@ -173,7 +174,7 @@ def reset_demo_data(
         shop = db.query(ShopProfile).first()
         if shop and shop.owner_pin_hash:
             pin = payload.current_password if payload else None
-            if not pin or not verify_secret(pin, shop.owner_pin_hash):
+            if not verify_pin_with_lockout(db, shop, sess, pin, revoke_on_limit=True):
                 raise HTTPException(
                     status_code=401,
                     detail="Current Owner Password/PIN is required to reset store data.",
