@@ -194,11 +194,11 @@ export default function CustomerAppDemo({ shop, products, customers, orders = []
               <div className="grid grid-cols-2 gap-1.5 bg-[#1B3A3D] p-1 rounded-xl text-[11px] font-bold">
                 <button
                   onClick={() => setPhoneTab('shop')}
-                  className={`py-1.5 rounded-lg transition ${
+                  className={`py-1.5 rounded-md transition-colors ${
                     phoneTab === 'shop' ? 'bg-[#C2410C] text-white' : 'text-white/75'
                   }`}
                 >
-                  🛒 Shop Items
+                  Shop Items
                 </button>
                 <button
                   onClick={() => setPhoneTab('my-orders')}
@@ -236,9 +236,9 @@ export default function CustomerAppDemo({ shop, products, customers, orders = []
                       <div
                         key={p.id}
                         onClick={() => addToCart(p, cartEntry && (cartEntry.unit_input === 'gram' || cartEntry.unit_input === 'ml') ? 250 : 1)}
-                        className={`rounded-2xl p-3 border transition flex flex-col justify-between gap-2 cursor-pointer select-none ${
+                        className={`rounded-xl p-3 border transition-colors flex flex-col justify-between gap-2 cursor-pointer select-none ${
                           isSelected
-                            ? 'bg-[#FFF3ED] border-2 border-[#C2410C] shadow-sm'
+                            ? 'bg-[#FFF3ED] border-[#C2410C]'
                             : 'bg-white border-[#E3E6E4] hover:border-[#C2410C]'
                         }`}
                       >
@@ -300,7 +300,7 @@ export default function CustomerAppDemo({ shop, products, customers, orders = []
                                   ))}
                                 </select>
                               ) : (
-                                <span className="text-[10px] font-bold text-[#1B3A3D] uppercase">
+                                <span className="text-[10px] font-medium text-[#1B3A3D]">
                                   {cartEntry.unit_input}
                                 </span>
                               )}

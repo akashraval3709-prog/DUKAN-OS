@@ -22,7 +22,7 @@ import { LanguageToggle, useLang } from '../i18n/LanguageContext';
 import { translateErrorMessage } from '../utils/friendlyError';
 import { encodeCartOrderQr } from '../utils/orderQr';
 import { readStorage, writeStorage } from '../utils/storage';
-import { QUICK_WEIGHTS, UNIT_OPTIONS, calcLineTotal, formatINR, formatStock } from '../utils/units';
+import { QUICK_WEIGHTS, UNIT_OPTIONS, calcLineTotal, formatINR } from '../utils/units';
 import ProductVisual from './ProductVisual';
 
 const CUSTOMER_PROFILE_KEY = 'dukanos_customer_profile_v1';
@@ -303,7 +303,7 @@ export default function CustomerStorefront() {
     a.click();
   };
 
-  const themeColor = shop?.bill_theme_color || '#1B3A3D';
+  const themeColor = shop?.bill_theme_color || '#142326';
   const shopInitials = (shop?.shop_name_en || 'ST')
     .trim()
     .split(/\s+/)
@@ -316,14 +316,14 @@ export default function CustomerStorefront() {
     <form onSubmit={handleBuyNow} className="flex flex-col h-full">
       <div className="px-4 py-3.5 border-b border-[#E3E6E4] bg-white flex items-center justify-between">
         <div>
-          <h2 className="text-sm font-bold text-[#161B1A]">{t('sfOrderBag')} ({cart.length})</h2>
+          <h2 className="text-sm font-semibold text-[#161B1A]">{t('sfOrderBag')} ({cart.length})</h2>
           <p className="text-[11px] text-[#4F5856]">{t('sfPayAfterPack')}</p>
         </div>
         {isDrawer && (
           <button
             type="button"
             onClick={() => setCartOpen(false)}
-            className="w-8 h-8 rounded-lg bg-[#F6F7F6] hover:bg-[#ECEFED] flex items-center justify-center text-[#4F5856]"
+            className="w-8 h-8 rounded-lg bg-[#F6F7F6] hover:bg-[#ECEFED] flex items-center justify-center text-[#4F5856] transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -338,14 +338,14 @@ export default function CustomerStorefront() {
         )}
 
         {cart.length === 0 ? (
-          <div className="py-10 px-4 text-center space-y-2 border border-dashed border-[#D8DDDA] rounded-xl bg-white">
-            <ShoppingBag className="w-7 h-7 text-[#6C7573] mx-auto" />
-            <div className="text-xs font-bold text-[#161B1A]">{t('sfEmptyBag')}</div>
+          <div className="py-10 px-4 text-center space-y-2 border border-dashed border-[#D8DDDA] rounded-lg bg-white">
+            <ShoppingBag className="w-6 h-6 text-[#9AA3A0] mx-auto" />
+            <div className="text-xs font-semibold text-[#161B1A]">{t('sfEmptyBag')}</div>
             <p className="text-[11px] text-[#4F5856]">{t('sfEmptyBagSub')}</p>
           </div>
         ) : (
           <>
-            <div className="bg-white rounded-xl border border-[#E3E6E4] divide-y divide-[#ECEFED] overflow-hidden">
+            <div className="bg-white rounded-lg border border-[#E3E6E4] divide-y divide-[#ECEFED] overflow-hidden">
               {cart.map((c, idx) => {
                 const units = UNIT_OPTIONS[c.product.base_unit] || [
                   { value: c.product.base_unit, label: c.product.base_unit },
@@ -394,7 +394,7 @@ export default function CustomerStorefront() {
                           ))}
                         </select>
                       </div>
-                      <span className="text-xs font-bold tabular-nums text-[#161B1A]">
+                      <span className="text-xs font-semibold tabular-nums text-[#161B1A]">
                         {formatINR(calcLineTotal(c.qty_input, c.unit_input, c.product))}
                       </span>
                     </div>
@@ -418,7 +418,7 @@ export default function CustomerStorefront() {
               })}
             </div>
 
-            <div className="bg-white rounded-xl border border-[#E3E6E4] p-3.5 space-y-2.5">
+            <div className="bg-white rounded-lg border border-[#E3E6E4] p-3.5 space-y-2.5">
               <div className="font-semibold text-[#161B1A]">{t('sfPickupDetails')}</div>
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-2">
                 <input
@@ -457,7 +457,7 @@ export default function CustomerStorefront() {
           <button
             type="submit"
             disabled={placing}
-            className="w-full py-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-60 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm transition"
+            className="w-full py-2.5 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-60 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
           >
             <QrCode className="w-4 h-4" />
             <span>{placing ? t('loading') : t('sfGenerateQr')}</span>
@@ -469,11 +469,13 @@ export default function CustomerStorefront() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F6F7F6] flex flex-col items-center justify-center gap-3 text-xs text-[#4F5856]">
-        <div className="w-9 h-9 rounded-xl bg-white border border-[#E3E6E4] shadow-xs flex items-center justify-center">
-          <div className="w-5 h-5 border-2 border-[#C2410C] border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen bg-[#F6F7F6] flex flex-col items-center justify-center gap-3 text-xs text-[#4F5856] px-6">
+        <div className="w-32 h-1 rounded-full bg-[#E3E6E4] overflow-hidden">
+          <div className="h-full w-1/2 rounded-full bg-[#C2410C] dukan-loading-bar" />
         </div>
-        <span className="font-medium">Opening store catalog...</span>
+        <span className="font-medium">
+          {lang === 'gu' ? 'દુકાનનો કેટલોગ લોડ થઈ રહ્યો છે...' : 'Opening store catalog...'}
+        </span>
       </div>
     );
   }
@@ -498,10 +500,10 @@ export default function CustomerStorefront() {
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <h1 className="text-[13px] sm:text-sm font-bold text-[#161B1A] truncate leading-tight">
+                <h1 className="text-[13px] sm:text-sm font-semibold text-[#161B1A] truncate leading-tight">
                   {shop?.shop_name_gu || 'Online Store'}
                 </h1>
-                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F0FDF4] text-[#15803D] text-[10px] font-semibold shrink-0">
+                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] text-[10px] font-semibold shrink-0">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" /> {t('sfOpen')}
                 </span>
               </div>
@@ -569,23 +571,30 @@ export default function CustomerStorefront() {
 
       <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-5">
         {loadError && (
-          <div className="p-3.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs font-medium">
-            {loadError}
+          <div className="p-3.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs font-medium flex flex-wrap items-center justify-between gap-2">
+            <span>{loadError}</span>
+            <button
+              type="button"
+              onClick={loadStore}
+              className="px-3 py-1 rounded-md bg-[#B91C1C] text-white font-semibold"
+            >
+              {lang === 'gu' ? 'ફરી પ્રયાસ કરો' : 'Retry'}
+            </button>
           </div>
         )}
 
-        {/* Solid Architectural Brand Hero Strip (no blobs, no gradients) */}
+        {/* Architectural Storefront Identity Strip */}
         <section
-          className="rounded-xl text-white p-5 sm:p-6 border border-black/10"
+          className="rounded-xl text-white p-4 sm:p-6 border border-black/10"
           style={{ backgroundColor: themeColor }}
         >
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div className="space-y-1.5 max-w-2xl">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-white/80">
-                <Clock className="w-3.5 h-3.5 text-white/75 stroke-[1.5]" />
+            <div className="space-y-1 max-w-2xl">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-white/75">
+                <Clock className="w-3.5 h-3.5 text-white/70 stroke-[1.5]" />
                 <span>{t('sfQuickPickup')}</span>
               </div>
-              <h2 className="text-xl sm:text-2xl font-semibold tracking-tight">
+              <h2 className="text-xl sm:text-2xl font-semibold tracking-tight leading-tight">
                 {shop?.shop_name_gu || 'Grocery Store'}
               </h2>
               <p className="text-xs sm:text-sm text-white/80 leading-relaxed">
@@ -599,14 +608,14 @@ export default function CustomerStorefront() {
               )}
             </div>
 
-            <div className="flex flex-wrap md:flex-col items-start md:items-end gap-2 text-xs text-white/85 shrink-0">
-              <div className="inline-flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg border border-white/10">
-                <ShieldCheck className="w-3.5 h-3.5 stroke-[1.5]" />
-                <span>{t('sfPayCounter')}</span>
+            <div className="flex flex-wrap items-center gap-3 md:gap-5 pt-3 md:pt-0 border-t md:border-t-0 md:border-l border-white/15 md:pl-5 text-xs text-white/85 shrink-0">
+              <div className="flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#86EFAC] stroke-[1.75]" />
+                <span className="font-medium">{t('sfPayCounter')}</span>
               </div>
-              <div className="inline-flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg border border-white/10 tabular-nums">
-                <Tag className="w-3.5 h-3.5 stroke-[1.5]" />
-                <span>{inStockProducts.length} {t('sfAvailable')}</span>
+              <div className="flex items-center gap-1.5 tabular-nums">
+                <Tag className="w-3.5 h-3.5 text-[#F6CEBA] stroke-[1.75]" />
+                <span className="font-medium">{inStockProducts.length} {t('sfAvailable')}</span>
               </div>
             </div>
           </div>
@@ -625,7 +634,7 @@ export default function CustomerStorefront() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={t('sfSearch')}
-                  className="w-full pl-10 pr-9 py-2.5 text-xs sm:text-sm rounded-xl bg-white border border-[#E3E6E4] shadow-2xs focus:border-[#1B3A3D] focus:outline-none"
+                  className="w-full pl-10 pr-9 py-2.5 text-xs sm:text-sm rounded-lg bg-white border border-[#E3E6E4] focus:border-[#1B3A3D] focus:outline-none"
                 />
                 {search && (
                   <button
@@ -646,15 +655,15 @@ export default function CustomerStorefront() {
                       key={cat}
                       type="button"
                       onClick={() => setCategory(cat)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border transition-colors ${
                         active
-                          ? 'text-white border-transparent shadow-2xs'
-                          : 'bg-white border-[#E3E6E4] text-[#4F5856] hover:text-[#161B1A]'
+                          ? 'text-white border-transparent font-semibold'
+                          : 'bg-white border-[#E3E6E4] text-[#4F5856] hover:text-[#161B1A] hover:border-[#CFD6D3]'
                       }`}
                       style={active ? { backgroundColor: themeColor } : undefined}
                     >
                       {cat}{' '}
-                      <span className={active ? 'text-white/75 ml-0.5' : 'text-[#6C7573] ml-0.5'}>
+                      <span className={`tabular-nums ml-0.5 ${active ? 'text-white/75' : 'text-[#6C7573]'}`}>
                         {categoryCounts[cat]}
                       </span>
                     </button>
@@ -676,21 +685,21 @@ export default function CustomerStorefront() {
                 return (
                   <article
                     key={p.id}
-                    className={`group bg-white rounded-2xl border overflow-hidden flex flex-col justify-between transition ${
+                    className={`group bg-white rounded-xl border overflow-hidden flex flex-col justify-between transition-colors ${
                       qtyInCart > 0
-                        ? 'border-[#C2410C] shadow-sm ring-1 ring-[#C2410C]/15'
-                        : 'border-[#E3E6E4] hover:border-[#CFD6D3] hover:shadow-sm'
+                        ? 'border-[#C2410C]'
+                        : 'border-[#E3E6E4] hover:border-[#CFD6D3]'
                     }`}
                   >
-                    <div className="relative h-24 sm:h-32 overflow-hidden border-b border-[#ECEFED]">
+                    <div className="relative h-24 sm:h-32 overflow-hidden bg-[#F9FAFA] border-b border-[#ECEFED]">
                       <ProductVisual product={p} size="card" />
 
                       {p.has_multiple_mrp ? (
-                        <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-white/95 border border-[#F6CEBA] text-[#C2410C] text-[9px] font-bold shadow-2xs">
+                        <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-white border border-[#F6CEBA] text-[#9A3412] text-[9px] font-semibold">
                           MRP at counter
                         </span>
                       ) : low ? (
-                        <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-[#FEFCE8] border border-[#FEF08A] text-[#A16207] text-[9px] font-bold">
+                        <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-[#FEFCE8] border border-[#FEF08A] text-[#854D0E] text-[9px] font-semibold">
                           Few left
                         </span>
                       ) : null}
@@ -702,10 +711,10 @@ export default function CustomerStorefront() {
 
                     <div className="p-2.5 sm:p-3 flex-1 flex flex-col justify-between gap-2">
                       <div>
-                        <h3 className="text-xs sm:text-[13px] font-bold text-[#161B1A] leading-snug line-clamp-1">
+                        <h3 className="text-xs sm:text-[13px] font-semibold text-[#161B1A] leading-snug line-clamp-1">
                           {p.name_gu}
                         </h3>
-                        <p className="text-[11px] text-[#4F5856] truncate mt-0.5">{p.name_en}</p>
+                        <p className="text-[11px] text-[#6C7573] truncate mt-0.5">{p.name_en}</p>
                         {!p.has_multiple_mrp && (
                           <div className={`text-[10px] font-medium mt-1 ${low ? 'text-[#A16207]' : 'text-[#15803D]'}`}>
                             {low ? (lang === 'gu' ? 'થોડો જ સ્ટોક બાકી' : 'Low stock') : (lang === 'gu' ? 'ઉપલબ્ધ' : 'In stock')}
@@ -713,28 +722,28 @@ export default function CustomerStorefront() {
                         )}
                       </div>
 
-                      <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-[#ECEFED]">
+                      <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-[#ECEFED]">
                         <div className="min-w-0 truncate">
                           <span className="text-[13px] sm:text-sm font-semibold text-[#161B1A] tabular-nums">
                             {formatINR(p.selling_price)}
                           </span>
-                          <span className="text-[10px] text-[#4F5856]">/{p.base_unit}</span>
+                          <span className="text-[10px] text-[#6C7573]">/{p.base_unit}</span>
                         </div>
 
                         {qtyInCart > 0 ? (
-                          <div className="inline-flex items-center rounded-lg bg-[#C2410C] text-white shadow-2xs overflow-hidden shrink-0">
+                          <div className="inline-flex items-center rounded-md bg-[#C2410C] text-white overflow-hidden shrink-0">
                             <button
                               type="button"
                               onClick={() => stepItem(p.id, -1)}
-                              className="w-6 sm:w-7 h-7 flex items-center justify-center hover:bg-[#9A3412] transition"
+                              className="w-6 sm:w-7 h-7 flex items-center justify-center hover:bg-[#9A3412] transition-colors"
                             >
                               <Minus className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[2.5]" />
                             </button>
-                            <span className="min-w-[18px] sm:min-w-[22px] text-center text-[11px] sm:text-xs font-bold tabular-nums">{qtyInCart}</span>
+                            <span className="min-w-[18px] sm:min-w-[22px] text-center text-[11px] sm:text-xs font-semibold tabular-nums">{qtyInCart}</span>
                             <button
                               type="button"
                               onClick={() => stepItem(p.id, 1)}
-                              className="w-6 sm:w-7 h-7 flex items-center justify-center hover:bg-[#9A3412] transition"
+                              className="w-6 sm:w-7 h-7 flex items-center justify-center hover:bg-[#9A3412] transition-colors"
                             >
                               <Plus className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[2.5]" />
                             </button>
@@ -743,7 +752,7 @@ export default function CustomerStorefront() {
                           <button
                             type="button"
                             onClick={() => addToCart(p)}
-                            className="h-7 px-2.5 sm:px-3 rounded-lg bg-white border border-[#C2410C] text-[#C2410C] hover:bg-[#C2410C] hover:text-white text-[11px] font-bold tracking-wide transition shrink-0"
+                            className="h-7 px-2.5 sm:px-3 rounded-md bg-white border border-[#C2410C] text-[#C2410C] hover:bg-[#C2410C] hover:text-white text-[11px] font-semibold transition-colors shrink-0"
                           >
                             {t('sfAdd')}
                           </button>
@@ -756,8 +765,8 @@ export default function CustomerStorefront() {
             </div>
 
             {filteredProducts.length === 0 && (
-              <div className="bg-white rounded-2xl border border-[#E3E6E4] p-10 text-center space-y-1">
-                <div className="text-sm font-bold text-[#161B1A]">{t('sfNoItems')}</div>
+              <div className="bg-white rounded-xl border border-[#E3E6E4] p-10 text-center space-y-1">
+                <div className="text-sm font-semibold text-[#161B1A]">{t('sfNoItems')}</div>
                 <p className="text-xs text-[#4F5856]">{t('sfNoItemsSub')}</p>
               </div>
             )}
@@ -782,7 +791,7 @@ export default function CustomerStorefront() {
           <button
             type="button"
             onClick={() => setCartOpen(true)}
-            className="w-full px-4 py-3 rounded-2xl text-white shadow-md flex items-center justify-between gap-3 transition active:scale-[0.99]"
+            className="w-full px-4 py-3 rounded-xl text-white shadow-md flex items-center justify-between gap-3 transition-colors"
             style={{ backgroundColor: themeColor }}
           >
             <div className="flex items-center gap-3 min-w-0 text-left">
@@ -825,7 +834,7 @@ export default function CustomerStorefront() {
           onClick={() => setShowTicket(false)}
         >
           <div
-            className="bg-white rounded-2xl max-w-sm w-full my-auto border border-[#D8DDDA] shadow-lg overflow-hidden"
+            className="bg-white rounded-xl max-w-sm w-full my-auto border border-[#D8DDDA] shadow-lg overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-4 py-3 text-white flex items-center justify-between gap-2.5" style={{ backgroundColor: themeColor }}>
@@ -874,7 +883,7 @@ export default function CustomerStorefront() {
                 );
               })()}
 
-              <div className="relative inline-block p-2.5 sm:p-3 bg-white rounded-2xl border border-[#E3E6E4] shadow-sm">
+              <div className="relative inline-block p-2.5 sm:p-3 bg-white rounded-xl border border-[#E3E6E4]">
                 <span className="absolute top-1.5 left-1.5 w-3.5 h-3.5 border-t-2 border-l-2 border-[#C2410C] rounded-tl" />
                 <span className="absolute top-1.5 right-1.5 w-3.5 h-3.5 border-t-2 border-r-2 border-[#C2410C] rounded-tr" />
                 <span className="absolute bottom-1.5 left-1.5 w-3.5 h-3.5 border-b-2 border-l-2 border-[#C2410C] rounded-bl" />
@@ -923,7 +932,7 @@ export default function CustomerStorefront() {
                 <button
                   type="button"
                   onClick={handleDownloadQr}
-                  className="py-2.5 rounded-xl bg-[#142326] hover:bg-[#142326] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                  className="py-2.5 rounded-lg bg-[#142326] hover:bg-[#1B3A3D] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" /> {t('sfSaveQr')}
                 </button>
