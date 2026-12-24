@@ -3,6 +3,20 @@
 @tailwind utilities;
 
 :root {
+  --bg-canvas: #F6F7F6;
+  --surface-paper: #FFFFFF;
+  --surface-subtle: #F1F3F2;
+  --line-rule: #E3E6E4;
+  --line-soft: #ECEFED;
+  --ink-primary: #161B1A;
+  --ink-secondary: #4F5856;
+  --ink-muted: #6C7573;
+  --chrome-slate: #142326;
+  --chrome-deep: #1B3A3D;
+  --accent-action: #C2410C;
+  --accent-hover: #9A3412;
+  --accent-tint: #FFF3ED;
+  --accent-border: #F6CEBA;
   --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -11,11 +25,19 @@
     font-family: 'Plus Jakarta Sans', 'Noto Sans Gujarati', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    color: #161B1A;
+    color: var(--ink-primary);
   }
   body {
-    background-color: #F6F7F6;
-    color: #161B1A;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
   }
   button,
   a,
@@ -39,10 +61,10 @@
 }
 
 .surface-card {
-  background-color: #FFFFFF;
-  border: 1px solid #E3E6E4;
+  background-color: var(--surface-paper);
+  border: 1px solid var(--line-rule);
   border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(22, 27, 26, 0.04);
+  box-shadow: 0 1px 2px rgba(22, 27, 26, 0.03);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -101,4 +123,15 @@
 
 .barcode-laser-line {
   animation: barcode-laser-sweep 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

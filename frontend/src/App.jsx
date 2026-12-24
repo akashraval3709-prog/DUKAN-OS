@@ -447,10 +447,10 @@ function OwnerAdminApp() {
                 <button
                   key={item.id}
                   onClick={() => navigate(item.id)}
-                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition ${
+                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors relative ${
                     active
                       ? 'bg-[#C2410C] text-white font-semibold'
-                      : 'text-white/75 hover:bg-white/8 hover:text-white'
+                      : 'text-white/75 hover:bg-white/10 hover:text-white font-medium'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
@@ -522,7 +522,9 @@ function OwnerAdminApp() {
               <span className="w-2 h-2 rounded-full bg-[#22C55E] shrink-0" />
               <span className="text-white/80 truncate font-medium">{dbEngineLabel}</span>
             </div>
-            <span className="text-[10px] text-white/45 font-mono shrink-0">v2.5.1</span>
+            <span className="text-[10px] text-white/45 font-mono shrink-0">
+              v{nativeAppInfo.versionName || APP_VERSION_NAME}
+            </span>
           </div>
         </div>
       </aside>
@@ -625,11 +627,14 @@ function OwnerAdminApp() {
             <DashboardView
               data={dashboard}
               products={products}
+              analytics={analytics}
               shop={shop}
               onNavigate={navigate}
               onOpenExpenses={() => setExpensesOpen(true)}
               onOrderSynced={handleOrderSynced}
               onSaleCompleted={handleSaleCompleted}
+              onProductUpsert={upsertProduct}
+              onRefresh={refreshAll}
             />
           )}
           {tab === 'pos' && (
