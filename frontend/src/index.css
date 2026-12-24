@@ -2,22 +2,35 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @layer base {
   html {
     font-family: 'Plus Jakarta Sans', 'Noto Sans Gujarati', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    color: #161B1A;
   }
   body {
-    background-color: #F4F6F8;
-    color: #0F1F24;
+    background-color: #F6F7F6;
+    color: #161B1A;
+  }
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    transition-timing-function: var(--ease-ui);
   }
   button:focus-visible,
+  a:focus-visible,
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid rgba(233, 99, 26, 0.35);
-    outline-offset: 1px;
+    outline: 2px solid rgba(194, 65, 12, 0.45);
+    outline-offset: 2px;
   }
 }
 
@@ -26,10 +39,10 @@
 }
 
 .surface-card {
-  background-color: #ffffff;
-  border: 1px solid #E4E8EC;
-  border-radius: 0.75rem;
-  box-shadow: 0 1px 2px rgba(15, 31, 36, 0.04);
+  background-color: #FFFFFF;
+  border: 1px solid #E3E6E4;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(22, 27, 26, 0.04);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -40,7 +53,6 @@
   scrollbar-width: none;
 }
 
-/* Custom thin scrollbar for POS & tables */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -49,11 +61,11 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #C9CECC;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #9AA3A0;
 }
 
 @keyframes dukan-loading-line {
@@ -69,21 +81,21 @@
 }
 
 .dukan-loading-bar {
-  animation: dukan-loading-line 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: dukan-loading-line 1.2s var(--ease-ui) infinite;
 }
 
 @keyframes barcode-laser-sweep {
   0% {
     top: 12%;
-    opacity: 0.4;
+    opacity: 0.45;
   }
   50% {
     top: 86%;
-    opacity: 1;
+    opacity: 0.95;
   }
   100% {
     top: 12%;
-    opacity: 0.4;
+    opacity: 0.45;
   }
 }
 

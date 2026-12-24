@@ -156,40 +156,40 @@ export default function OrderTallyModal({
 
   return (
     <>
-      <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 backdrop-blur-xs p-3 sm:p-4">
-        <div className="bg-white rounded-xl max-w-lg w-full border border-[#E4E8EC] shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55  p-3 sm:p-4">
+        <div className="bg-white rounded-xl max-w-lg w-full border border-[#E3E6E4] shadow-lg max-h-[92vh] flex flex-col overflow-hidden">
           {/* Header */}
-          <div className="px-4 py-3 border-b border-[#E4E8EC] bg-[#FAFBFC] flex items-center justify-between gap-2">
+          <div className="px-4 py-3 border-b border-[#E3E6E4] bg-[#F9FAFA] flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <ClipboardCheck className="w-4 h-4 text-[#E9631A] shrink-0" />
-                <h3 className="text-sm font-bold text-[#0F1F24] truncate">
+                <ClipboardCheck className="w-4 h-4 text-[#C2410C] shrink-0" />
+                <h3 className="text-sm font-bold text-[#161B1A] truncate">
                   Tally &amp; Pack · {order.order_number}
                 </h3>
               </div>
-              <div className="text-[11px] text-[#5B6B73] flex items-center gap-2 mt-0.5 truncate">
-                <span className="font-semibold text-[#0F1F24]">{order.customer_name}</span>
+              <div className="text-[11px] text-[#4F5856] flex items-center gap-2 mt-0.5 truncate">
+                <span className="font-semibold text-[#161B1A]">{order.customer_name}</span>
                 <span className="inline-flex items-center gap-0.5">
                   <Phone className="w-3 h-3" /> {order.customer_phone}
                 </span>
               </div>
             </div>
-            <button type="button" onClick={onClose} className="p-1 text-[#5B6B73] hover:text-[#0F1F24]">
+            <button type="button" onClick={onClose} className="p-1 text-[#4F5856] hover:text-[#161B1A]">
               <X className="w-4 h-4" />
             </button>
           </div>
 
           {/* Progress Bar */}
-          <div className="px-4 py-2.5 border-b border-[#EDF0F2] bg-white space-y-1.5">
+          <div className="px-4 py-2.5 border-b border-[#ECEFED] bg-white space-y-1.5">
             <div className="flex items-center justify-between text-[11px]">
-              <span className="font-semibold text-[#0F1F24]">
+              <span className="font-semibold text-[#161B1A]">
                 {packedCount} / {rows.length} items packed &amp; tallied
               </span>
               {!allPacked ? (
                 <button
                   type="button"
                   onClick={packAll}
-                  className="font-semibold text-[#315762] hover:text-[#E9631A] underline"
+                  className="font-semibold text-[#1B3A3D] hover:text-[#C2410C] underline"
                 >
                   Mark All Packed
                 </button>
@@ -199,12 +199,12 @@ export default function OrderTallyModal({
                 </span>
               )}
             </div>
-            <div className="h-1.5 w-full rounded-full bg-[#E8ECEF] overflow-hidden">
+            <div className="h-1.5 w-full rounded-full bg-[#ECEFED] overflow-hidden">
               <div
-                className="h-full rounded-full transition-all duration-200"
+                className="h-full rounded-full transition-colors duration-200"
                 style={{
                   width: `${progressPct}%`,
-                  backgroundColor: allPacked ? '#15803D' : '#E9631A',
+                  backgroundColor: allPacked ? '#15803D' : '#C2410C',
                 }}
               />
             </div>
@@ -222,7 +222,7 @@ export default function OrderTallyModal({
               <div
                 key={`${r.product_id}-${idx}`}
                 className={`rounded-xl border p-3 space-y-2 transition ${
-                  r.packed ? 'bg-[#F0FDF4]/65 border-[#86EFAC]' : 'bg-white border-[#E4E8EC]'
+                  r.packed ? 'bg-[#F0FDF4]/65 border-[#86EFAC]' : 'bg-white border-[#E3E6E4]'
                 }`}
               >
                 <div className="flex items-start gap-2.5">
@@ -232,7 +232,7 @@ export default function OrderTallyModal({
                     className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${
                       r.packed
                         ? 'bg-[#15803D] border-[#15803D] text-white'
-                        : 'bg-white border-[#CBD5E1] hover:border-[#315762]'
+                        : 'bg-white border-[#CFD6D3] hover:border-[#1B3A3D]'
                     }`}
                   >
                     {r.packed && <Check className="w-3.5 h-3.5 stroke-[3]" />}
@@ -244,14 +244,14 @@ export default function OrderTallyModal({
                       className="flex items-start justify-between gap-2 cursor-pointer"
                     >
                       <div className="min-w-0">
-                        <div className={`font-semibold ${r.packed ? 'text-[#166534]' : 'text-[#0F1F24]'}`}>
-                          {r.product?.emoji || '🛒'} {r.name_gu}
+                        <div className={`font-semibold ${r.packed ? 'text-[#166534]' : 'text-[#161B1A]'}`}>
+                          {r.name_gu}
                         </div>
-                        <div className="text-[11px] text-[#5B6B73]">
+                        <div className="text-[11px] text-[#4F5856]">
                           {r.name_en} · {formatINR(getRowRate(r))}/{r.base_unit}
                         </div>
                       </div>
-                      <div className="text-right shrink-0 font-bold tabular-nums text-[#0F1F24]">
+                      <div className="text-right shrink-0 font-bold tabular-nums text-[#161B1A]">
                         {formatINR(getRowTotal(r))}
                       </div>
                     </div>
@@ -259,25 +259,25 @@ export default function OrderTallyModal({
                     {/* Quantity confirm row */}
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                       <div className="inline-flex items-center gap-1.5">
-                        <span className="text-[10px] font-semibold text-[#5B6B73]">Qty:</span>
+                        <span className="text-[10px] font-semibold text-[#4F5856]">Qty:</span>
                         <input
                           type="number"
                           min="0.01"
                           step="any"
                           value={r.qty_input}
                           onChange={(e) => updateRowQty(idx, e.target.value)}
-                          className="w-16 text-center rounded border border-[#E4E8EC] bg-white py-0.5 text-xs font-semibold tabular-nums"
+                          className="w-16 text-center rounded border border-[#E3E6E4] bg-white py-0.5 text-xs font-semibold tabular-nums"
                         />
-                        <span className="text-[10px] font-semibold uppercase text-[#5B6B73]">{r.unit_input}</span>
+                        <span className="text-[10px] font-semibold uppercase text-[#4F5856]">{r.unit_input}</span>
                       </div>
-                      <span className="text-[10px] font-medium text-[#5B6B73]">
+                      <span className="text-[10px] font-medium text-[#4F5856]">
                         {r.packed ? 'Packed ✓' : 'Tap checkbox once packed'}
                       </span>
                     </div>
 
                     {/* Batch MRP Selector when multiple selling prices exist */}
                     {r.needsChoice && (
-                      <div className="mt-2 p-2 rounded-lg bg-[#FFF8F4] border border-[#FED7AA] space-y-1.5">
+                      <div className="mt-2 p-2 rounded-lg bg-[#FFF3ED] border border-[#F6CEBA] space-y-1.5">
                         <div className="text-[10px] font-bold text-[#9A3412] flex items-center gap-1">
                           <Layers className="w-3 h-3" /> Confirm packet MRP batch:
                         </div>
@@ -291,8 +291,8 @@ export default function OrderTallyModal({
                                 onClick={() => selectBatch(idx, b.id)}
                                 className={`px-2 py-1 rounded-md border text-[10px] font-bold tabular-nums transition ${
                                   selected
-                                    ? 'bg-[#E9631A] border-[#E9631A] text-white'
-                                    : 'bg-white border-[#FDBA74] text-[#9A3412] hover:bg-[#FDF0E8]'
+                                    ? 'bg-[#C2410C] border-[#C2410C] text-white'
+                                    : 'bg-white border-[#F6CEBA] text-[#9A3412] hover:bg-[#FFF3ED]'
                                 }`}
                               >
                                 {b.batch_label}: {formatINR(b.selling_price)} ({formatStock(b.stock_qty, r.base_unit)})
@@ -309,14 +309,14 @@ export default function OrderTallyModal({
           </div>
 
           {/* Sticky Footer */}
-          <div className="p-4 border-t border-[#E4E8EC] bg-[#FAFBFC] space-y-2.5">
+          <div className="p-4 border-t border-[#E3E6E4] bg-[#F9FAFA] space-y-2.5">
             {order.customer_phone && order.status !== 'completed' && order.status !== 'cancelled' && (
-              <label className="flex items-start gap-2 p-2.5 rounded-lg bg-[#FFF8F4] border border-[#FED7AA] text-[11px] text-[#9A3412] cursor-pointer select-none">
+              <label className="flex items-start gap-2 p-2.5 rounded-lg bg-[#FFF3ED] border border-[#F6CEBA] text-[11px] text-[#9A3412] cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={identityConfirmed}
                   onChange={(e) => setIdentityConfirmed(e.target.checked)}
-                  className="mt-0.5 rounded border-[#D97706] text-[#E9631A] focus:ring-[#E9631A]"
+                  className="mt-0.5 rounded border-[#A16207] text-[#C2410C] focus:ring-[#C2410C]"
                 />
                 <span>
                   {isGu
@@ -327,8 +327,8 @@ export default function OrderTallyModal({
             )}
 
             <div className="flex items-baseline justify-between">
-              <span className="text-xs font-medium text-[#5B6B73]">Verified Bill Total</span>
-              <span className="text-xl font-extrabold text-[#0F1F24] tabular-nums">{formatINR(verifiedTotal)}</span>
+              <span className="text-xs font-medium text-[#4F5856]">Verified Bill Total</span>
+              <span className="text-xl font-semibold text-[#161B1A] tabular-nums">{formatINR(verifiedTotal)}</span>
             </div>
 
             <div className="flex items-center gap-2">
@@ -337,7 +337,7 @@ export default function OrderTallyModal({
                   type="button"
                   disabled={busy}
                   onClick={handleMarkReady}
-                  className="px-3.5 py-2.5 rounded-lg bg-white border border-[#DCE2E7] hover:border-[#315762] text-xs font-semibold text-[#0F1F24] inline-flex items-center gap-1.5 shrink-0"
+                  className="px-3.5 py-2.5 rounded-lg bg-white border border-[#D8DDDA] hover:border-[#1B3A3D] text-xs font-semibold text-[#161B1A] inline-flex items-center gap-1.5 shrink-0"
                 >
                   <PackageCheck className="w-4 h-4 text-[#15803D]" />
                   <span>Mark Ready</span>
@@ -356,7 +356,7 @@ export default function OrderTallyModal({
                   setError('');
                   setPayOpen(true);
                 }}
-                className="flex-1 py-2.5 rounded-lg bg-[#E9631A] hover:bg-[#D35412] disabled:bg-[#E4E8EC] disabled:text-[#5B6B73] text-white text-xs sm:text-sm font-bold transition"
+                className="flex-1 py-2.5 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] disabled:bg-[#E3E6E4] disabled:text-[#4F5856] text-white text-xs sm:text-sm font-bold transition"
               >
                 {!allPacked
                   ? `Tally ${rows.length - packedCount} more item${rows.length - packedCount > 1 ? 's' : ''}`

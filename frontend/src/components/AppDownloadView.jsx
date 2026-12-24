@@ -8,7 +8,6 @@ import {
   ShieldCheck,
   ShoppingBag,
   Smartphone,
-  Sparkles,
   Wallet,
 } from 'lucide-react';
 
@@ -19,41 +18,22 @@ export default function AppDownloadView({ appVersion }) {
 
   return (
     <div className="space-y-6">
-      {/* Hero Banner */}
-      <div className="bg-[#315762] text-white rounded-3xl p-6 sm:p-8 shadow-lg overflow-hidden relative">
+      <div className="bg-[#1B3A3D] text-white rounded-xl p-6 sm:p-8 border border-[#142326]">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="flex items-start gap-4">
-            {/* Premium SVG App Icon Preview */}
-            <div className="w-20 h-20 rounded-3xl bg-[#24424B] border-2 border-white/15 flex items-center justify-center shrink-0 shadow-xl">
-              <svg viewBox="0 0 108 108" className="w-16 h-16">
-                <defs>
-                  <linearGradient id="dukanGrad" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#F97316" />
-                    <stop offset="100%" stopColor="#E9631A" />
-                  </linearGradient>
-                </defs>
-                <rect x="14" y="14" width="80" height="80" rx="22" fill="url(#dukanGrad)" />
-                <path
-                  d="M28 32h52l-4 10H32l-4-10z"
-                  fill="#FDBA74"
-                  opacity="0.9"
-                />
-                <path
-                  d="M37 46h15c11 0 19 6.8 19 17s-8 17-19 17H37V46zm8.5 7.2v19.6h6.2c6.4 0 10.6-3.8 10.6-9.8s-4.2-9.8-10.6-9.8h-6.2z"
-                  fill="#FFFFFF"
-                />
-              </svg>
+            <div className="w-16 h-16 rounded-xl bg-[#C2410C] flex items-center justify-center shrink-0">
+              <span className="text-2xl font-semibold text-white">D</span>
             </div>
 
             <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E9631A] text-white text-[11px] font-bold">
-                <Sparkles className="w-3 h-3" /> Official Android App · v{versionName} (Build #{versionCode})
+              <div className="text-xs text-white/75 font-medium tabular-nums">
+                Android App · v{versionName} (Build #{versionCode})
               </div>
-              <h1 className="text-2xl font-extrabold tracking-tight">
-                DukaanOS Mobile App <span className="text-base font-medium text-white/80">· ફોન એપ ડાઉનલોડ</span>
+              <h1 className="text-2xl font-semibold tracking-tight">
+                DukaanOS Mobile App
               </h1>
               <p className="text-xs text-white/80 max-w-xl leading-relaxed">
-                દુકાનના Android Phone માં install કરો — Web અને App બંને એક જ Live Database સાથે auto-sync ચાલશે!
+                દુકાનના Android Phone માં install કરો — Web અને App બંને એક જ Live Database સાથે auto-sync ચાલશે.
               </p>
             </div>
           </div>
@@ -62,132 +42,130 @@ export default function AppDownloadView({ appVersion }) {
             <a
               href={apkUrl}
               download={`DukaanOS-v${versionName}.apk`}
-              className="px-6 py-3.5 rounded-2xl bg-[#E9631A] hover:bg-[#D35412] text-white text-sm font-extrabold shadow-lg inline-flex items-center justify-center gap-2.5 transition"
+              className="px-6 py-3 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors"
             >
-              <Download className="w-5 h-5" />
+              <Download className="w-4 h-4 stroke-[1.75]" />
               <span>Download DukaanOS.apk</span>
             </a>
-            <div className="text-[11px] text-center text-white/75">
-              Android 8.0+ · ~9.0 MB · Direct Safe APK
+            <div className="text-[11px] text-center text-white/70 tabular-nums">
+              Android 8.0+ · Direct Safe APK
             </div>
           </div>
         </div>
       </div>
 
-      {/* Installation & Auto-Update Guide */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-6 bg-white rounded-2xl border border-[#E2E6E8] p-5 space-y-4">
+        <div className="lg:col-span-6 surface-card p-5 space-y-4">
           <div className="flex items-center gap-2">
-            <Smartphone className="w-5 h-5 text-[#E9631A]" />
-            <h2 className="text-sm font-extrabold text-[#1B3138]">
-              કેવી રીતે Install કરવું? (3 સરળ Steps)
+            <Smartphone className="w-4 h-4 text-[#4F5856] stroke-[1.5]" />
+            <h2 className="text-sm font-semibold text-[#161B1A]">
+              કેવી રીતે Install કરવું (3 Steps)
             </h2>
           </div>
 
           <div className="space-y-3 text-xs">
-            <div className="p-3 rounded-xl bg-[#EFEFEF]/65 border border-[#E2E6E8] flex items-start gap-3">
-              <span className="w-6 h-6 rounded-full bg-[#315762] text-white font-bold flex items-center justify-center shrink-0">
+            <div className="p-3 rounded-lg bg-[#F6F7F6] border border-[#E3E6E4] flex items-start gap-3">
+              <span className="w-6 h-6 rounded-md bg-[#1B3A3D] text-white font-medium text-[11px] flex items-center justify-center shrink-0 tabular-nums">
                 1
               </span>
               <div>
-                <div className="font-bold text-[#1B3138]">APK Download કરો</div>
-                <p className="text-[#647880] mt-0.5">
-                  ઉપરના <strong>Download DukaanOS.apk</strong> બટન પર click કરો અને download પૂરું થાય એટલે <strong>Open</strong> દબાવો.
+                <div className="font-medium text-[#161B1A]">APK Download કરો</div>
+                <p className="text-[#4F5856] mt-0.5 leading-relaxed">
+                  ઉપરના Download DukaanOS.apk બટન પર click કરો અને download પૂરું થાય એટલે Open દબાવો.
                 </p>
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-[#EFEFEF]/65 border border-[#E2E6E8] flex items-start gap-3">
-              <span className="w-6 h-6 rounded-full bg-[#315762] text-white font-bold flex items-center justify-center shrink-0">
+            <div className="p-3 rounded-lg bg-[#F6F7F6] border border-[#E3E6E4] flex items-start gap-3">
+              <span className="w-6 h-6 rounded-md bg-[#1B3A3D] text-white font-medium text-[11px] flex items-center justify-center shrink-0 tabular-nums">
                 2
               </span>
               <div>
-                <div className="font-bold text-[#1B3138]">Unknown Source Permission (ફક્ત પહેલી વાર)</div>
-                <p className="text-[#647880] mt-0.5">
-                  જો phone પૂછે તો <strong>Settings → Allow from this source</strong> ON કરો (Chrome / Files માટે), અને પાછા આવી <strong>Install</strong> દબાવો.
+                <div className="font-medium text-[#161B1A]">Unknown Source Permission (ફક્ત પહેલી વાર)</div>
+                <p className="text-[#4F5856] mt-0.5 leading-relaxed">
+                  જો phone પૂછે તો Settings → Allow from this source ON કરો, અને પાછા આવી Install દબાવો.
                 </p>
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-[#ECFDF5] border border-[#15803D]/25 flex items-start gap-3">
-              <span className="w-6 h-6 rounded-full bg-[#15803D] text-white font-bold flex items-center justify-center shrink-0">
+            <div className="p-3 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] flex items-start gap-3">
+              <span className="w-6 h-6 rounded-md bg-[#15803D] text-white font-medium text-[11px] flex items-center justify-center shrink-0 tabular-nums">
                 3
               </span>
               <div>
-                <div className="font-bold text-[#15803D]">નવા Update વખતે જૂની App Delete નહીં કરવી પડે!</div>
-                <p className="text-[#1B3138] mt-0.5">
-                  જ્યારે નવું update આવે ત્યારે જૂની App માં auto-popup આવશે — સીધું <strong>Update</strong> પર click કરતાં જ જૂની App ઉપર જ નવું version install થઈ જશે!
+                <div className="font-medium text-[#15803D]">નવા Update વખતે જૂની App Delete નહીં કરવી પડે</div>
+                <p className="text-[#161B1A] mt-0.5 leading-relaxed">
+                  જ્યારે નવું update આવે ત્યારે App માં popup આવશે — Update પર click કરતાં જ નવું version install થઈ જશે.
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-[#FDF0E8] border border-[#E9631A]/25 text-xs flex items-center justify-between">
-            <span className="font-semibold text-[#1B3138] flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-[#E9631A]" /> Forced Update Gate
+          <div className="p-3 rounded-lg bg-[#F6F7F6] border border-[#E3E6E4] text-xs flex items-center justify-between">
+            <span className="font-medium text-[#161B1A] flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-[#4F5856] stroke-[1.5]" /> Forced Update Gate
             </span>
-            <span className="font-bold text-[#E9631A]">
+            <span className="font-medium text-[#C2410C] tabular-nums">
               Active (Min Build #{appVersion?.min_supported_version_code || 2})
             </span>
           </div>
         </div>
 
-        {/* How to Use Complete Guide */}
-        <div className="lg:col-span-6 bg-white rounded-2xl border border-[#E2E6E8] p-5 space-y-4">
+        <div className="lg:col-span-6 surface-card p-5 space-y-4">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-5 h-5 text-[#15803D]" />
-            <h2 className="text-sm font-extrabold text-[#1B3138]">
-              App કેવી રીતે વાપરવી? (Full Usage Guide)
+            <CheckCircle2 className="w-4 h-4 text-[#4F5856] stroke-[1.5]" />
+            <h2 className="text-sm font-semibold text-[#161B1A]">
+              App કેવી રીતે વાપરવી (Usage Guide)
             </h2>
           </div>
 
           <div className="space-y-2.5 text-xs">
-            <div className="p-3 rounded-xl bg-[#EFEFEF]/55 flex items-start gap-2.5">
-              <ShoppingBag className="w-4 h-4 text-[#E9631A] shrink-0 mt-0.5" />
+            <div className="p-3 rounded-lg bg-[#F6F7F6] border border-[#ECEFED] flex items-start gap-3">
+              <ShoppingBag className="w-4 h-4 text-[#4F5856] stroke-[1.5] shrink-0 mt-0.5" />
               <div>
-                <div className="font-bold text-[#1B3138]">1. Fast POS + Cash Note Counter</div>
-                <p className="text-[#647880]">
-                  Item પર tap કરો એટલે card orange થઈ count (`✓ 2 KG`) બતાવશે. <strong>Cash</strong> માં ₹500/₹200/₹100 નોટ tap કરતાં જ પાછા આપવાના રૂપિયા ગણાઈ જશે.
+                <div className="font-medium text-[#161B1A]">Fast POS & Cash Note Counter</div>
+                <p className="text-[#4F5856] mt-0.5 leading-relaxed">
+                  Item પર tap કરો એટલે count દેખાશે. Cash માં ₹500/₹200/₹100 નોટ tap કરતાં જ return change ગણાઈ જશે.
                 </p>
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-[#EFEFEF]/55 flex items-start gap-2.5">
-              <Mic className="w-4 h-4 text-[#E9631A] shrink-0 mt-0.5" />
+            <div className="p-3 rounded-lg bg-[#F6F7F6] border border-[#ECEFED] flex items-start gap-3">
+              <Mic className="w-4 h-4 text-[#4F5856] stroke-[1.5] shrink-0 mt-0.5" />
               <div>
-                <div className="font-bold text-[#1B3138]">2. Voice Bill (એકસાથે 4–5 વસ્તુઓ બોલો)</div>
-                <p className="text-[#647880]">
-                  POS માં <strong>Voice Bill</strong> દબાવી એક જ વારમાં બોલો: <em>"2 kilo chokha 500 gram khand 1 litre tel 250 gram kaju"</em> — બધી વસ્તુ એકસાથે bill માં add થઈ જશે!
+                <div className="font-medium text-[#161B1A]">Voice Bill</div>
+                <p className="text-[#4F5856] mt-0.5 leading-relaxed">
+                  POS માં Voice Bill દબાવી એક સાથે 4–5 વસ્તુઓ બોલો — બધી વસ્તુ એકસાથે bill માં add થઈ જશે.
                 </p>
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-[#EFEFEF]/55 flex items-start gap-2.5">
-              <Wallet className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
+            <div className="p-3 rounded-lg bg-[#F6F7F6] border border-[#ECEFED] flex items-start gap-3">
+              <Wallet className="w-4 h-4 text-[#4F5856] stroke-[1.5] shrink-0 mt-0.5" />
               <div>
-                <div className="font-bold text-[#1B3138]">3. Udhar Khata & WhatsApp Bill</div>
-                <p className="text-[#647880]">
-                  બિલ બને એટલે PNG Bill Image + WhatsApp Text share કરો, અને Udhar List માંથી નમ્ર ગુજરાતી reminder મોકલો.
+                <div className="font-medium text-[#161B1A]">Udhar Khata & WhatsApp Bill</div>
+                <p className="text-[#4F5856] mt-0.5 leading-relaxed">
+                  બિલ બને એટલે PNG Bill Image અને text share કરો, અને Udhar List માંથી Gujarati reminder મોકલો.
                 </p>
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-[#EFEFEF]/55 flex items-start gap-2.5">
-              <Package className="w-4 h-4 text-[#315762] shrink-0 mt-0.5" />
+            <div className="p-3 rounded-lg bg-[#F6F7F6] border border-[#ECEFED] flex items-start gap-3">
+              <Package className="w-4 h-4 text-[#4F5856] stroke-[1.5] shrink-0 mt-0.5" />
               <div>
-                <div className="font-bold text-[#1B3138]">4. Auto Stock & Live Web+App Sync</div>
-                <p className="text-[#647880]">
-                  નવો stock આવે ત્યારે <code>+ Stock In</code> કરો. Phone App માં બનાવેલું બિલ તે જ સેકન્ડે Web Dashboard પર પણ update થઈ જશે!
+                <div className="font-medium text-[#161B1A]">Auto Stock & Live Sync</div>
+                <p className="text-[#4F5856] mt-0.5 leading-relaxed">
+                  નવો stock આવે ત્યારે Stock In કરો. Phone App માં બનાવેલું બિલ તે જ સમયે Web પર પણ update થશે.
                 </p>
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-[#EFEFEF]/55 flex items-start gap-2.5">
-              <RefreshCw className="w-4 h-4 text-[#15803D] shrink-0 mt-0.5" />
+            <div className="p-3 rounded-lg bg-[#F6F7F6] border border-[#ECEFED] flex items-start gap-3">
+              <RefreshCw className="w-4 h-4 text-[#4F5856] stroke-[1.5] shrink-0 mt-0.5" />
               <div>
-                <div className="font-bold text-[#1B3138]">5. Refresh Safe</div>
-                <p className="text-[#647880]">
-                  બિલ બનાવતી વખતે page refresh થઈ જાય તો પણ પસંદ કરેલી બધી items અને page જેમનું તેમ સચવાયેલું રહેશે.
+                <div className="font-medium text-[#161B1A]">Refresh Safe</div>
+                <p className="text-[#4F5856] mt-0.5 leading-relaxed">
+                  બિલ બનાવતી વખતે page refresh થઈ જાય તો પણ પસંદ કરેલી items અને draft bill સચવાઈ રહેશે.
                 </p>
               </div>
             </div>

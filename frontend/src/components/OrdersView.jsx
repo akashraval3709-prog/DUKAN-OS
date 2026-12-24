@@ -27,12 +27,12 @@ import QrCustomerConfirmModal from './QrCustomerConfirmModal';
 const BarcodeCameraScanner = lazy(() => import('./BarcodeCameraScanner'));
 
 const STATUS_BADGE = {
-  new: 'bg-[#FDF0E8] text-[#E9631A] border-[#E9631A]/30',
-  accepted: 'bg-[#315762]/10 text-[#315762] border-[#315762]/20',
-  packing: 'bg-[#FFFBEB] text-[#D97706] border-[#D97706]/30',
+  new: 'bg-[#FFF3ED] text-[#C2410C] border-[#C2410C]/30',
+  accepted: 'bg-[#1B3A3D]/10 text-[#1B3A3D] border-[#1B3A3D]/20',
+  packing: 'bg-[#FEFCE8] text-[#A16207] border-[#A16207]/30',
   ready: 'bg-[#ECFDF5] text-[#15803D] border-[#15803D]/30',
-  completed: 'bg-[#EFEFEF] text-[#647880] border-[#E2E6E8]',
-  cancelled: 'bg-[#FEF2F2] text-[#DC2626] border-[#DC2626]/25',
+  completed: 'bg-[#F1F3F2] text-[#4F5856] border-[#E3E6E4]',
+  cancelled: 'bg-[#FEF2F2] text-[#B91C1C] border-[#B91C1C]/25',
 };
 
 export default function OrdersView({
@@ -68,7 +68,7 @@ export default function OrdersView({
 
   useEffect(() => {
     if (!shareOpen) return;
-    QRCode.toDataURL(storefrontUrl, { width: 260, margin: 2, color: { dark: '#0F1F24', light: '#FFFFFF' } })
+    QRCode.toDataURL(storefrontUrl, { width: 260, margin: 2, color: { dark: '#161B1A', light: '#FFFFFF' } })
       .then(setStoreQrUrl)
       .catch(() => {});
   }, [shareOpen, storefrontUrl]);
@@ -183,10 +183,10 @@ export default function OrdersView({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold text-[#1B3138]">
+          <h1 className="text-xl font-semibold text-[#161B1A]">
             {t('ordersTitle')}
           </h1>
-          <p className="text-xs text-[#647880]">
+          <p className="text-xs text-[#4F5856]">
             {t('ordersSub')}
           </p>
         </div>
@@ -200,7 +200,7 @@ export default function OrdersView({
               setQrScanOpen(true);
               setQrCamActive(true);
             }}
-            className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2.5 sm:py-2 rounded-lg bg-[#E9631A] hover:bg-[#D35412] text-white text-[11px] sm:text-xs font-semibold transition"
+            className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2.5 sm:py-2 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white text-[11px] sm:text-xs font-semibold transition"
           >
             <ScanBarcode className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span>{t('scanQr')}</span>
@@ -208,53 +208,53 @@ export default function OrdersView({
           <button
             type="button"
             onClick={() => setShareOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2.5 sm:py-2 rounded-lg bg-white border border-[#DCE2E7] hover:border-[#315762] text-[#0F1F24] text-[11px] sm:text-xs font-semibold transition"
+            className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2.5 sm:py-2 rounded-lg bg-white border border-[#D8DDDA] hover:border-[#1B3A3D] text-[#161B1A] text-[11px] sm:text-xs font-semibold transition"
           >
-            <QrCode className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#315762] shrink-0" />
+            <QrCode className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#1B3A3D] shrink-0" />
             <span>{t('storeQr')}</span>
           </button>
           <button
             onClick={onOpenCustomerDemo}
-            className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2.5 sm:py-2 rounded-lg bg-[#1E3940] hover:bg-[#162C31] text-white text-[11px] sm:text-xs font-semibold transition"
+            className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2.5 sm:py-2 rounded-lg bg-[#142326] hover:bg-[#142326] text-white text-[11px] sm:text-xs font-semibold transition"
           >
-            <Smartphone className="w-3.5 h-3.5 text-[#FDBA74] shrink-0" />
+            <Smartphone className="w-3.5 h-3.5 text-[#F6CEBA] shrink-0" />
             <span>{t('preview')}</span>
           </button>
         </div>
       </div>
 
       {error && !completingOrder && (
-        <div className="bg-[#FEF2F2] border border-[#DC2626]/30 text-[#DC2626] text-xs font-semibold px-4 py-2.5 rounded-xl">
+        <div className="bg-[#FEF2F2] border border-[#B91C1C]/30 text-[#B91C1C] text-xs font-semibold px-4 py-2.5 rounded-xl">
           {error}
         </div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {orders.length === 0 ? (
-          <div className="lg:col-span-2 bg-white rounded-2xl border border-[#E2E6E8] p-8 text-center text-xs text-[#647880]">
+          <div className="lg:col-span-2 bg-white rounded-2xl border border-[#E3E6E4] p-8 text-center text-xs text-[#4F5856]">
             No home orders yet. Click <strong>"Place Test Customer Order"</strong> above to place a live customer order!
           </div>
         ) : null}
         {orders.map((ord) => (
-          <div key={ord.id} className="bg-white rounded-2xl border border-[#E2E6E8] p-4 shadow-2xs space-y-3">
+          <div key={ord.id} className="bg-white rounded-2xl border border-[#E3E6E4] p-4 shadow-2xs space-y-3">
             {/* Customer Photo + Identity Header */}
             <div className="flex items-start justify-between gap-2.5 sm:gap-3">
               <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                 <img
                   src={ord.customer_photo}
                   alt={ord.customer_name}
-                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover ring-2 ring-[#E9631A]/40 bg-[#EFEFEF] shrink-0"
+                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover ring-2 ring-[#C2410C]/40 bg-[#F1F3F2] shrink-0"
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span className="text-sm font-extrabold text-[#1B3138] truncate">{ord.customer_name}</span>
-                    <span className="text-[11px] font-mono text-[#647880] shrink-0">{ord.order_number}</span>
+                    <span className="text-sm font-semibold text-[#161B1A] truncate">{ord.customer_name}</span>
+                    <span className="text-[11px] font-mono text-[#4F5856] shrink-0">{ord.order_number}</span>
                   </div>
-                  <div className="text-xs text-[#647880] flex items-center gap-1 mt-0.5">
+                  <div className="text-xs text-[#4F5856] flex items-center gap-1 mt-0.5">
                     <Phone className="w-3 h-3 shrink-0" /> {ord.customer_phone}
                   </div>
                   {ord.pickup_note && (
-                    <div className="text-[11px] text-[#315762] font-medium mt-1 bg-[#EFEFEF] inline-block px-2 py-0.5 rounded-md max-w-full truncate">
+                    <div className="text-[11px] text-[#1B3A3D] font-medium mt-1 bg-[#F1F3F2] inline-block px-2 py-0.5 rounded-md max-w-full truncate">
                       📝 {ord.pickup_note}
                     </div>
                   )}
@@ -263,27 +263,27 @@ export default function OrdersView({
 
               <div className="text-right shrink-0">
                 <span
-                  className={`inline-block text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full border ${
+                  className={`inline-block text-[10px] font-semibold uppercase px-2.5 py-1 rounded-full border ${
                     STATUS_BADGE[ord.status] || STATUS_BADGE.new
                   }`}
                 >
                   {ord.status}
                 </span>
-                <div className="text-base font-extrabold text-[#1B3138] tabular-nums mt-1.5">
+                <div className="text-base font-semibold text-[#161B1A] tabular-nums mt-1.5">
                   {formatINR(ord.total_amount)}
                 </div>
               </div>
             </div>
 
             {/* Ordered Items */}
-            <div className="bg-[#EFEFEF]/60 rounded-xl p-3 space-y-1.5 text-xs">
+            <div className="bg-[#F1F3F2]/60 rounded-xl p-3 space-y-1.5 text-xs">
               {(ord.items || []).map((it, idx) => (
                 <div key={idx} className="flex items-center justify-between">
                   <span>
-                    <strong className="text-[#1B3138]">{it.name_gu}</strong>{' '}
-                    <span className="text-[#647880]">({it.name_en})</span>
+                    <strong className="text-[#161B1A]">{it.name_gu}</strong>{' '}
+                    <span className="text-[#4F5856]">({it.name_en})</span>
                   </span>
-                  <span className="font-bold text-[#315762] tabular-nums">
+                  <span className="font-bold text-[#1B3A3D] tabular-nums">
                     {it.qty_input} {String(it.unit_input).toUpperCase()} · {formatINR(it.line_total)}
                   </span>
                 </div>
@@ -292,7 +292,7 @@ export default function OrdersView({
 
             {/* Workflow Action Buttons */}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <span className="text-[11px] text-[#647880]">
+              <span className="text-[11px] text-[#4F5856]">
                 {ord.stock_deducted ? '✅ Stock deducted from inventory' : '⏳ Stock not deducted yet'}
               </span>
 
@@ -301,9 +301,9 @@ export default function OrdersView({
                   <button
                     type="button"
                     onClick={() => setTallyOrder(ord)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#1E3940] hover:bg-[#162C31] text-white text-xs font-semibold transition"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#142326] hover:bg-[#142326] text-white text-xs font-semibold transition"
                   >
-                    <ClipboardCheck className="w-3.5 h-3.5 text-[#FDBA74]" /> {t('tallyAndBill')}
+                    <ClipboardCheck className="w-3.5 h-3.5 text-[#F6CEBA]" /> {t('tallyAndBill')}
                   </button>
                 )}
 
@@ -311,13 +311,13 @@ export default function OrdersView({
                   <>
                     <button
                       onClick={() => handleStatusChange(ord, 'cancelled')}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#FEF2F2] text-[#DC2626] text-xs font-bold active:scale-95 transition"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#FEF2F2] text-[#B91C1C] text-xs font-bold active:scale-95 transition"
                     >
                       <XCircle className="w-3.5 h-3.5" /> Cancel
                     </button>
                     <button
                       onClick={() => handleStatusChange(ord, 'packing')}
-                      className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#E9631A] hover:bg-[#D35412] text-white text-xs font-bold active:scale-95 transition"
+                      className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-bold active:scale-95 transition"
                     >
                       <Package className="w-3.5 h-3.5" /> Accept & Pack
                     </button>
@@ -339,7 +339,7 @@ export default function OrdersView({
                       setError('');
                       setCompletingOrder(ord);
                     }}
-                    className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#315762] hover:bg-[#24424B] text-white text-xs font-bold active:scale-95 transition"
+                    className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#1B3A3D] hover:bg-[#1B3A3D] text-white text-xs font-bold active:scale-95 transition"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" /> Collect Payment & Complete
                   </button>
@@ -348,7 +348,7 @@ export default function OrdersView({
                 {(ord.status === 'ready' || ord.status === 'completed') && onOpenOrderBill && (
                   <button
                     onClick={() => onOpenOrderBill(ord)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#FDF0E8] text-[#E9631A] border border-[#E9631A]/30 text-xs font-bold"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#FFF3ED] text-[#C2410C] border border-[#C2410C]/30 text-xs font-bold"
                   >
                     <ImageIcon className="w-3.5 h-3.5" /> Bill Image
                   </button>
@@ -371,12 +371,12 @@ export default function OrdersView({
 
       {/* Scan Customer Pickup QR Modal */}
       {qrScanOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-xl max-w-md w-full border border-[#E4E8EC] shadow-2xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#E4E8EC] bg-[#FAFBFC] flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55  p-4">
+          <div className="bg-white rounded-xl max-w-md w-full border border-[#E3E6E4] shadow-lg overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#E3E6E4] bg-[#F9FAFA] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <ScanBarcode className="w-4 h-4 text-[#E9631A]" />
-                <h3 className="text-sm font-bold text-[#0F1F24]">Scan Customer Pickup QR</h3>
+                <ScanBarcode className="w-4 h-4 text-[#C2410C]" />
+                <h3 className="text-sm font-bold text-[#161B1A]">Scan Customer Pickup QR</h3>
               </div>
               <button
                 type="button"
@@ -385,11 +385,11 @@ export default function OrdersView({
                   setQrScanOpen(false);
                 }}
               >
-                <X className="w-4 h-4 text-[#5B6B73]" />
+                <X className="w-4 h-4 text-[#4F5856]" />
               </button>
             </div>
             <div className="p-4 space-y-3 text-xs">
-              <Suspense fallback={<div className="py-8 text-center text-[#5B6B73]">Loading scanner...</div>}>
+              <Suspense fallback={<div className="py-8 text-center text-[#4F5856]">Loading scanner...</div>}>
                 <BarcodeCameraScanner
                   active={qrCamActive}
                   compact={true}
@@ -411,12 +411,12 @@ export default function OrdersView({
                   value={qrInput}
                   onChange={(e) => setQrInput(e.target.value)}
                   placeholder="Or type Order No (e.g. ORD-501)"
-                  className="flex-1 rounded-lg border border-[#E4E8EC] px-3 py-2 font-mono font-semibold"
+                  className="flex-1 rounded-lg border border-[#E3E6E4] px-3 py-2 font-mono font-semibold"
                 />
                 <button
                   type="submit"
                   disabled={qrBusy || !qrInput.trim()}
-                  className="px-4 py-2 rounded-lg bg-[#1E3940] text-white font-semibold disabled:opacity-50"
+                  className="px-4 py-2 rounded-lg bg-[#142326] text-white font-semibold disabled:opacity-50"
                 >
                   {qrBusy ? 'Finding...' : 'Open'}
                 </button>
@@ -428,29 +428,29 @@ export default function OrdersView({
 
       {/* Share Customer Storefront Link & Counter QR Poster Modal */}
       {shareOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-xl max-w-sm w-full border border-[#E4E8EC] shadow-2xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#E4E8EC] bg-[#FAFBFC] flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55  p-4">
+          <div className="bg-white rounded-xl max-w-sm w-full border border-[#E3E6E4] shadow-lg overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#E3E6E4] bg-[#F9FAFA] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <QrCode className="w-4 h-4 text-[#315762]" />
-                <h3 className="text-sm font-bold text-[#0F1F24]">Customer Order Link &amp; QR</h3>
+                <QrCode className="w-4 h-4 text-[#1B3A3D]" />
+                <h3 className="text-sm font-bold text-[#161B1A]">Customer Order Link &amp; QR</h3>
               </div>
               <button type="button" onClick={() => setShareOpen(false)}>
-                <X className="w-4 h-4 text-[#5B6B73]" />
+                <X className="w-4 h-4 text-[#4F5856]" />
               </button>
             </div>
             <div className="p-5 space-y-3 text-center text-xs">
-              <p className="text-[#5B6B73]">
+              <p className="text-[#4F5856]">
                 Customers scan this QR or open the link below to select products &amp; generate their Pickup QR.
               </p>
-              <div className="inline-block p-3 bg-white border border-[#DCE2E7] rounded-xl shadow-xs">
+              <div className="inline-block p-3 bg-white border border-[#D8DDDA] rounded-xl shadow-xs">
                 {storeQrUrl ? (
                   <img src={storeQrUrl} alt="Storefront QR" className="w-44 h-44" />
                 ) : (
-                  <div className="w-44 h-44 flex items-center justify-center text-[#5B6B73]">Generating...</div>
+                  <div className="w-44 h-44 flex items-center justify-center text-[#4F5856]">Generating...</div>
                 )}
               </div>
-              <div className="p-2 rounded-lg bg-[#F4F6F8] border border-[#E4E8EC] font-mono text-[11px] font-semibold text-[#0F1F24] break-all">
+              <div className="p-2 rounded-lg bg-[#F6F7F6] border border-[#E3E6E4] font-mono text-[11px] font-semibold text-[#161B1A] break-all">
                 {storefrontUrl}
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -461,7 +461,7 @@ export default function OrdersView({
                     setLinkCopied(true);
                     setTimeout(() => setLinkCopied(false), 1800);
                   }}
-                  className="py-2 rounded-lg bg-[#1E3940] text-white font-semibold inline-flex items-center justify-center gap-1"
+                  className="py-2 rounded-lg bg-[#142326] text-white font-semibold inline-flex items-center justify-center gap-1"
                 >
                   <Copy className="w-3.5 h-3.5" /> {linkCopied ? 'Copied!' : 'Copy Link'}
                 </button>
@@ -469,7 +469,7 @@ export default function OrdersView({
                   href={storefrontUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="py-2 rounded-lg bg-[#E9631A] text-white font-semibold inline-flex items-center justify-center gap-1"
+                  className="py-2 rounded-lg bg-[#C2410C] text-white font-semibold inline-flex items-center justify-center gap-1"
                 >
                   <ExternalLink className="w-3.5 h-3.5" /> Open Store
                 </a>

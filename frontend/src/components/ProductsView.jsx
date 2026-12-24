@@ -426,10 +426,10 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold tracking-tight text-[#0F1F24]">
+          <h1 className="text-lg font-bold tracking-tight text-[#161B1A]">
             {t('invTitle')}
           </h1>
-          <p className="text-xs text-[#5B6B73] mt-0.5">
+          <p className="text-xs text-[#4F5856] mt-0.5">
             {t('invSub')}
           </p>
         </div>
@@ -446,7 +446,7 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
             setAddScanActive(false);
             setShowAddModal(true);
           }}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E9631A] hover:bg-[#D35412] text-white text-xs font-semibold transition"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-semibold transition"
         >
           <Plus className="w-4 h-4" />
           <span>{t('addProduct')}</span>
@@ -456,13 +456,13 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
       {/* Filters Toolbar */}
       <div className="surface-card p-3 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
         <div className="relative flex-1 min-w-0 md:min-w-[220px]">
-          <Search className="w-4 h-4 text-[#5B6B73] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#4F5856] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('searchInv')}
-            className="w-full pl-9 pr-3 py-2 text-xs rounded-lg bg-[#F4F6F8] border border-[#E4E8EC] focus:bg-white focus:border-[#315762] focus:outline-none"
+            className="w-full pl-9 pr-3 py-2 text-xs rounded-lg bg-[#F6F7F6] border border-[#E3E6E4] focus:bg-white focus:border-[#1B3A3D] focus:outline-none"
           />
         </div>
 
@@ -480,9 +480,9 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
               className={`px-2.5 py-1.5 rounded-md text-[11px] font-semibold transition ${
                 stockFilter === t.id
                   ? t.id === 'expiring'
-                    ? 'bg-[#B45309] text-white'
-                    : 'bg-[#1E3940] text-white'
-                  : 'bg-[#F4F6F8] text-[#5B6B73] hover:text-[#0F1F24]'
+                    ? 'bg-[#A16207] text-white'
+                    : 'bg-[#142326] text-white'
+                  : 'bg-[#F6F7F6] text-[#4F5856] hover:text-[#161B1A]'
               }`}
             >
               {t.label}
@@ -494,7 +494,7 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
       {/* Mobile Product Cards (< md) — Zero Horizontal Scroll */}
       <div className="md:hidden space-y-2.5">
         {filtered.length === 0 ? (
-          <div className="surface-card p-8 text-center text-xs text-[#5B6B73]">
+          <div className="surface-card p-8 text-center text-xs text-[#4F5856]">
             No products match this filter.
           </div>
         ) : (
@@ -510,8 +510,8 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                   <div className="flex items-start gap-2.5 min-w-0">
                     <ProductVisual product={p} size="thumb" />
                     <div className="min-w-0">
-                      <div className="font-bold text-[#0F1F24] truncate">{p.name_gu}</div>
-                      <div className="text-[11px] text-[#5B6B73] truncate">
+                      <div className="font-bold text-[#161B1A] truncate">{p.name_gu}</div>
+                      <div className="text-[11px] text-[#4F5856] truncate">
                         {p.name_en} · {p.category}
                       </div>
                     </div>
@@ -521,7 +521,7 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                       isOut
                         ? 'bg-[#FEF2F2] text-[#B91C1C]'
                         : isLow
-                        ? 'bg-[#FFFBEB] text-[#B45309]'
+                        ? 'bg-[#FEFCE8] text-[#A16207]'
                         : 'bg-[#F0FDF4] text-[#15803D]'
                     }`}
                   >
@@ -529,28 +529,28 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#EDF0F2]">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#ECEFED]">
                   <div className="tabular-nums">
-                    <span className="text-[#5B6B73] text-[11px]">{formatINR(p.purchase_price)}</span>
-                    <span className="mx-1 text-[#9AA6AE]">→</span>
-                    <span className="font-bold text-[#0F1F24]">{formatINR(p.selling_price)}</span>
-                    <span className="text-[10px] text-[#5B6B73]"> /{p.base_unit}</span>
+                    <span className="text-[#4F5856] text-[11px]">{formatINR(p.purchase_price)}</span>
+                    <span className="mx-1 text-[#6C7573]">→</span>
+                    <span className="font-bold text-[#161B1A]">{formatINR(p.selling_price)}</span>
+                    <span className="text-[10px] text-[#4F5856]"> /{p.base_unit}</span>
                   </div>
 
                   {p.barcode ? (
                     <button
                       type="button"
                       onClick={() => copyBarcode(p.barcode)}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F4F6F8] border border-[#E4E8EC] font-mono text-[10px] font-medium text-[#0F1F24]"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F6F7F6] border border-[#E3E6E4] font-mono text-[10px] font-medium text-[#161B1A]"
                     >
-                      <Barcode className="w-3 h-3 text-[#5B6B73]" />
+                      <Barcode className="w-3 h-3 text-[#4F5856]" />
                       <span>{p.barcode}</span>
                     </button>
                   ) : (
                     <button
                       type="button"
                       onClick={() => openEditModal(p)}
-                      className="text-[10px] font-semibold text-[#5B6B73] underline underline-offset-2"
+                      className="text-[10px] font-semibold text-[#4F5856] underline underline-offset-2"
                     >
                       + Link barcode
                     </button>
@@ -566,8 +566,8 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                           key={b.id}
                           className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
                             expiring
-                              ? 'bg-[#FFFBEB] border-[#FCD34D] text-[#92400E]'
-                              : 'bg-[#F4F6F8] border-[#E4E8EC] text-[#315762]'
+                              ? 'bg-[#FEFCE8] border-[#FDE047] text-[#92400E]'
+                              : 'bg-[#F6F7F6] border-[#E3E6E4] text-[#1B3A3D]'
                           }`}
                         >
                           <Layers className="w-2.5 h-2.5" />
@@ -583,14 +583,14 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                   <button
                     type="button"
                     onClick={() => openEditModal(p)}
-                    className="py-2 rounded-lg border border-[#E4E8EC] bg-white text-[#0F1F24] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5"
+                    className="py-2 rounded-lg border border-[#E3E6E4] bg-white text-[#161B1A] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5"
                   >
-                    <Pencil className="w-3.5 h-3.5 text-[#5B6B73]" /> Edit
+                    <Pencil className="w-3.5 h-3.5 text-[#4F5856]" /> Edit
                   </button>
                   <button
                     type="button"
                     onClick={() => openStockIn(p)}
-                    className="py-2 rounded-lg bg-[#1E3940] text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1.5"
+                    className="py-2 rounded-lg bg-[#142326] text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1.5"
                   >
                     <PackagePlus className="w-3.5 h-3.5" /> Stock In
                   </button>
@@ -606,7 +606,7 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-[#FAFBFC] border-b border-[#E4E8EC] text-[#5B6B73] uppercase text-[10px] tracking-wider">
+              <tr className="bg-[#F9FAFA] border-b border-[#E3E6E4] text-[#4F5856] text-[11px]">
                 <th className="py-2.5 px-4 font-semibold">Product</th>
                 <th className="py-2.5 px-3 font-semibold">Barcode</th>
                 <th className="py-2.5 px-3 font-semibold text-right">Buy / Sell Rate</th>
@@ -614,7 +614,7 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                 <th className="py-2.5 px-4 font-semibold text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EDF0F2]">
+            <tbody className="divide-y divide-[#ECEFED]">
               {filtered.map((p) => {
                 const qty = Number(p.stock_qty);
                 const minA = Number(p.min_stock_alert);
@@ -628,8 +628,8 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                       <div className="flex items-center gap-2.5">
                         <ProductVisual product={p} size="thumb" />
                         <div className="min-w-0">
-                          <div className="font-semibold text-[#0F1F24]">{p.name_gu}</div>
-                          <div className="text-[11px] text-[#5B6B73]">
+                          <div className="font-semibold text-[#161B1A]">{p.name_gu}</div>
+                          <div className="text-[11px] text-[#4F5856]">
                             {p.name_en} <span className="opacity-50">·</span> {p.category}
                           </div>
                         </div>
@@ -641,22 +641,22 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                         <button
                           type="button"
                           onClick={() => copyBarcode(p.barcode)}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F4F6F8] border border-[#E4E8EC] font-mono text-[11px] font-medium text-[#0F1F24] hover:border-[#315762]"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F6F7F6] border border-[#E3E6E4] font-mono text-[11px] font-medium text-[#161B1A] hover:border-[#1B3A3D]"
                           title="Click to copy barcode"
                         >
-                          <Barcode className="w-3 h-3 text-[#5B6B73]" />
+                          <Barcode className="w-3 h-3 text-[#4F5856]" />
                           <span>{p.barcode}</span>
                           {copiedCode === p.barcode ? (
                             <Check className="w-3 h-3 text-[#15803D]" />
                           ) : (
-                            <Copy className="w-2.5 h-2.5 text-[#5B6B73]" />
+                            <Copy className="w-2.5 h-2.5 text-[#4F5856]" />
                           )}
                         </button>
                       ) : (
                         <button
                           type="button"
                           onClick={() => openEditModal(p)}
-                          className="text-[11px] text-[#5B6B73] hover:text-[#E9631A] underline underline-offset-2"
+                          className="text-[11px] text-[#4F5856] hover:text-[#C2410C] underline underline-offset-2"
                         >
                           + Link barcode
                         </button>
@@ -665,10 +665,10 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
 
                     <td className="py-2.5 px-3 text-right tabular-nums">
                       <div>
-                        <span className="text-[#5B6B73]">{formatINR(p.purchase_price)}</span>
-                        <span className="mx-1 text-[#9AA6AE]">→</span>
-                        <span className="font-bold text-[#0F1F24]">{formatINR(p.selling_price)}</span>
-                        <span className="text-[10px] text-[#5B6B73]"> /{p.base_unit}</span>
+                        <span className="text-[#4F5856]">{formatINR(p.purchase_price)}</span>
+                        <span className="mx-1 text-[#6C7573]">→</span>
+                        <span className="font-bold text-[#161B1A]">{formatINR(p.selling_price)}</span>
+                        <span className="text-[10px] text-[#4F5856]"> /{p.base_unit}</span>
                       </div>
                       {activeBatches.length > 0 && (activeBatches.length > 1 || activeBatches[0].expiry_date) && (
                         <div className="mt-1 flex flex-wrap justify-end gap-1">
@@ -679,8 +679,8 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                                 key={b.id}
                                 className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
                                   expiring
-                                    ? 'bg-[#FFFBEB] border-[#FCD34D] text-[#92400E]'
-                                    : 'bg-[#F4F6F8] border-[#E4E8EC] text-[#315762]'
+                                    ? 'bg-[#FEFCE8] border-[#FDE047] text-[#92400E]'
+                                    : 'bg-[#F6F7F6] border-[#E3E6E4] text-[#1B3A3D]'
                                 }`}
                               >
                                 <Layers className="w-2.5 h-2.5" />
@@ -704,7 +704,7 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                           isOut
                             ? 'bg-[#FEF2F2] text-[#B91C1C]'
                             : isLow
-                            ? 'bg-[#FFFBEB] text-[#B45309]'
+                            ? 'bg-[#FEFCE8] text-[#A16207]'
                             : 'bg-[#F0FDF4] text-[#15803D]'
                         }`}
                       >
@@ -717,7 +717,7 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                         <button
                           type="button"
                           onClick={() => openEditModal(p)}
-                          className="p-1.5 rounded-md border border-[#E4E8EC] bg-white hover:border-[#315762] text-[#5B6B73] hover:text-[#0F1F24] transition"
+                          className="p-1.5 rounded-md border border-[#E3E6E4] bg-white hover:border-[#1B3A3D] text-[#4F5856] hover:text-[#161B1A] transition"
                           title="Edit product & barcode"
                         >
                           <Pencil className="w-3.5 h-3.5" />
@@ -725,7 +725,7 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                         <button
                           type="button"
                           onClick={() => openStockIn(p)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#1E3940] hover:bg-[#162C31] text-white text-[11px] font-semibold transition"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#142326] hover:bg-[#142326] text-white text-[11px] font-semibold transition"
                         >
                           <PackagePlus className="w-3.5 h-3.5" />
                           <span>Stock In</span>
@@ -737,7 +737,7 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
               })}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="py-10 text-center text-xs text-[#5B6B73]">
+                  <td colSpan={5} className="py-10 text-center text-xs text-[#4F5856]">
                     No products match this filter.
                   </td>
                 </tr>
@@ -749,13 +749,13 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
 
       {/* Modal: Add New Product */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50  p-4">
           <form
             onSubmit={handleAddProduct}
-            className="bg-white rounded-xl max-w-md w-full border border-[#E4E8EC] shadow-xl overflow-hidden"
+            className="bg-white rounded-xl max-w-md w-full border border-[#E3E6E4] shadow-md overflow-hidden"
           >
-            <div className="px-4 py-3 border-b border-[#E4E8EC] bg-[#FAFBFC] flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#0F1F24]">Add Product</h3>
+            <div className="px-4 py-3 border-b border-[#E3E6E4] bg-[#F9FAFA] flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[#161B1A]">Add Product</h3>
               <button
                 type="button"
                 onClick={() => {
@@ -763,7 +763,7 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                   setShowAddModal(false);
                 }}
               >
-                <X className="w-4 h-4 text-[#5B6B73]" />
+                <X className="w-4 h-4 text-[#4F5856]" />
               </button>
             </div>
             <div className="p-4 space-y-3 text-xs max-h-[82vh] overflow-y-auto">
@@ -771,11 +771,11 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
 
               <div>
                 <div className="flex items-center justify-between">
-                  <label className="font-medium text-[#5B6B73]">Barcode (Optional)</label>
+                  <label className="font-medium text-[#4F5856]">Barcode (Optional)</label>
                   <button
                     type="button"
                     onClick={() => setAddScanActive((v) => !v)}
-                    className="px-2.5 py-1 rounded-lg bg-[#FFF8F4] border border-[#E9631A]/35 text-[11px] font-semibold text-[#E9631A] inline-flex items-center gap-1 active:scale-95 transition"
+                    className="px-2.5 py-1 rounded-lg bg-[#FFF3ED] border border-[#C2410C]/35 text-[11px] font-semibold text-[#C2410C] inline-flex items-center gap-1 active:scale-95 transition"
                   >
                     <ScanBarcode className="w-3.5 h-3.5" />
                     <span>{addScanActive ? 'Hide Camera' : 'Scan Barcode'}</span>
@@ -786,13 +786,13 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                     value={form.barcode}
                     onChange={(e) => setForm({ ...form, barcode: e.target.value })}
                     placeholder="e.g. 8901058000290"
-                    className="flex-1 rounded-lg border border-[#E4E8EC] px-3 py-2 font-mono font-semibold"
+                    className="flex-1 rounded-lg border border-[#E3E6E4] px-3 py-2 font-mono font-semibold"
                   />
                   <button
                     type="button"
                     disabled={addOffLoading || !form.barcode.trim()}
                     onClick={() => handleBarcodeLookupForAdd(form.barcode)}
-                    className="px-3 py-2 rounded-lg bg-[#315762] hover:bg-[#24424B] disabled:opacity-50 text-white text-[11px] font-semibold shrink-0 transition"
+                    className="px-3 py-2 rounded-lg bg-[#1B3A3D] hover:bg-[#1B3A3D] disabled:opacity-50 text-white text-[11px] font-semibold shrink-0 transition"
                   >
                     {addOffLoading ? (isGu ? 'શોધી રહ્યા છીએ...' : 'Fetching...') : isGu ? 'ડેટા લાવો' : 'Fetch'}
                   </button>
@@ -805,7 +805,7 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                   </div>
                 )}
                 {!addOffLoading && addExistingMatch && (
-                  <div className="mt-2 p-2.5 rounded-lg bg-[#FFFBEB] border border-[#FDE68A] flex items-center justify-between gap-2 text-[11px] text-[#92400E]">
+                  <div className="mt-2 p-2.5 rounded-lg bg-[#FEFCE8] border border-[#FEF08A] flex items-center justify-between gap-2 text-[11px] text-[#92400E]">
                     <div className="min-w-0 font-semibold truncate">{addOffNote}</div>
                     <button
                       type="button"
@@ -815,7 +815,7 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                         setShowAddModal(false);
                         openStockIn(m);
                       }}
-                      className="px-2.5 py-1 rounded bg-[#E9631A] text-white text-[10px] font-bold shrink-0"
+                      className="px-2.5 py-1 rounded bg-[#C2410C] text-white text-[10px] font-bold shrink-0"
                     >
                       + Stock In
                     </button>
@@ -827,11 +827,11 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                       <img
                         src={addOffData.image_url}
                         alt={addOffData.name_en}
-                        className="w-11 h-11 rounded-md object-contain bg-white border border-[#DCE2E7] shrink-0"
+                        className="w-11 h-11 rounded-md object-contain bg-white border border-[#D8DDDA] shrink-0"
                       />
                     ) : (
-                      <div className="w-11 h-11 rounded-md bg-white border border-[#DCE2E7] flex items-center justify-center text-lg shrink-0">
-                        {addOffData.emoji}
+                      <div className="w-11 h-11 rounded-md bg-white border border-[#D8DDDA] flex items-center justify-center text-[11px] font-semibold text-[#1B3A3D] shrink-0">
+                        {(addOffData.name_en || 'IT').slice(0, 2).toUpperCase()}
                       </div>
                     )}
                     <div className="min-w-0 text-[11px] text-[#166534]">
@@ -844,13 +844,13 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                   </div>
                 )}
                 {!addOffLoading && !addOffData && !addExistingMatch && addOffNote && (
-                  <div className="mt-1.5 text-[11px] text-[#9A3412] bg-[#FFF8F4] border border-[#FED7AA] px-2.5 py-1.5 rounded-lg">
+                  <div className="mt-1.5 text-[11px] text-[#9A3412] bg-[#FFF3ED] border border-[#F6CEBA] px-2.5 py-1.5 rounded-lg">
                     {addOffNote}
                   </div>
                 )}
                 {addScanActive && (
                   <div className="mt-2">
-                    <Suspense fallback={<div className="py-6 text-center text-[11px] text-[#5B6B73]">Loading scanner...</div>}>
+                    <Suspense fallback={<div className="py-6 text-center text-[11px] text-[#4F5856]">Loading scanner...</div>}>
                       <BarcodeCameraScanner
                         active={addScanActive}
                         singleShot={true}
@@ -865,36 +865,36 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="font-medium text-[#5B6B73]">Gujarati Name</label>
+                  <label className="font-medium text-[#4F5856]">Gujarati Name</label>
                   <input
                     value={form.name_gu}
                     onChange={(e) => updateAddFormNames(e.target.value, form.name_en)}
                     placeholder="દા.ત. સિંગદાણા"
-                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
+                    className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-2.5 py-2"
                   />
                 </div>
                 <div>
-                  <label className="font-medium text-[#5B6B73]">English Name *</label>
+                  <label className="font-medium text-[#4F5856]">English Name *</label>
                   <input
                     required
                     value={form.name_en}
                     onChange={(e) => updateAddFormNames(form.name_gu, e.target.value)}
                     placeholder="e.g. Peanuts"
-                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
+                    className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-2.5 py-2"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="font-medium text-[#5B6B73]">Category</label>
+                  <label className="font-medium text-[#4F5856]">Category</label>
                   <select
                     value={form.category}
                     onChange={(e) => {
                       addCategoryTouchedRef.current = true;
                       setForm({ ...form, category: e.target.value });
                     }}
-                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2 bg-white"
+                    className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-2.5 py-2 bg-white"
                   >
                     {CATEGORIES.map((c) => (
                       <option key={c}>{c}</option>
@@ -902,14 +902,14 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                   </select>
                 </div>
                 <div>
-                  <label className="font-medium text-[#5B6B73]">Base Unit</label>
+                  <label className="font-medium text-[#4F5856]">Base Unit</label>
                   <select
                     value={form.base_unit}
                     onChange={(e) => {
                       addUnitTouchedRef.current = true;
                       setForm({ ...form, base_unit: e.target.value });
                     }}
-                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2 bg-white"
+                    className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-2.5 py-2 bg-white"
                   >
                     <option value="kg">KG (supports Gram)</option>
                     <option value="litre">Litre (supports ML)</option>
@@ -921,49 +921,49 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="font-medium text-[#5B6B73]">Purchase Price (₹)</label>
+                  <label className="font-medium text-[#4F5856]">Purchase Price (₹)</label>
                   <input
                     type="number"
                     step="0.01"
                     required
                     value={form.purchase_price}
                     onChange={(e) => setForm({ ...form, purchase_price: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
+                    className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-2.5 py-2"
                   />
                 </div>
                 <div>
-                  <label className="font-medium text-[#5B6B73]">Selling Price / MRP (₹) *</label>
+                  <label className="font-medium text-[#4F5856]">Selling Price / MRP (₹) *</label>
                   <input
                     type="number"
                     step="0.01"
                     required
                     value={form.selling_price}
                     onChange={(e) => setForm({ ...form, selling_price: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2 font-semibold"
+                    className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-2.5 py-2 font-semibold"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="font-medium text-[#5B6B73]">Opening Stock ({form.base_unit})</label>
+                  <label className="font-medium text-[#4F5856]">Opening Stock ({form.base_unit})</label>
                   <input
                     type="number"
                     step="0.01"
                     required
                     value={form.stock_qty}
                     onChange={(e) => setForm({ ...form, stock_qty: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
+                    className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-2.5 py-2"
                   />
                 </div>
                 <div>
-                  <label className="font-medium text-[#5B6B73]">Low Stock Alert</label>
+                  <label className="font-medium text-[#4F5856]">Low Stock Alert</label>
                   <input
                     type="number"
                     step="0.1"
                     value={form.min_stock_alert}
                     onChange={(e) => setForm({ ...form, min_stock_alert: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
+                    className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-2.5 py-2"
                   />
                 </div>
               </div>
@@ -986,7 +986,7 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full py-2.5 rounded-lg bg-[#E9631A] hover:bg-[#D35412] text-white font-semibold transition"
+                className="w-full py-2.5 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white font-semibold transition"
               >
                 {saving ? 'Saving...' : 'Save Product'}
               </button>
@@ -997,13 +997,13 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
 
       {/* Modal: Edit Product & Barcode */}
       {editTarget && editForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50  p-4">
           <form
             onSubmit={handleSaveEdit}
-            className="bg-white rounded-xl max-w-md w-full border border-[#E4E8EC] shadow-xl overflow-hidden"
+            className="bg-white rounded-xl max-w-md w-full border border-[#E3E6E4] shadow-md overflow-hidden"
           >
-            <div className="px-4 py-3 border-b border-[#E4E8EC] bg-[#FAFBFC] flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#0F1F24]">Edit Product</h3>
+            <div className="px-4 py-3 border-b border-[#E3E6E4] bg-[#F9FAFA] flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[#161B1A]">Edit Product</h3>
               <button
                 type="button"
                 onClick={() => {
@@ -1012,7 +1012,7 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                   setEditForm(null);
                 }}
               >
-                <X className="w-4 h-4 text-[#5B6B73]" />
+                <X className="w-4 h-4 text-[#4F5856]" />
               </button>
             </div>
             <div className="p-4 space-y-3 text-xs max-h-[82vh] overflow-y-auto">
@@ -1020,11 +1020,11 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
 
               <div>
                 <div className="flex items-center justify-between">
-                  <label className="font-medium text-[#5B6B73]">Barcode (blank to unlink)</label>
+                  <label className="font-medium text-[#4F5856]">Barcode (blank to unlink)</label>
                   <button
                     type="button"
                     onClick={() => setEditScanActive((v) => !v)}
-                    className="px-2.5 py-1 rounded-lg bg-[#FFF8F4] border border-[#E9631A]/35 text-[11px] font-semibold text-[#E9631A] inline-flex items-center gap-1 active:scale-95 transition"
+                    className="px-2.5 py-1 rounded-lg bg-[#FFF3ED] border border-[#C2410C]/35 text-[11px] font-semibold text-[#C2410C] inline-flex items-center gap-1 active:scale-95 transition"
                   >
                     <ScanBarcode className="w-3.5 h-3.5" />
                     <span>{editScanActive ? 'Hide Camera' : 'Scan Barcode'}</span>
@@ -1035,23 +1035,23 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                     value={editForm.barcode}
                     onChange={(e) => setEditForm({ ...editForm, barcode: e.target.value })}
                     placeholder="Scan or type barcode"
-                    className="flex-1 rounded-lg border border-[#E4E8EC] px-3 py-2 font-mono font-semibold"
+                    className="flex-1 rounded-lg border border-[#E3E6E4] px-3 py-2 font-mono font-semibold"
                   />
                   <button
                     type="button"
                     disabled={editOffLoading || !editForm.barcode.trim()}
                     onClick={() => handleBarcodeLookupForEdit(editForm.barcode)}
-                    className="px-3 py-2 rounded-lg bg-[#315762] hover:bg-[#24424B] disabled:opacity-50 text-white text-[11px] font-semibold shrink-0 transition"
+                    className="px-3 py-2 rounded-lg bg-[#1B3A3D] hover:bg-[#1B3A3D] disabled:opacity-50 text-white text-[11px] font-semibold shrink-0 transition"
                   >
                     {editOffLoading ? (isGu ? 'શોધી રહ્યા છીએ...' : 'Fetching...') : isGu ? 'ડેટા લાવો' : 'Fetch'}
                   </button>
                 </div>
                 {editOffNote && (
-                  <div className="mt-1.5 text-[11px] text-[#5B6B73]">{editOffNote}</div>
+                  <div className="mt-1.5 text-[11px] text-[#4F5856]">{editOffNote}</div>
                 )}
                 {editScanActive && (
                   <div className="mt-2">
-                    <Suspense fallback={<div className="py-6 text-center text-[11px] text-[#5B6B73]">Loading scanner...</div>}>
+                    <Suspense fallback={<div className="py-6 text-center text-[11px] text-[#4F5856]">Loading scanner...</div>}>
                       <BarcodeCameraScanner
                         active={editScanActive}
                         singleShot={true}
@@ -1069,32 +1069,32 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="font-medium text-[#5B6B73]">Gujarati Name *</label>
+                  <label className="font-medium text-[#4F5856]">Gujarati Name *</label>
                   <input
                     required
                     value={editForm.name_gu}
                     onChange={(e) => setEditForm({ ...editForm, name_gu: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
+                    className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-2.5 py-2"
                   />
                 </div>
                 <div>
-                  <label className="font-medium text-[#5B6B73]">English Name *</label>
+                  <label className="font-medium text-[#4F5856]">English Name *</label>
                   <input
                     required
                     value={editForm.name_en}
                     onChange={(e) => setEditForm({ ...editForm, name_en: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
+                    className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-2.5 py-2"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="font-medium text-[#5B6B73]">Category</label>
+                  <label className="font-medium text-[#4F5856]">Category</label>
                   <select
                     value={editForm.category}
                     onChange={(e) => setEditForm({ ...editForm, category: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2 bg-white"
+                    className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-2.5 py-2 bg-white"
                   >
                     {CATEGORIES.map((c) => (
                       <option key={c}>{c}</option>
@@ -1102,31 +1102,31 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                   </select>
                 </div>
                 <div>
-                  <label className="font-medium text-[#5B6B73]">Low Stock Alert</label>
+                  <label className="font-medium text-[#4F5856]">Low Stock Alert</label>
                   <input
                     type="number"
                     step="0.1"
                     value={editForm.min_stock_alert}
                     onChange={(e) => setEditForm({ ...editForm, min_stock_alert: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
+                    className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-2.5 py-2"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="font-medium text-[#5B6B73]">Purchase Price (₹)</label>
+                  <label className="font-medium text-[#4F5856]">Purchase Price (₹)</label>
                   <input
                     type="number"
                     step="0.01"
                     min="0"
                     value={editForm.purchase_price}
                     onChange={(e) => setEditForm({ ...editForm, purchase_price: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
+                    className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-2.5 py-2"
                   />
                 </div>
                 <div>
-                  <label className="font-medium text-[#5B6B73]">Selling Price (₹) *</label>
+                  <label className="font-medium text-[#4F5856]">Selling Price (₹) *</label>
                   <input
                     type="number"
                     step="0.01"
@@ -1134,7 +1134,7 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                     required
                     value={editForm.selling_price}
                     onChange={(e) => setEditForm({ ...editForm, selling_price: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2 font-semibold"
+                    className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-2.5 py-2 font-semibold"
                   />
                 </div>
               </div>
@@ -1154,7 +1154,7 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full py-2.5 rounded-lg bg-[#1E3940] hover:bg-[#162C31] text-white font-semibold transition"
+                className="w-full py-2.5 rounded-lg bg-[#142326] hover:bg-[#142326] text-white font-semibold transition"
               >
                 {saving ? 'Saving...' : 'Save Changes'}
               </button>
@@ -1165,25 +1165,25 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
 
       {/* Modal: Stock In (Same Price vs New Price / New Batch) */}
       {stockInTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50  p-4">
           <form
             onSubmit={handleStockIn}
-            className="bg-white rounded-xl max-w-sm w-full border border-[#E4E8EC] shadow-xl overflow-hidden"
+            className="bg-white rounded-xl max-w-sm w-full border border-[#E3E6E4] shadow-md overflow-hidden"
           >
-            <div className="px-4 py-3 border-b border-[#E4E8EC] bg-[#FAFBFC] flex items-center justify-between">
+            <div className="px-4 py-3 border-b border-[#E3E6E4] bg-[#F9FAFA] flex items-center justify-between">
               <div>
-                <div className="text-[10px] font-semibold text-[#5B6B73] uppercase tracking-wider">Stock In</div>
-                <div className="text-sm font-bold text-[#0F1F24]">
-                  {stockInTarget.emoji} {stockInTarget.name_gu} ({stockInTarget.name_en})
+                <div className="text-[10px] font-semibold text-[#4F5856] font-medium">Stock In</div>
+                <div className="text-sm font-semibold text-[#161B1A]">
+                  {stockInTarget.name_gu} ({stockInTarget.name_en})
                 </div>
               </div>
               <button type="button" onClick={() => setStockInTarget(null)}>
-                <X className="w-4 h-4 text-[#5B6B73]" />
+                <X className="w-4 h-4 text-[#4F5856]" />
               </button>
             </div>
             <div className="p-4 space-y-3 text-xs">
               {error && <div className="p-2.5 rounded-lg bg-[#FEF2F2] text-[#B91C1C] font-medium">{error}</div>}
-              <div className="p-2.5 rounded-lg bg-[#F4F6F8] text-[#0F1F24] flex items-center justify-between">
+              <div className="p-2.5 rounded-lg bg-[#F6F7F6] text-[#161B1A] flex items-center justify-between">
                 <span>
                   Stock: <strong>{formatStock(stockInTarget.stock_qty, stockInTarget.base_unit)}</strong>
                 </span>
@@ -1191,15 +1191,15 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
               </div>
 
               <div className="space-y-1.5">
-                <label className="font-medium text-[#5B6B73]">Price for this new stock</label>
-                <div className="grid grid-cols-2 gap-1 p-1 bg-[#F4F6F8] rounded-lg border border-[#E4E8EC]">
+                <label className="font-medium text-[#4F5856]">Price for this new stock</label>
+                <div className="grid grid-cols-2 gap-1 p-1 bg-[#F6F7F6] rounded-lg border border-[#E3E6E4]">
                   <button
                     type="button"
                     onClick={() => setStockInForm((prev) => ({ ...prev, price_mode: 'same' }))}
                     className={`py-1.5 px-2 rounded-md text-[11px] font-semibold transition ${
                       stockInForm.price_mode === 'same'
-                        ? 'bg-white text-[#0F1F24] shadow-2xs'
-                        : 'text-[#5B6B73]'
+                        ? 'bg-white text-[#161B1A] shadow-2xs'
+                        : 'text-[#4F5856]'
                     }`}
                   >
                     Same ({formatINR(stockInTarget.selling_price)})
@@ -1209,15 +1209,15 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                     onClick={() => setStockInForm((prev) => ({ ...prev, price_mode: 'new_batch' }))}
                     className={`py-1.5 px-2 rounded-md text-[11px] font-semibold transition inline-flex items-center justify-center gap-1 ${
                       stockInForm.price_mode === 'new_batch'
-                        ? 'bg-[#E9631A] text-white'
-                        : 'text-[#5B6B73]'
+                        ? 'bg-[#C2410C] text-white'
+                        : 'text-[#4F5856]'
                     }`}
                   >
                     <Layers className="w-3 h-3" /> New Batch
                   </button>
                 </div>
                 {stockInForm.price_mode === 'new_batch' && (
-                  <div className="p-2 rounded-lg bg-[#FFF8F4] border border-[#FED7AA] text-[10px] text-[#9A3412] font-medium">
+                  <div className="p-2 rounded-lg bg-[#FFF3ED] border border-[#F6CEBA] text-[10px] text-[#9A3412] font-medium">
                     Existing batch ({formatINR(stockInTarget.selling_price)}) stays unchanged. Billing prompts for MRP until old batch sells out.
                   </div>
                 )}
@@ -1225,22 +1225,22 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="font-medium text-[#5B6B73]">Qty Added *</label>
+                  <label className="font-medium text-[#4F5856]">Qty Added *</label>
                   <input
                     type="number"
                     step="0.01"
                     required
                     value={stockInForm.qty}
                     onChange={(e) => setStockInForm({ ...stockInForm, qty: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
+                    className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-2.5 py-2"
                   />
                 </div>
                 <div>
-                  <label className="font-medium text-[#5B6B73]">Unit</label>
+                  <label className="font-medium text-[#4F5856]">Unit</label>
                   <select
                     value={stockInForm.unit}
                     onChange={(e) => setStockInForm({ ...stockInForm, unit: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2 bg-white"
+                    className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-2.5 py-2 bg-white"
                   >
                     {(UNIT_OPTIONS[stockInTarget.base_unit] || []).map((u) => (
                       <option key={u.value} value={u.value}>
@@ -1254,7 +1254,7 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
               {stockInForm.price_mode === 'new_batch' ? (
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="font-medium text-[#5B6B73]">New Buy (₹)</label>
+                    <label className="font-medium text-[#4F5856]">New Buy (₹)</label>
                     <input
                       type="number"
                       step="0.01"
@@ -1262,11 +1262,11 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                       required
                       value={stockInForm.purchase_price}
                       onChange={(e) => setStockInForm({ ...stockInForm, purchase_price: e.target.value })}
-                      className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
+                      className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-2.5 py-2"
                     />
                   </div>
                   <div>
-                    <label className="font-medium text-[#E9631A]">New MRP / Sell (₹) *</label>
+                    <label className="font-medium text-[#C2410C]">New MRP / Sell (₹) *</label>
                     <input
                       type="number"
                       step="0.01"
@@ -1274,54 +1274,54 @@ export default function ProductsView({ products = [], onProductUpsert, onRefresh
                       required
                       value={stockInForm.selling_price}
                       onChange={(e) => setStockInForm({ ...stockInForm, selling_price: e.target.value })}
-                      className="mt-1 w-full rounded-lg border border-[#E9631A]/50 px-2.5 py-2 font-semibold"
+                      className="mt-1 w-full rounded-lg border border-[#C2410C]/50 px-2.5 py-2 font-semibold"
                     />
                   </div>
                   <div>
-                    <label className="font-medium text-[#5B6B73]">Expiry (Optional)</label>
+                    <label className="font-medium text-[#4F5856]">Expiry (Optional)</label>
                     <input
                       type="date"
                       value={stockInForm.expiry_date}
                       onChange={(e) => setStockInForm({ ...stockInForm, expiry_date: e.target.value })}
-                      className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
+                      className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-2.5 py-2"
                     />
                   </div>
                   <div>
-                    <label className="font-medium text-[#5B6B73]">Label (Optional)</label>
+                    <label className="font-medium text-[#4F5856]">Label (Optional)</label>
                     <input
                       value={stockInForm.batch_label}
                       onChange={(e) => setStockInForm({ ...stockInForm, batch_label: e.target.value })}
                       placeholder="Auto (B2)"
-                      className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
+                      className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-2.5 py-2"
                     />
                   </div>
                 </div>
               ) : (
                 <div>
-                  <label className="font-medium text-[#5B6B73]">Purchase Rate (₹ / {stockInTarget.base_unit})</label>
+                  <label className="font-medium text-[#4F5856]">Purchase Rate (₹ / {stockInTarget.base_unit})</label>
                   <input
                     type="number"
                     step="0.01"
                     value={stockInForm.purchase_price}
                     onChange={(e) => setStockInForm({ ...stockInForm, purchase_price: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
+                    className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-2.5 py-2"
                   />
                 </div>
               )}
 
               <div>
-                <label className="font-medium text-[#5B6B73]">Note</label>
+                <label className="font-medium text-[#4F5856]">Note</label>
                 <input
                   value={stockInForm.note}
                   onChange={(e) => setStockInForm({ ...stockInForm, note: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-2.5 py-2"
+                  className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-2.5 py-2"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full py-2.5 rounded-lg bg-[#E9631A] hover:bg-[#D35412] text-white font-semibold transition"
+                className="w-full py-2.5 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white font-semibold transition"
               >
                 {saving
                   ? 'Updating...'

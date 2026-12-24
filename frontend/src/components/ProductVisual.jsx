@@ -2,9 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { getSmartProductBadge } from '../utils/productBadge';
 
 /**
- * Recognizable product visual across POS, Inventory, Cart & Customer Storefront:
+ * Product visual across POS, Inventory, Cart & Customer Storefront:
  *  - Shows real product photo (image_url) when available
- *  - Otherwise renders a crisp color-coded badge with icon + short product type tag (PEN/LIP/SOAP) + brand monogram
+ *  - Otherwise renders a clean typographic category badge with short type tag + brand monogram
  */
 export default function ProductVisual({ product, size = 'card', muted = false }) {
   const badge = getSmartProductBadge(product);
@@ -18,10 +18,10 @@ export default function ProductVisual({ product, size = 'card', muted = false })
   if (imgUrl && !imgBroken) {
     const sizeCls =
       size === 'mini'
-        ? 'w-8 h-8 rounded-lg object-cover bg-white border border-[#E4E8EC] shrink-0'
+        ? 'w-9 h-9 rounded-lg object-cover bg-white border border-[#E3E6E4] shrink-0'
         : size === 'thumb'
-        ? 'w-11 h-11 rounded-xl object-cover bg-white border border-[#E4E8EC] shrink-0'
-        : 'w-full h-full object-contain bg-white p-1.5';
+        ? 'w-11 h-11 rounded-lg object-cover bg-white border border-[#E3E6E4] shrink-0'
+        : 'w-full h-full object-contain bg-white p-2';
 
     return (
       <img
@@ -42,13 +42,8 @@ export default function ProductVisual({ product, size = 'card', muted = false })
         }`}
         style={{ backgroundColor: badge.bg, borderColor: badge.border, color: badge.text }}
       >
-        <span className="text-sm leading-none -mt-1">{badge.emoji}</span>
-        <span
-          className="absolute bottom-0 inset-x-0 text-[7px] font-extrabold text-center leading-tight py-[1px] tracking-tighter"
-          style={{ backgroundColor: badge.pill, color: badge.text }}
-        >
-          {badge.shortTag}·{badge.monogram}
-        </span>
+        <span className="text-[11px] font-semibold leading-none">{badge.monogram}</span>
+        <span className="text-[9px] leading-none opacity-75 mt-0.5">{badge.shortTag}</span>
       </div>
     );
   }
@@ -56,38 +51,28 @@ export default function ProductVisual({ product, size = 'card', muted = false })
   if (size === 'thumb') {
     return (
       <div
-        className={`w-11 h-11 rounded-xl flex flex-col items-center justify-center shrink-0 border relative overflow-hidden ${
+        className={`w-11 h-11 rounded-lg flex flex-col items-center justify-center shrink-0 border relative overflow-hidden ${
           muted ? 'grayscale opacity-70' : ''
         }`}
         style={{ backgroundColor: badge.bg, borderColor: badge.border, color: badge.text }}
       >
-        <span className="text-xl leading-none -mt-2">{badge.emoji}</span>
-        <span
-          className="absolute bottom-0 inset-x-0 text-[8px] font-extrabold text-center leading-tight py-[1.5px] tracking-tight"
-          style={{ backgroundColor: badge.pill, color: badge.text }}
-        >
-          {badge.shortTag}·{badge.monogram}
-        </span>
+        <span className="text-xs font-semibold leading-none">{badge.monogram}</span>
+        <span className="text-[10px] leading-none opacity-75 mt-0.5">{badge.shortTag}</span>
       </div>
     );
   }
 
   return (
     <div
-      className={`w-full h-full flex items-center justify-center relative ${muted ? 'grayscale opacity-70' : ''}`}
+      className={`w-full h-full flex items-center justify-center ${muted ? 'grayscale opacity-70' : ''}`}
       style={{ backgroundColor: badge.bg }}
     >
       <div
-        className="w-16 h-16 sm:w-[70px] sm:h-[70px] rounded-2xl flex flex-col items-center justify-center border shadow-2xs transition-transform group-hover:scale-105 relative overflow-hidden"
-        style={{ backgroundColor: '#FFFFFF', borderColor: badge.border, color: badge.text }}
+        className="w-16 h-16 rounded-xl flex flex-col items-center justify-center border bg-white"
+        style={{ borderColor: badge.border, color: badge.text }}
       >
-        <span className="text-2xl sm:text-3xl leading-none -mt-2">{badge.emoji}</span>
-        <span
-          className="absolute bottom-0 inset-x-0 text-[9px] font-extrabold text-center tracking-wide leading-tight py-[2px]"
-          style={{ backgroundColor: badge.pill, color: badge.text }}
-        >
-          {badge.shortTag} · {badge.monogram}
-        </span>
+        <span className="text-lg font-semibold leading-none tracking-tight">{badge.monogram}</span>
+        <span className="text-[11px] font-medium leading-none opacity-75 mt-1">{badge.shortTag}</span>
       </div>
     </div>
   );

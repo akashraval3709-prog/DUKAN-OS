@@ -23,15 +23,15 @@ export default function BatchPickerModal({ product, onSelectBatch, onClose }) {
   const activeBatches = (product.batches || []).filter((b) => Number(b.stock_qty) > 0);
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-      <div className="bg-white rounded-2xl max-w-sm w-full border border-[#E2E6E8] shadow-2xl overflow-hidden">
-        <div className="bg-[#315762] text-white px-5 py-3.5 flex items-center justify-between">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60  p-4">
+      <div className="bg-white rounded-2xl max-w-sm w-full border border-[#E3E6E4] shadow-lg overflow-hidden">
+        <div className="bg-[#1B3A3D] text-white px-5 py-3.5 flex items-center justify-between">
           <div className="min-w-0">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-[#FDBA74] flex items-center gap-1">
+            <div className="text-[10px] font-bold font-medium text-[#F6CEBA] flex items-center gap-1">
               <Layers className="w-3 h-3" /> Select MRP Batch · બેચ પસંદ કરો
             </div>
-            <div className="text-sm font-extrabold truncate mt-0.5">
-              {product.emoji} {product.name_gu} ({product.name_en})
+            <div className="text-sm font-semibold truncate mt-0.5">
+              {product.name_gu} ({product.name_en})
             </div>
           </div>
           <button
@@ -44,7 +44,7 @@ export default function BatchPickerModal({ product, onSelectBatch, onClose }) {
         </div>
 
         <div className="p-4 space-y-2.5">
-          <p className="text-[11px] text-[#647880] font-medium">
+          <p className="text-[11px] text-[#4F5856] font-medium">
             Multiple MRP batches available! Packet par lakheli <strong>MRP</strong> joine batch tap karo:
           </p>
 
@@ -54,14 +54,14 @@ export default function BatchPickerModal({ product, onSelectBatch, onClose }) {
                 key={b.id}
                 type="button"
                 onClick={() => onSelectBatch(b)}
-                className="w-full text-left p-3.5 rounded-xl border-2 border-[#E2E6E8] hover:border-[#E9631A] hover:bg-[#FDF0E8]/70 active:scale-[0.99] flex items-center justify-between gap-3 transition"
+                className="w-full text-left p-3.5 rounded-xl border-2 border-[#E3E6E4] hover:border-[#C2410C] hover:bg-[#FFF3ED]/70 active:scale-[0.99] flex items-center justify-between gap-3 transition"
               >
                 <div className="space-y-0.5 min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="px-2 py-0.5 rounded-md bg-[#315762] text-white text-[10px] font-extrabold">
+                    <span className="px-2 py-0.5 rounded-md bg-[#1B3A3D] text-white text-[10px] font-semibold">
                       {b.batch_label || `B${b.id}`}
                     </span>
-                    <span className="text-[11px] font-bold text-[#647880]">
+                    <span className="text-[11px] font-bold text-[#4F5856]">
                       {idx === 0 ? 'Old Batch' : idx === activeBatches.length - 1 ? 'New Batch' : `Batch ${idx + 1}`}
                     </span>
                   </div>
@@ -69,18 +69,18 @@ export default function BatchPickerModal({ product, onSelectBatch, onClose }) {
                     {formatStock(b.stock_qty, product.base_unit)} left
                   </div>
                   {b.expiry_date && (
-                    <div className="text-[10px] text-[#647880] inline-flex items-center gap-1">
+                    <div className="text-[10px] text-[#4F5856] inline-flex items-center gap-1">
                       <CalendarDays className="w-3 h-3" /> Exp: {b.expiry_date}
                     </div>
                   )}
                 </div>
 
                 <div className="text-right shrink-0">
-                  <div className="text-[10px] font-semibold text-[#647880]">MRP / Sell</div>
-                  <div className="text-xl font-extrabold text-[#E9631A] tabular-nums">
+                  <div className="text-[10px] font-semibold text-[#4F5856]">MRP / Sell</div>
+                  <div className="text-xl font-semibold text-[#C2410C] tabular-nums">
                     {formatINR(b.selling_price)}
                   </div>
-                  <div className="text-[10px] text-[#647880]">per {product.base_unit}</div>
+                  <div className="text-[10px] text-[#4F5856]">per {product.base_unit}</div>
                 </div>
               </button>
             ))}
@@ -89,7 +89,7 @@ export default function BatchPickerModal({ product, onSelectBatch, onClose }) {
           <button
             type="button"
             onClick={onClose}
-            className="w-full py-2 rounded-xl bg-[#EFEFEF] hover:bg-[#E2E6E8] text-[#315762] text-xs font-bold transition"
+            className="w-full py-2 rounded-xl bg-[#F1F3F2] hover:bg-[#E3E6E4] text-[#1B3A3D] text-xs font-bold transition"
           >
             Cancel
           </button>

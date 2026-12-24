@@ -16,7 +16,7 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const themeColor = authStatus?.bill_theme_color || '#1E3940';
+  const themeColor = authStatus?.bill_theme_color || '#1B3A3D';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -69,27 +69,27 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F6F8] flex flex-col items-center justify-center p-4">
-      <div className="mb-3">
+    <div className="min-h-screen bg-[#F6F7F6] flex flex-col items-center justify-center p-4">
+      <div className="mb-4">
         <LanguageToggle variant="light" />
       </div>
-      <div className="w-full max-w-sm surface-card overflow-hidden shadow-lg">
-        {/* Clean Shop-Branded Header */}
-        <div className="px-6 py-6 text-white text-center space-y-2.5" style={{ backgroundColor: themeColor }}>
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-white flex items-center justify-center overflow-hidden shadow-md">
+      <div className="w-full max-w-sm surface-card overflow-hidden">
+        {/* Shop Header */}
+        <div className="px-6 py-6 text-white text-center space-y-3" style={{ backgroundColor: themeColor }}>
+          <div className="w-12 h-12 mx-auto rounded-xl bg-white flex items-center justify-center overflow-hidden">
             {authStatus?.logo_url ? (
               <img src={authStatus.logo_url} alt="Shop Logo" className="w-full h-full object-contain p-1" />
             ) : (
-              <span className="text-2xl font-extrabold" style={{ color: themeColor }}>
+              <span className="text-xl font-semibold" style={{ color: themeColor }}>
                 {(authStatus?.shop_name_en || 'D').slice(0, 1).toUpperCase()}
               </span>
             )}
           </div>
           <div>
-            <h1 className="text-lg font-bold tracking-tight leading-tight">
+            <h1 className="text-lg font-semibold tracking-tight leading-tight">
               {authStatus?.shop_name_gu || 'DukaanOS'}
             </h1>
-            <p className="text-xs text-white/75 mt-0.5">
+            <p className="text-xs text-white/75 mt-1">
               {isSetup ? t('authSetupTitle') : t('authLoginTitle')}
             </p>
           </div>
@@ -112,7 +112,7 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
           )}
 
           <div>
-            <label className="font-semibold text-[#5B6B73]">{t('username')}</label>
+            <label className="font-semibold text-[#4F5856]">{t('username')}</label>
             <input
               type="text"
               required
@@ -120,12 +120,12 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="admin"
-              className="mt-1 w-full rounded-lg border border-[#E4E8EC] bg-[#F4F6F8] px-3 py-2.5 text-sm font-medium text-[#0F1F24] focus:bg-white focus:border-[#315762] focus:outline-none"
+              className="mt-1 w-full rounded-lg border border-[#E3E6E4] bg-[#F6F7F6] px-3 py-2.5 text-sm font-medium text-[#161B1A] focus:bg-white focus:border-[#1B3A3D] focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="font-semibold text-[#5B6B73]">
+            <label className="font-semibold text-[#4F5856]">
               {isSetup ? t('createPasswordPin') : t('passwordPin')}
             </label>
             <div className="relative mt-1">
@@ -137,12 +137,12 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter password or PIN"
-                className="w-full rounded-lg border border-[#E4E8EC] bg-[#F4F6F8] px-3 py-2.5 pr-10 text-sm font-medium text-[#0F1F24] focus:bg-white focus:border-[#315762] focus:outline-none"
+                className="w-full rounded-lg border border-[#E3E6E4] bg-[#F6F7F6] px-3 py-2.5 pr-10 text-sm font-medium text-[#161B1A] focus:bg-white focus:border-[#1B3A3D] focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => setShowPass((v) => !v)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5B6B73] hover:text-[#0F1F24] p-1"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#4F5856] hover:text-[#161B1A] p-1"
                 tabIndex={-1}
               >
                 {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -153,7 +153,7 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
           {isSetup && (
             <>
               <div>
-                <label className="font-semibold text-[#5B6B73]">
+                <label className="font-semibold text-[#4F5856]">
                   {isGu ? 'Setup Token (Render Server Env) *' : 'Setup Token *'}
                 </label>
                 <input
@@ -162,11 +162,11 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
                   value={setupToken}
                   onChange={(e) => setSetupToken(e.target.value)}
                   placeholder="Enter server SETUP_TOKEN"
-                  className="mt-1 w-full rounded-lg border border-[#E4E8EC] bg-[#F4F6F8] px-3 py-2.5 text-sm font-medium text-[#0F1F24] focus:bg-white focus:border-[#315762] focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-[#E3E6E4] bg-[#F6F7F6] px-3 py-2.5 text-sm font-medium text-[#161B1A] focus:bg-white focus:border-[#1B3A3D] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="font-semibold text-[#5B6B73]">{t('confirmPasswordPin')}</label>
+                <label className="font-semibold text-[#4F5856]">{t('confirmPasswordPin')}</label>
                 <input
                   type={showPass ? 'text' : 'password'}
                   required
@@ -174,9 +174,9 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Re-enter password or PIN"
-                  className="mt-1 w-full rounded-lg border border-[#E4E8EC] bg-[#F4F6F8] px-3 py-2.5 text-sm font-medium text-[#0F1F24] focus:bg-white focus:border-[#315762] focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-[#E3E6E4] bg-[#F6F7F6] px-3 py-2.5 text-sm font-medium text-[#161B1A] focus:bg-white focus:border-[#1B3A3D] focus:outline-none"
                 />
-                <p className="mt-1.5 text-[10px] text-[#5B6B73]">
+                <p className="mt-1.5 text-[10px] text-[#4F5856]">
                   {isGu
                     ? 'નિયમ: 6+ અંકનો PIN અથવા 8+ અક્ષરનો પાસવર્ડ રાખો (123456 / 000000 જેવા સહેલા PIN બ્લોક રહેશે).'
                     : 'Required: 6+ digit PIN or 8+ character password (sequences like 123456 or repeats are blocked).'}
@@ -188,7 +188,7 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
           <button
             type="submit"
             disabled={busy}
-            className="w-full py-2.5 rounded-lg bg-[#E9631A] hover:bg-[#D35412] disabled:opacity-60 text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition"
+            className="w-full py-2.5 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-60 text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors"
           >
             <Lock className="w-4 h-4" />
             <span>
@@ -202,11 +202,11 @@ export default function OwnerAuthScreen({ authStatus, onAuthenticated }) {
             </span>
           </button>
 
-          <div className="pt-3 border-t border-[#EDF0F2] flex items-center justify-between text-[11px] text-[#5B6B73]">
-            <a href="/shop" className="inline-flex items-center gap-1 hover:text-[#0F1F24] font-medium">
+          <div className="pt-3 border-t border-[#ECEFED] flex items-center justify-between text-[11px] text-[#4F5856]">
+            <a href="/shop" className="inline-flex items-center gap-1 hover:text-[#161B1A] font-medium">
               <Store className="w-3.5 h-3.5" /> {t('customerStore')}
             </a>
-            <a href="/DukaanOS.apk" download className="inline-flex items-center gap-1 hover:text-[#0F1F24] font-medium">
+            <a href="/DukaanOS.apk" download className="inline-flex items-center gap-1 hover:text-[#161B1A] font-medium">
               <Download className="w-3.5 h-3.5" /> {t('downloadApk')}
             </a>
           </div>

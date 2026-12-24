@@ -156,10 +156,10 @@ export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold text-[#1B3138]">
-            Udhar Khata & Customers <span className="text-sm font-medium text-[#647880]">· ઉધાર ખાતાવહી</span>
+          <h1 className="text-xl font-semibold text-[#161B1A]">
+            Udhar Khata & Customers <span className="text-sm font-medium text-[#4F5856]">· ઉધાર ખાતાવહી</span>
           </h1>
-          <p className="text-xs text-[#647880]">
+          <p className="text-xs text-[#4F5856]">
             Track pending credit by mobile number, collect payments, and send bulk polite Gujarati reminders.
           </p>
         </div>
@@ -167,14 +167,14 @@ export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={handleExportUdharCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#E2E6E8] hover:border-[#315762] text-xs font-semibold text-[#315762]"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#E3E6E4] hover:border-[#1B3A3D] text-xs font-semibold text-[#1B3A3D]"
           >
             <Download className="w-3.5 h-3.5" />
             <span>{t('exportCsv')}</span>
           </button>
           <button
             onClick={() => setShowBulkReminder(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FDF0E8] border border-[#E9631A]/35 hover:bg-[#fbe3d5] text-xs font-bold text-[#E9631A]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FFF3ED] border border-[#C2410C]/35 hover:bg-[#FCE7DC] text-xs font-bold text-[#C2410C]"
           >
             <BellRing className="w-3.5 h-3.5" />
             <span>{t('bulkReminders')} ({pendingCustomers.length})</span>
@@ -184,7 +184,7 @@ export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh
               setError('');
               setShowAddCust(true);
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#E9631A] hover:bg-[#D35412] text-white text-xs font-bold shadow-sm"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-bold shadow-sm"
           >
             <UserPlus className="w-4 h-4" />
             <span>{t('addCustomer')}</span>
@@ -193,21 +193,21 @@ export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh
       </div>
 
       {/* Summary Banner */}
-      <div className="bg-[#1E3940] text-white rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-[#142326] text-white rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-[#E9631A] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-lg bg-[#C2410C] flex items-center justify-center shrink-0">
             <Wallet className="w-5 h-5 text-white" />
           </div>
           <div>
             <div className="text-[11px] text-white/70">{t('totalMarketUdhar')}</div>
-            <div className="text-2xl font-extrabold tabular-nums">{formatINR(totalPending)}</div>
+            <div className="text-2xl font-semibold tabular-nums">{formatINR(totalPending)}</div>
           </div>
         </div>
         <div className="grid grid-cols-2 sm:flex items-center gap-2 text-xs">
           <button
             onClick={() => setFilterMode('udhar')}
             className={`px-3 py-2 rounded-lg font-semibold transition ${
-              filterMode === 'udhar' ? 'bg-[#E9631A] text-white' : 'bg-white/10 text-white/80 hover:bg-white/20'
+              filterMode === 'udhar' ? 'bg-[#C2410C] text-white' : 'bg-white/10 text-white/80 hover:bg-white/20'
             }`}
           >
             Pending ({pendingCustomers.length})
@@ -215,7 +215,7 @@ export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh
           <button
             onClick={() => setFilterMode('all')}
             className={`px-3 py-2 rounded-lg font-semibold transition ${
-              filterMode === 'all' ? 'bg-[#E9631A] text-white' : 'bg-white/10 text-white/80 hover:bg-white/20'
+              filterMode === 'all' ? 'bg-[#C2410C] text-white' : 'bg-white/10 text-white/80 hover:bg-white/20'
             }`}
           >
             All ({customers.length})
@@ -224,15 +224,15 @@ export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh
       </div>
 
       {/* Search */}
-      <div className="bg-white rounded-2xl p-3 border border-[#E2E6E8]">
+      <div className="bg-white rounded-2xl p-3 border border-[#E3E6E4]">
         <div className="relative">
-          <Search className="w-4 h-4 text-[#647880] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#4F5856] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('searchCustomer')}
-            className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-[#EFEFEF]/70 border border-[#E2E6E8] focus:outline-none focus:border-[#E9631A]"
+            className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-[#F1F3F2]/70 border border-[#E3E6E4] focus:outline-none focus:border-[#C2410C]"
           />
         </div>
       </div>
@@ -240,7 +240,7 @@ export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh
       {/* Customer Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
         {filtered.length === 0 ? (
-          <div className="md:col-span-2 xl:col-span-3 bg-white rounded-2xl border border-[#E2E6E8] p-8 text-center text-xs text-[#647880]">
+          <div className="md:col-span-2 xl:col-span-3 bg-white rounded-2xl border border-[#E3E6E4] p-8 text-center text-xs text-[#4F5856]">
             No {filterMode === 'udhar' ? 'pending udhar accounts' : 'customers'} yet. Create a bill on Udhar or click{' '}
             <strong>"Add Customer"</strong>!
           </div>
@@ -251,25 +251,25 @@ export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh
             <div
               key={c.id}
               onClick={() => openLedger(c)}
-              className="cursor-pointer bg-white hover:border-[#E9631A] rounded-2xl p-4 border border-[#E2E6E8] shadow-2xs transition flex flex-col justify-between gap-3"
+              className="cursor-pointer bg-white hover:border-[#C2410C] rounded-2xl p-4 border border-[#E3E6E4] shadow-2xs transition flex flex-col justify-between gap-3"
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <img
                     src={c.avatar_url}
                     alt={c.name}
-                    className="w-12 h-12 rounded-full object-cover ring-2 ring-[#EFEFEF] shrink-0"
+                    className="w-12 h-12 rounded-full object-cover ring-2 ring-[#F1F3F2] shrink-0"
                   />
                   <div className="min-w-0">
-                    <div className="text-sm font-bold text-[#1B3138] truncate">{c.name}</div>
-                    <div className="text-xs text-[#647880] font-mono">{c.phone}</div>
+                    <div className="text-sm font-bold text-[#161B1A] truncate">{c.name}</div>
+                    <div className="text-xs text-[#4F5856] font-mono">{c.phone}</div>
                     <span
                       className={`inline-block mt-1 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
                         c.customer_type === 'old'
-                          ? 'bg-[#EFEFEF] text-[#315762]'
+                          ? 'bg-[#F1F3F2] text-[#1B3A3D]'
                           : c.customer_type === 'regular'
                           ? 'bg-[#ECFDF5] text-[#15803D]'
-                          : 'bg-[#FDF0E8] text-[#E9631A]'
+                          : 'bg-[#FFF3ED] text-[#C2410C]'
                       }`}
                     >
                       {c.customer_type} customer
@@ -278,10 +278,10 @@ export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh
                 </div>
 
                 <div className="text-right shrink-0">
-                  <div className="text-[11px] text-[#647880]">Udhar</div>
+                  <div className="text-[11px] text-[#4F5856]">Udhar</div>
                   <div
-                    className={`text-lg font-extrabold tabular-nums ${
-                      hasUdhar ? 'text-[#D97706]' : 'text-[#15803D]'
+                    className={`text-lg font-semibold tabular-nums ${
+                      hasUdhar ? 'text-[#A16207]' : 'text-[#15803D]'
                     }`}
                   >
                     {formatINR(c.udhar_balance)}
@@ -289,9 +289,9 @@ export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh
                 </div>
               </div>
 
-              <div className="pt-2.5 border-t border-[#EFEFEF] flex items-center justify-between text-xs">
-                <span className="text-[#647880]">Total Spent: {formatINR(c.total_spent)}</span>
-                <span className="font-bold text-[#E9631A]">
+              <div className="pt-2.5 border-t border-[#F1F3F2] flex items-center justify-between text-xs">
+                <span className="text-[#4F5856]">Total Spent: {formatINR(c.total_spent)}</span>
+                <span className="font-bold text-[#C2410C]">
                   {hasUdhar ? 'Remind / Collect →' : 'View Khata →'}
                 </span>
               </div>
@@ -302,11 +302,11 @@ export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh
 
       {/* Bulk Reminder Center Modal */}
       {showBulkReminder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full border border-[#E2E6E8] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
-            <div className="bg-[#315762] text-white px-5 py-3.5 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55  p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full border border-[#E3E6E4] shadow-lg overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="bg-[#1B3A3D] text-white px-5 py-3.5 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <BellRing className="w-4 h-4 text-[#FDBA74]" />
+                <BellRing className="w-4 h-4 text-[#F6CEBA]" />
                 <div>
                   <div className="text-sm font-bold">Bulk Udhar Soft Reminder Center</div>
                   <div className="text-[11px] text-white/75">{pendingCustomers.length} pending customers</div>
@@ -318,7 +318,7 @@ export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh
             </div>
             <div className="p-5 overflow-y-auto space-y-3 text-xs">
               {pendingCustomers.length === 0 ? (
-                <div className="p-6 text-center text-[#647880] bg-[#EFEFEF]/60 rounded-xl">
+                <div className="p-6 text-center text-[#4F5856] bg-[#F1F3F2]/60 rounded-xl">
                   All customer accounts are clear! No pending udhar right now.
                 </div>
               ) : (
@@ -329,12 +329,12 @@ export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh
                   return (
                     <div
                       key={cust.id}
-                      className="p-3 rounded-xl bg-[#EFEFEF]/60 border border-[#E2E6E8] flex items-center justify-between gap-3"
+                      className="p-3 rounded-xl bg-[#F1F3F2]/60 border border-[#E3E6E4] flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <div className="font-bold text-[#1B3138] truncate">{cust.name}</div>
-                        <div className="text-[11px] text-[#647880] font-mono">{cust.phone}</div>
-                        <div className="text-xs font-extrabold text-[#D97706] mt-0.5">{formatINR(cust.udhar_balance)}</div>
+                        <div className="font-bold text-[#161B1A] truncate">{cust.name}</div>
+                        <div className="text-[11px] text-[#4F5856] font-mono">{cust.phone}</div>
+                        <div className="text-xs font-semibold text-[#A16207] mt-0.5">{formatINR(cust.udhar_balance)}</div>
                       </div>
                       <a
                         href={waLink}
@@ -342,7 +342,7 @@ export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh
                         rel="noreferrer"
                         onClick={() => setSentIds((prev) => ({ ...prev, [cust.id]: true }))}
                         className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold shrink-0 ${
-                          isSent ? 'bg-[#315762] text-white' : 'bg-[#15803D] hover:bg-[#166534] text-white'
+                          isSent ? 'bg-[#1B3A3D] text-white' : 'bg-[#15803D] hover:bg-[#166534] text-white'
                         }`}
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
@@ -359,9 +359,9 @@ export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh
 
       {/* Ledger & Soft Reminder Modal */}
       {selectedLedger && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full border border-[#E2E6E8] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
-            <div className="bg-[#315762] text-white px-5 py-3.5 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55  p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full border border-[#E3E6E4] shadow-lg overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="bg-[#1B3A3D] text-white px-5 py-3.5 flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <img
                   src={selectedLedger.customer.avatar_url}
@@ -379,12 +379,12 @@ export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh
             </div>
 
             <div className="p-5 overflow-y-auto space-y-4">
-              {error && <div className="p-2.5 rounded-lg bg-[#FEF2F2] text-[#DC2626] text-xs font-semibold">{error}</div>}
+              {error && <div className="p-2.5 rounded-lg bg-[#FEF2F2] text-[#B91C1C] text-xs font-semibold">{error}</div>}
 
-              <div className="bg-[#FFFBEB] border border-[#D97706]/30 rounded-xl p-4 flex items-center justify-between">
+              <div className="bg-[#FEFCE8] border border-[#A16207]/30 rounded-xl p-4 flex items-center justify-between">
                 <div>
                   <div className="text-xs font-semibold text-[#92400E]">Remaining Udhar Balance</div>
-                  <div className="text-2xl font-extrabold text-[#D97706] tabular-nums">
+                  <div className="text-2xl font-semibold text-[#A16207] tabular-nums">
                     {formatINR(selectedLedger.customer.udhar_balance)}
                   </div>
                 </div>
@@ -397,8 +397,8 @@ export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh
 
               {Number(selectedLedger.customer.udhar_balance) > 0 && (
                 <>
-                  <form onSubmit={handleRecordPayment} className="bg-[#EFEFEF]/60 rounded-xl p-3.5 space-y-2.5 text-xs">
-                    <div className="font-bold text-[#1B3138]">Record Payment Received (જમા કરો)</div>
+                  <form onSubmit={handleRecordPayment} className="bg-[#F1F3F2]/60 rounded-xl p-3.5 space-y-2.5 text-xs">
+                    <div className="font-bold text-[#161B1A]">Record Payment Received (જમા કરો)</div>
                     <div className="grid grid-cols-2 gap-2">
                       <input
                         type="number"
@@ -408,14 +408,14 @@ export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh
                         placeholder="Amount ₹"
                         value={payAmt}
                         onChange={(e) => setPayAmt(e.target.value)}
-                        className="rounded-lg border border-[#E2E6E8] bg-white px-3 py-2 font-bold"
+                        className="rounded-lg border border-[#E3E6E4] bg-white px-3 py-2 font-bold"
                       />
                       <input
                         type="text"
                         placeholder="Note (Cash / UPI)"
                         value={payNote}
                         onChange={(e) => setPayNote(e.target.value)}
-                        className="rounded-lg border border-[#E2E6E8] bg-white px-3 py-2"
+                        className="rounded-lg border border-[#E3E6E4] bg-white px-3 py-2"
                       />
                     </div>
                     <button
@@ -427,9 +427,9 @@ export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh
                     </button>
                   </form>
 
-                  <div className="bg-[#FDF0E8]/70 border border-[#E9631A]/25 rounded-xl p-3.5 space-y-2.5 text-xs">
-                    <div className="font-bold text-[#E9631A]">🙏 Soft Reminder Message (નમ્ર યાદી મેસેજ)</div>
-                    <p className="text-[#1B3138] whitespace-pre-line leading-relaxed bg-white p-2.5 rounded-lg border border-[#E2E6E8]">
+                  <div className="bg-[#FFF3ED]/70 border border-[#C2410C]/25 rounded-xl p-3.5 space-y-2.5 text-xs">
+                    <div className="font-bold text-[#C2410C]">🙏 Soft Reminder Message (નમ્ર યાદી મેસેજ)</div>
+                    <p className="text-[#161B1A] whitespace-pre-line leading-relaxed bg-white p-2.5 rounded-lg border border-[#E3E6E4]">
                       {selectedLedger.reminder_text}
                     </p>
                     <div className="grid grid-cols-2 gap-2">
@@ -460,7 +460,7 @@ export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh
                       <button
                         type="button"
                         onClick={handleCopyReminder}
-                        className="flex items-center justify-center gap-1.5 py-2 rounded-lg bg-white border border-[#E2E6E8] font-bold text-[#315762]"
+                        className="flex items-center justify-center gap-1.5 py-2 rounded-lg bg-white border border-[#E3E6E4] font-bold text-[#1B3A3D]"
                       >
                         <Copy className="w-3.5 h-3.5" /> {copied ? 'Copied!' : 'Copy Message'}
                       </button>
@@ -470,27 +470,27 @@ export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh
               )}
 
               <div className="space-y-2">
-                <div className="text-xs font-bold text-[#1B3138]">Khata History</div>
+                <div className="text-xs font-bold text-[#161B1A]">Khata History</div>
                 {ledgerLoading ? (
-                  <div className="text-xs text-[#647880] py-3">Loading history...</div>
+                  <div className="text-xs text-[#4F5856] py-3">Loading history...</div>
                 ) : selectedLedger.transactions.length === 0 ? (
-                  <div className="text-xs text-[#647880] py-3">No transactions yet.</div>
+                  <div className="text-xs text-[#4F5856] py-3">No transactions yet.</div>
                 ) : (
                   <div className="space-y-1.5">
                     {selectedLedger.transactions.map((tx) => (
                       <div
                         key={tx.id}
-                        className="flex items-center justify-between p-2.5 rounded-xl bg-[#EFEFEF]/55 text-xs"
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-[#F1F3F2]/55 text-xs"
                       >
                         <div>
-                          <div className="font-semibold text-[#1B3138]">{tx.note}</div>
-                          <div className="text-[10px] text-[#647880]">
+                          <div className="font-semibold text-[#161B1A]">{tx.note}</div>
+                          <div className="text-[10px] text-[#4F5856]">
                             {new Date(tx.created_at).toLocaleDateString('en-IN')}
                           </div>
                         </div>
                         <span
-                          className={`font-extrabold tabular-nums ${
-                            tx.tx_type === 'debit' ? 'text-[#D97706]' : 'text-[#15803D]'
+                          className={`font-semibold tabular-nums ${
+                            tx.tx_type === 'debit' ? 'text-[#A16207]' : 'text-[#15803D]'
                           }`}
                         >
                           {tx.tx_type === 'debit' ? '+' : '-'}
@@ -508,53 +508,53 @@ export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh
 
       {/* Add Customer Modal */}
       {showAddCust && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55  p-4">
           <form
             onSubmit={handleAddCustomer}
-            className="bg-white rounded-2xl max-w-sm w-full border border-[#E2E6E8] shadow-2xl overflow-hidden"
+            className="bg-white rounded-2xl max-w-sm w-full border border-[#E3E6E4] shadow-lg overflow-hidden"
           >
-            <div className="bg-[#315762] text-white px-5 py-3.5 flex items-center justify-between">
+            <div className="bg-[#1B3A3D] text-white px-5 py-3.5 flex items-center justify-between">
               <h3 className="text-sm font-bold">Register New Customer</h3>
               <button type="button" onClick={() => setShowAddCust(false)}>
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="p-5 space-y-3 text-xs">
-              {error && <div className="p-2 rounded-lg bg-[#FEF2F2] text-[#DC2626] font-semibold">{error}</div>}
+              {error && <div className="p-2 rounded-lg bg-[#FEF2F2] text-[#B91C1C] font-semibold">{error}</div>}
               <div>
-                <label className="font-semibold text-[#647880]">Customer Name *</label>
+                <label className="font-semibold text-[#4F5856]">Customer Name *</label>
                 <input
                   required
                   value={custForm.name}
                   onChange={(e) => setCustForm({ ...custForm, name: e.target.value })}
                   placeholder="e.g. Bharatbhai Modi"
-                  className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2"
+                  className="mt-1 w-full rounded-xl border border-[#E3E6E4] px-3 py-2"
                 />
               </div>
               <div>
-                <label className="font-semibold text-[#647880]">Mobile Number *</label>
+                <label className="font-semibold text-[#4F5856]">Mobile Number *</label>
                 <input
                   required
                   type="tel"
                   value={custForm.phone}
                   onChange={(e) => setCustForm({ ...custForm, phone: e.target.value })}
                   placeholder="e.g. 9825099887"
-                  className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2"
+                  className="mt-1 w-full rounded-xl border border-[#E3E6E4] px-3 py-2"
                 />
               </div>
               <div>
-                <label className="font-semibold text-[#647880]">Customer Type</label>
+                <label className="font-semibold text-[#4F5856]">Customer Type</label>
                 <select
                   value={custForm.customer_type}
                   onChange={(e) => setCustForm({ ...custForm, customer_type: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-[#E2E6E8] px-3 py-2 bg-white"
+                  className="mt-1 w-full rounded-xl border border-[#E3E6E4] px-3 py-2 bg-white"
                 >
                   <option value="new">New Customer</option>
                   <option value="regular">Regular Customer</option>
                   <option value="old">Old Customer</option>
                 </select>
               </div>
-              <button type="submit" disabled={busy} className="w-full py-2.5 rounded-xl bg-[#E9631A] text-white font-bold">
+              <button type="submit" disabled={busy} className="w-full py-2.5 rounded-xl bg-[#C2410C] text-white font-bold">
                 {busy ? 'Saving...' : 'Save Customer'}
               </button>
             </div>

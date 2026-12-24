@@ -207,9 +207,9 @@ export default function ReceiptModal({ sale, shop, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-      <div className="bg-white rounded-2xl max-w-md w-full border border-[#E2E6E8] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
-        <div className="bg-[#315762] text-white px-5 py-3.5 flex items-center justify-between">
+    <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/60  p-4">
+      <div className="bg-white rounded-2xl max-w-md w-full border border-[#E3E6E4] shadow-lg overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="bg-[#1B3A3D] text-white px-5 py-3.5 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-5 h-5 text-[#86EFAC]" />
             <div>
@@ -224,20 +224,20 @@ export default function ReceiptModal({ sale, shop, onClose }) {
 
         <div className="p-4 sm:p-5 overflow-y-auto space-y-3.5">
           {/* View Toggle */}
-          <div className="grid grid-cols-2 gap-1.5 bg-[#EFEFEF] p-1 rounded-xl text-xs font-bold">
+          <div className="grid grid-cols-2 gap-1.5 bg-[#F1F3F2] p-1 rounded-xl text-xs font-bold">
             <button
               onClick={() => setViewMode('image')}
               className={`py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition ${
-                viewMode === 'image' ? 'bg-white text-[#315762] shadow-xs' : 'text-[#647880]'
+                viewMode === 'image' ? 'bg-white text-[#1B3A3D] shadow-xs' : 'text-[#4F5856]'
               }`}
             >
-              <ImageIcon className="w-3.5 h-3.5 text-[#E9631A]" />
+              <ImageIcon className="w-3.5 h-3.5 text-[#C2410C]" />
               <span>Bill Image (PNG)</span>
             </button>
             <button
               onClick={() => setViewMode('receipt')}
               className={`py-1.5 rounded-lg transition ${
-                viewMode === 'receipt' ? 'bg-white text-[#315762] shadow-xs' : 'text-[#647880]'
+                viewMode === 'receipt' ? 'bg-white text-[#1B3A3D] shadow-xs' : 'text-[#4F5856]'
               }`}
             >
               <span>Text Preview</span>
@@ -245,24 +245,24 @@ export default function ReceiptModal({ sale, shop, onClose }) {
           </div>
 
           {viewMode === 'image' ? (
-            <div className="rounded-xl border border-[#E2E6E8] bg-[#EFEFEF]/60 p-2 text-center">
+            <div className="rounded-xl border border-[#E3E6E4] bg-[#F1F3F2]/60 p-2 text-center">
               {billImg?.dataUrl ? (
                 <img src={billImg.dataUrl} alt={`Bill ${sale.bill_number}`} className="w-full rounded-lg shadow-xs" />
               ) : (
-                <div className="py-12 text-xs text-[#647880]">Generating Branded Bill Image...</div>
+                <div className="py-12 text-xs text-[#4F5856]">Generating Branded Bill Image...</div>
               )}
             </div>
           ) : (
-            <div className="bg-[#EFEFEF]/70 border border-dashed border-[#315762]/30 rounded-xl p-4 space-y-3">
-              <div className="text-center border-b border-dashed border-[#315762]/25 pb-2.5 space-y-0.5">
-                <div className="text-sm font-bold text-[#1B3138]">{sale.shop_name_gu || shop?.shop_name_gu}</div>
-                <div className="text-xs text-[#647880]">
+            <div className="bg-[#F1F3F2]/70 border border-dashed border-[#1B3A3D]/30 rounded-xl p-4 space-y-3">
+              <div className="text-center border-b border-dashed border-[#1B3A3D]/25 pb-2.5 space-y-0.5">
+                <div className="text-sm font-bold text-[#161B1A]">{sale.shop_name_gu || shop?.shop_name_gu}</div>
+                <div className="text-xs text-[#4F5856]">
                   {sale.shop_name_en || shop?.shop_name_en} · {sale.shop_phone || shop?.phone}
                 </div>
-                {shopTag && <div className="text-[11px] italic text-[#E9631A]">{shopTag}</div>}
-                {shopAddr && <div className="text-[10px] text-[#647880]">{shopAddr}</div>}
-                {shopGst && <div className="text-[10px] font-mono font-bold text-[#315762]">GSTIN: {shopGst}</div>}
-                <div className="text-[11px] text-[#647880] pt-1">
+                {shopTag && <div className="text-[11px] italic text-[#C2410C]">{shopTag}</div>}
+                {shopAddr && <div className="text-[10px] text-[#4F5856]">{shopAddr}</div>}
+                {shopGst && <div className="text-[10px] font-mono font-bold text-[#1B3A3D]">GSTIN: {shopGst}</div>}
+                <div className="text-[11px] text-[#4F5856] pt-1">
                   {sale.bill_number} · {sale.customer_name}
                 </div>
               </div>
@@ -271,29 +271,29 @@ export default function ReceiptModal({ sale, shop, onClose }) {
                 {(sale.items || []).map((it, idx) => (
                   <div key={idx} className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="font-semibold text-[#1B3138]">
+                      <div className="font-semibold text-[#161B1A]">
                         {it.product_name_gu}{' '}
-                        <span className="text-[#647880] font-normal">({it.product_name_en})</span>
+                        <span className="text-[#4F5856] font-normal">({it.product_name_en})</span>
                       </div>
-                      <div className="text-[11px] text-[#647880]">
+                      <div className="text-[11px] text-[#4F5856]">
                         {it.qty_input} {String(it.unit_input).toUpperCase()}
                         {it.rate_per_base ? ` × ${formatINR(it.rate_per_base)}` : ''}
                       </div>
                     </div>
-                    <div className="font-bold tabular-nums text-[#1B3138] shrink-0">
+                    <div className="font-bold tabular-nums text-[#161B1A] shrink-0">
                       {formatINR(it.line_total)}
                     </div>
                   </div>
                 ))}
               </div>
 
-              <div className="border-t border-dashed border-[#315762]/25 pt-2.5 flex items-center justify-between">
-                <span className="text-[11px] uppercase font-bold px-2 py-0.5 rounded-full bg-[#315762] text-white">
+              <div className="border-t border-dashed border-[#1B3A3D]/25 pt-2.5 flex items-center justify-between">
+                <span className="text-[11px] uppercase font-bold px-2 py-0.5 rounded-full bg-[#1B3A3D] text-white">
                   {sale.payment_method}
                 </span>
                 <div className="text-right">
-                  <div className="text-[11px] text-[#647880]">Grand Total</div>
-                  <div className="text-lg font-extrabold text-[#1B3138] tabular-nums">
+                  <div className="text-[11px] text-[#4F5856]">Grand Total</div>
+                  <div className="text-lg font-semibold text-[#161B1A] tabular-nums">
                     {formatINR(sale.total_amount)}
                   </div>
                 </div>
@@ -308,17 +308,17 @@ export default function ReceiptModal({ sale, shop, onClose }) {
           )}
 
           {sale.soft_reminder_text && (
-            <div className="bg-[#FFFBEB] border border-[#D97706]/30 rounded-xl p-3 text-xs text-[#92400E] space-y-1">
-              <div className="font-bold">🙏 Udhar Soft Reminder Ready:</div>
+            <div className="bg-[#FEFCE8] border border-[#A16207]/30 rounded-xl p-3 text-xs text-[#92400E] space-y-1">
+              <div className="font-semibold">Udhar Soft Reminder Ready</div>
               <p className="leading-relaxed">{sale.soft_reminder_text}</p>
             </div>
           )}
 
           {/* Direct Customer WhatsApp Target */}
-          <div className="bg-[#EFEFEF]/75 border border-[#E2E6E8] rounded-xl p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div className="bg-[#F1F3F2]/75 border border-[#E3E6E4] rounded-xl p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
             <div className="min-w-0">
-              <div className="text-[10px] font-bold text-[#647880] uppercase">WhatsApp Customer Number</div>
-              <div className="text-[11px] font-semibold text-[#315762] truncate">
+              <div className="text-[11px] font-medium text-[#4F5856]">WhatsApp Customer Number</div>
+              <div className="text-[11px] font-semibold text-[#1B3A3D] truncate">
                 {waDigits ? `Direct Chat → +${waDigits}` : 'Enter 10-digit number for direct chat'}
               </div>
             </div>
@@ -328,7 +328,7 @@ export default function ReceiptModal({ sale, shop, onClose }) {
               value={targetPhone}
               onChange={(e) => setTargetPhone(e.target.value)}
               placeholder="e.g. 9879511223"
-              className="w-full sm:w-40 shrink-0 bg-white rounded-lg border border-[#E2E6E8] px-2.5 py-1.5 text-xs font-bold text-[#1B3138] focus:outline-none focus:border-[#E9631A]"
+              className="w-full sm:w-40 shrink-0 bg-white rounded-lg border border-[#E3E6E4] px-2.5 py-1.5 text-xs font-bold text-[#161B1A] focus:outline-none focus:border-[#C2410C]"
             />
           </div>
 
@@ -347,7 +347,7 @@ export default function ReceiptModal({ sale, shop, onClose }) {
           <button
             onClick={handleShareImage}
             disabled={!billImg}
-            className="w-full flex items-center justify-center gap-2 bg-[#E9631A] hover:bg-[#D35412] disabled:opacity-50 text-white text-xs font-bold py-2.5 rounded-xl shadow-xs transition"
+            className="w-full flex items-center justify-center gap-2 bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-50 text-white text-xs font-bold py-2.5 rounded-xl shadow-xs transition"
           >
             <Share2 className="w-4 h-4" />
             <span>
@@ -361,7 +361,7 @@ export default function ReceiptModal({ sale, shop, onClose }) {
             <button
               onClick={handleCopyImage}
               disabled={!billImg}
-              className="flex items-center justify-center gap-1 bg-[#315762] hover:bg-[#24424B] text-white text-[11px] font-semibold py-2 rounded-xl transition"
+              className="flex items-center justify-center gap-1 bg-[#1B3A3D] hover:bg-[#1B3A3D] text-white text-[11px] font-semibold py-2 rounded-xl transition"
             >
               <Copy className="w-3.5 h-3.5" />
               <span>{copiedImage ? 'Copied!' : 'Copy Img'}</span>
@@ -369,7 +369,7 @@ export default function ReceiptModal({ sale, shop, onClose }) {
             <button
               onClick={handleDownloadImage}
               disabled={!billImg}
-              className="flex items-center justify-center gap-1 bg-[#EFEFEF] hover:bg-[#E2E6E8] text-[#1B3138] text-[11px] font-semibold py-2 rounded-xl transition"
+              className="flex items-center justify-center gap-1 bg-[#F1F3F2] hover:bg-[#E3E6E4] text-[#161B1A] text-[11px] font-semibold py-2 rounded-xl transition"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Save PNG</span>
@@ -377,27 +377,27 @@ export default function ReceiptModal({ sale, shop, onClose }) {
             <button
               onClick={handlePrintThermal}
               disabled={!billImg}
-              className="flex items-center justify-center gap-1 bg-[#EFEFEF] hover:bg-[#E2E6E8] text-[#1B3138] text-[11px] font-semibold py-2 rounded-xl transition"
+              className="flex items-center justify-center gap-1 bg-[#F1F3F2] hover:bg-[#E3E6E4] text-[#161B1A] text-[11px] font-semibold py-2 rounded-xl transition"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>Print</span>
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#EFEFEF]">
+          <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#F1F3F2]">
             <a
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
               onClick={handleOpenWhatsAppText}
-              className="flex items-center justify-center gap-1.5 bg-[#315762] hover:bg-[#24424B] text-white text-xs font-bold py-2 rounded-xl transition"
+              className="flex items-center justify-center gap-1.5 bg-[#1B3A3D] hover:bg-[#1B3A3D] text-white text-xs font-bold py-2 rounded-xl transition"
             >
               <MessageCircle className="w-3.5 h-3.5" />
               <span>{waDigits ? 'Text Only (Direct)' : 'WhatsApp Text'}</span>
             </a>
             <button
               onClick={handleCopyText}
-              className="flex items-center justify-center gap-1.5 bg-[#EFEFEF] hover:bg-[#E2E6E8] text-[#1B3138] text-xs font-bold py-2 rounded-xl transition"
+              className="flex items-center justify-center gap-1.5 bg-[#F1F3F2] hover:bg-[#E3E6E4] text-[#161B1A] text-xs font-bold py-2 rounded-xl transition"
             >
               <Copy className="w-3.5 h-3.5" />
               <span>{copiedText ? 'Text Copied!' : 'Copy Bill Text'}</span>

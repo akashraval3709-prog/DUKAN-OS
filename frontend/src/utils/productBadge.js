@@ -361,10 +361,10 @@ export function getSmartProductBadge(product) {
   const fallbackStyle = CATEGORY_FALLBACK[product?.category] || {
     emoji: '📦',
     shortTag: 'ITEM',
-    bg: '#F4F6F8',
-    border: '#DCE2E7',
-    text: '#315762',
-    pill: '#E2E8F0',
+    bg: '#F1F3F2',
+    border: '#E3E6E4',
+    text: '#1B3A3D',
+    pill: '#E3E6E4',
   };
 
   const rawEmoji = product?.emoji && product.emoji !== '🛒' ? product.emoji : '';

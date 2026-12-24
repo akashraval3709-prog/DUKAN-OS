@@ -75,11 +75,11 @@ export default function ProductPhotoField({
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[#F4F6F8] border border-[#E4E8EC]">
+      <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[#F6F7F6] border border-[#E3E6E4]">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <ProductVisual product={previewProduct} size="thumb" />
           <div className="min-w-0">
-            <div className="text-[11px] font-bold text-[#0F1F24] truncate">
+            <div className="text-[11px] font-bold text-[#161B1A] truncate">
               {imageUrl
                 ? isGu
                   ? 'અસલી વસ્તુનો ફોટો (Ready)'
@@ -88,7 +88,7 @@ export default function ProductPhotoField({
                 ? 'સ્માર્ટ નેમ બેજ (Auto Live)'
                 : 'Smart Name Badge (Auto Live)'}
             </div>
-            <div className="text-[10px] text-[#5B6B73] truncate">
+            <div className="text-[10px] text-[#4F5856] truncate">
               {imageUrl
                 ? isGu
                   ? 'બિલ, સ્ટોક અને સ્ટોર કાર્ડમાં દેખાશે.'
@@ -105,7 +105,7 @@ export default function ProductPhotoField({
             type="button"
             disabled={searching}
             onClick={handleSearchByName}
-            className="px-2 py-1.5 rounded-lg bg-[#315762] hover:bg-[#24424B] disabled:opacity-60 text-white text-[10px] font-semibold inline-flex items-center gap-1 transition"
+            className="px-2 py-1.5 rounded-lg bg-[#1B3A3D] hover:bg-[#1B3A3D] disabled:opacity-60 text-white text-[10px] font-semibold inline-flex items-center gap-1 transition"
           >
             {searching ? <Loader2 className="w-3 h-3 animate-spin" /> : <Search className="w-3 h-3" />}
             <span>{isGu ? 'ફોટો શોધો' : 'Find Photo'}</span>
@@ -114,9 +114,9 @@ export default function ProductPhotoField({
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
-            className="px-2 py-1.5 rounded-lg bg-white border border-[#DCE2E7] hover:border-[#E9631A] text-[10px] font-semibold text-[#0F1F24] inline-flex items-center gap-1"
+            className="px-2 py-1.5 rounded-lg bg-white border border-[#D8DDDA] hover:border-[#C2410C] text-[10px] font-semibold text-[#161B1A] inline-flex items-center gap-1"
           >
-            <Camera className="w-3 h-3 text-[#E9631A]" />
+            <Camera className="w-3 h-3 text-[#C2410C]" />
             <span>{imageUrl ? (isGu ? 'બદલો' : 'Cam') : isGu ? 'ફોટો લો' : 'Cam'}</span>
           </button>
 
@@ -125,7 +125,7 @@ export default function ProductPhotoField({
               type="button"
               onClick={() => onImageChange?.('')}
               title="Remove photo and use Smart Badge"
-              className="p-1.5 rounded-lg bg-white border border-[#DCE2E7] text-[#B91C1C] hover:bg-[#FEF2F2]"
+              className="p-1.5 rounded-lg bg-white border border-[#D8DDDA] text-[#B91C1C] hover:bg-[#FEF2F2]"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -159,7 +159,7 @@ export default function ProductPhotoField({
                   if (item.emoji) onEmojiChange?.(item.emoji);
                   setSearchResults(null);
                 }}
-                className="p-1.5 rounded-lg bg-white border border-[#DCE2E7] hover:border-[#E9631A] text-left space-y-1 transition"
+                className="p-1.5 rounded-lg bg-white border border-[#D8DDDA] hover:border-[#C2410C] text-left space-y-1 transition"
               >
                 <img
                   src={item.image_url}
@@ -167,8 +167,8 @@ export default function ProductPhotoField({
                   className="w-full h-14 object-contain rounded bg-white"
                   loading="lazy"
                 />
-                <div className="text-[9px] font-semibold text-[#0F1F24] truncate">{item.name_en}</div>
-                <div className="text-[8px] text-[#5B6B73] truncate">{item.source}</div>
+                <div className="text-[9px] font-semibold text-[#161B1A] truncate">{item.name_en}</div>
+                <div className="text-[8px] text-[#4F5856] truncate">{item.source}</div>
               </button>
             ))}
           </div>
@@ -182,7 +182,7 @@ export default function ProductPhotoField({
           <button
             type="button"
             onClick={() => setShowEmojis((v) => !v)}
-            className="text-[10px] font-semibold text-[#5B6B73] hover:text-[#0F1F24] inline-flex items-center gap-1"
+            className="text-[10px] font-semibold text-[#4F5856] hover:text-[#161B1A] inline-flex items-center gap-1"
           >
             <span>
               {isGu ? `ફૉલબેક આઇકન (${emoji || '🛒'}) બદલો` : `Custom Icon (${emoji || '🛒'})`}
@@ -200,7 +200,7 @@ export default function ProductPhotoField({
                     setShowEmojis(false);
                   }}
                   className={`w-7 h-7 rounded-md border text-sm ${
-                    emoji === em ? 'border-[#E9631A] bg-[#FFF8F4]' : 'border-[#E4E8EC]'
+                    emoji === em ? 'border-[#C2410C] bg-[#FFF3ED]' : 'border-[#E3E6E4]'
                   }`}
                 >
                   {em}

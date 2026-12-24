@@ -35,7 +35,7 @@ function getShopBranding(sale, shopOverride = null) {
     shop_logo_url: sale.shop_logo_url !== undefined ? sale.shop_logo_url : s.logo_url || null,
     shop_tagline: sale.shop_tagline !== undefined ? sale.shop_tagline : s.tagline || '',
     shop_gst_number: sale.shop_gst_number !== undefined ? sale.shop_gst_number : s.gst_number || '',
-    shop_bill_theme_color: sale.shop_bill_theme_color || s.bill_theme_color || '#1E3940',
+    shop_bill_theme_color: sale.shop_bill_theme_color || s.bill_theme_color || '#142326',
     shop_bill_footer_note:
       sale.shop_bill_footer_note !== undefined ? sale.shop_bill_footer_note : s.bill_footer_note || '',
     shop_bill_terms: sale.shop_bill_terms !== undefined ? sale.shop_bill_terms : s.bill_terms || '',
@@ -71,7 +71,7 @@ export function orderToSaleReceipt(order, shop) {
     shop_logo_url: shop?.logo_url || null,
     shop_tagline: shop?.tagline || '',
     shop_gst_number: shop?.gst_number || '',
-    shop_bill_theme_color: shop?.bill_theme_color || '#1E3940',
+    shop_bill_theme_color: shop?.bill_theme_color || '#142326',
     shop_bill_footer_note: shop?.bill_footer_note || '',
     shop_bill_terms: shop?.bill_terms || '',
     shop_signature_label: shop?.signature_label || '',
@@ -122,7 +122,7 @@ export async function generateBillImage(sale, shopOverride = null) {
   const logoImg = await loadImage(brand.shop_logo_url);
   const themeColor = /^#[0-9a-fA-F]{6}$/.test(brand.shop_bill_theme_color)
     ? brand.shop_bill_theme_color
-    : '#1E3940';
+    : '#142326';
 
   const items = sale.items || [];
   const width = 760;
@@ -151,7 +151,7 @@ export async function generateBillImage(sale, shopOverride = null) {
   const ctx = canvas.getContext('2d');
 
   // Outer soft background
-  ctx.fillStyle = '#F4F6F8';
+  ctx.fillStyle = '#F6F7F6';
   ctx.fillRect(0, 0, width, height);
 
   // Main white invoice card
@@ -159,7 +159,7 @@ export async function generateBillImage(sale, shopOverride = null) {
   ctx.fillStyle = '#FFFFFF';
   roundRect(ctx, pad, pad, cardW, cardH, 18);
   ctx.fill();
-  ctx.strokeStyle = '#DCE2E7';
+  ctx.strokeStyle = '#E3E6E4';
   ctx.lineWidth = 2;
   ctx.stroke();
 
@@ -170,13 +170,13 @@ export async function generateBillImage(sale, shopOverride = null) {
   ctx.fillStyle = themeColor;
   ctx.fillRect(pad, pad, cardW, headerH);
   // Subtle bottom accent stripe
-  ctx.fillStyle = '#E9631A';
+  ctx.fillStyle = '#C2410C';
   ctx.fillRect(pad, pad + headerH - 4, cardW, 4);
   ctx.restore();
   // Square lower corners below top curve
   ctx.fillStyle = themeColor;
   ctx.fillRect(pad, pad + 26, cardW, headerH - 30);
-  ctx.fillStyle = '#E9631A';
+  ctx.fillStyle = '#C2410C';
   ctx.fillRect(pad, pad + headerH - 4, cardW, 4);
 
   // Shop Logo / Trademark Box (Left)

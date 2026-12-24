@@ -20,7 +20,7 @@ import { downloadCsv } from '../utils/exportCsv';
 import { translateErrorMessage } from '../utils/friendlyError';
 
 const THEME_SWATCHES = [
-  { color: '#1E3940', label: 'Slate' },
+  { color: '#142326', label: 'Slate' },
   { color: '#1E3A8A', label: 'Navy' },
   { color: '#14532D', label: 'Forest' },
   { color: '#1F2937', label: 'Charcoal' },
@@ -39,8 +39,8 @@ const EMPTY_FORM = {
   tagline: '',
   gst_number: '',
   bill_prefix: 'BILL',
-  bill_theme_color: '#1E3940',
-  bill_footer_note: 'આભાર! ફરી પધારજો 🙏',
+  bill_theme_color: '#142326',
+  bill_footer_note: 'આભાર, ફરી પધારજો.',
   bill_terms: '',
   signature_label: '',
   show_watermark: true,
@@ -142,7 +142,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
         tagline: shop.tagline || '',
         gst_number: shop.gst_number || '',
         bill_prefix: shop.bill_prefix || 'BILL',
-        bill_theme_color: shop.bill_theme_color || '#1E3940',
+        bill_theme_color: shop.bill_theme_color || '#142326',
         bill_footer_note: shop.bill_footer_note || '',
         bill_terms: shop.bill_terms || '',
         signature_label: shop.signature_label || '',
@@ -329,10 +329,10 @@ export default function ProfileView({ shop, health, products = [], customers = [
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold tracking-tight text-[#0F1F24]">
+          <h1 className="text-lg font-bold tracking-tight text-[#161B1A]">
             {t('settingsTitle')}
           </h1>
-          <p className="text-xs text-[#5B6B73] mt-0.5">
+          <p className="text-xs text-[#4F5856] mt-0.5">
             {t('settingsSub')}
           </p>
         </div>
@@ -340,7 +340,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
         <div className="flex flex-wrap items-center gap-2">
           <LanguageToggle variant="light" />
           {health && (
-            <span className="text-[11px] font-medium px-2.5 py-1 rounded-md bg-white border border-[#E4E8EC] text-[#15803D] inline-flex items-center gap-1.5">
+            <span className="text-[11px] font-medium px-2.5 py-1 rounded-md bg-white border border-[#E3E6E4] text-[#15803D] inline-flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" />
               {dbLabel}
             </span>
@@ -353,9 +353,9 @@ export default function ProfileView({ shop, health, products = [], customers = [
               setShowResetConfirm(true);
             }}
             disabled={saving}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#E4E8EC] hover:border-[#E9631A] text-xs font-semibold text-[#5B6B73] hover:text-[#0F1F24]"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#E3E6E4] hover:border-[#C2410C] text-xs font-semibold text-[#4F5856] hover:text-[#161B1A]"
           >
-            <RotateCcw className="w-3.5 h-3.5 text-[#E9631A]" />
+            <RotateCcw className="w-3.5 h-3.5 text-[#C2410C]" />
             <span>{t('resetData')}</span>
           </button>
         </div>
@@ -373,12 +373,12 @@ export default function ProfileView({ shop, health, products = [], customers = [
       )}
 
       {/* Mobile Pane Toggle (< xl): Edit Settings vs Live Bill Preview */}
-      <div className="xl:hidden grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#E8ECEF] border border-[#DCE2E7] text-xs font-semibold">
+      <div className="xl:hidden grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#ECEFED] border border-[#D8DDDA] text-xs font-semibold">
         <button
           type="button"
           onClick={() => setMobilePane('form')}
           className={`py-2 rounded-md transition ${
-            mobilePane === 'form' ? 'bg-white text-[#0F1F24] shadow-2xs' : 'text-[#5B6B73]'
+            mobilePane === 'form' ? 'bg-white text-[#161B1A] shadow-2xs' : 'text-[#4F5856]'
           }`}
         >
           Shop &amp; Brand Settings
@@ -387,7 +387,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
           type="button"
           onClick={() => setMobilePane('preview')}
           className={`py-2 rounded-md transition ${
-            mobilePane === 'preview' ? 'bg-[#1E3940] text-white shadow-2xs' : 'text-[#5B6B73]'
+            mobilePane === 'preview' ? 'bg-[#142326] text-white shadow-2xs' : 'text-[#4F5856]'
           }`}
         >
           Live Bill Preview
@@ -399,104 +399,104 @@ export default function ProfileView({ shop, health, products = [], customers = [
         <form onSubmit={handleSave} className={`xl:col-span-7 space-y-4 text-xs ${mobilePane === 'preview' ? 'hidden xl:block' : 'block'}`}>
           {/* Card 1: Store Details */}
           <div className="surface-card p-4 space-y-3">
-            <div className="flex items-center gap-2 pb-2 border-b border-[#EDF0F2]">
-              <Store className="w-4 h-4 text-[#315762]" />
-              <span className="text-sm font-bold text-[#0F1F24]">Store Details</span>
+            <div className="flex items-center gap-2 pb-2 border-b border-[#ECEFED]">
+              <Store className="w-4 h-4 text-[#1B3A3D]" />
+              <span className="text-sm font-bold text-[#161B1A]">Store Details</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="font-medium text-[#5B6B73]">Shop Name (Gujarati) *</label>
+                <label className="font-medium text-[#4F5856]">Shop Name (Gujarati) *</label>
                 <input
                   required
                   value={form.shop_name_gu}
                   onChange={(e) => setForm({ ...form, shop_name_gu: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-3 py-2"
+                  className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-3 py-2"
                 />
               </div>
               <div>
-                <label className="font-medium text-[#5B6B73]">Shop Name (English) *</label>
+                <label className="font-medium text-[#4F5856]">Shop Name (English) *</label>
                 <input
                   required
                   value={form.shop_name_en}
                   onChange={(e) => setForm({ ...form, shop_name_en: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-3 py-2"
+                  className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-3 py-2"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="font-medium text-[#5B6B73]">Owner Name *</label>
+                <label className="font-medium text-[#4F5856]">Owner Name *</label>
                 <input
                   required
                   value={form.owner_name}
                   onChange={(e) => setForm({ ...form, owner_name: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-3 py-2"
+                  className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-3 py-2"
                 />
               </div>
               <div>
-                <label className="font-medium text-[#5B6B73]">Phone Number *</label>
+                <label className="font-medium text-[#4F5856]">Phone Number *</label>
                 <input
                   required
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-3 py-2"
+                  className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-3 py-2"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="font-medium text-[#5B6B73]">Shop UPI ID (for Live QR) *</label>
+                <label className="font-medium text-[#4F5856]">Shop UPI ID (for Live QR) *</label>
                 <input
                   required
                   value={form.upi_id}
                   onChange={(e) => setForm({ ...form, upi_id: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-3 py-2 font-mono"
+                  className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-3 py-2 font-mono"
                 />
               </div>
               <div>
-                <label className="font-medium text-[#5B6B73]">Monthly Fixed Expense (₹)</label>
+                <label className="font-medium text-[#4F5856]">Monthly Fixed Expense (₹)</label>
                 <input
                   type="number"
                   value={form.monthly_fixed_expense}
                   onChange={(e) => setForm({ ...form, monthly_fixed_expense: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-3 py-2"
+                  className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-3 py-2"
                 />
               </div>
             </div>
 
             <div>
-              <label className="font-medium text-[#5B6B73]">Shop Address *</label>
+              <label className="font-medium text-[#4F5856]">Shop Address *</label>
               <input
                 required
                 value={form.address}
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-3 py-2"
+                className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-3 py-2"
               />
             </div>
           </div>
 
           {/* Card 2: Custom Trademark & Branded Bill Settings */}
           <div className="surface-card p-4 space-y-3.5">
-            <div className="flex items-center gap-2 pb-2 border-b border-[#EDF0F2]">
-              <FileBadge2 className="w-4 h-4 text-[#E9631A]" />
+            <div className="flex items-center gap-2 pb-2 border-b border-[#ECEFED]">
+              <FileBadge2 className="w-4 h-4 text-[#C2410C]" />
               <div>
-                <div className="text-sm font-bold text-[#0F1F24]">Custom Bill &amp; Trademark Branding</div>
-                <div className="text-[11px] text-[#5B6B73]">
+                <div className="text-sm font-bold text-[#161B1A]">Custom Bill &amp; Trademark Branding</div>
+                <div className="text-[11px] text-[#4F5856]">
                   Applies to PNG Bills, WhatsApp sharing, and Thermal Prints.
                 </div>
               </div>
             </div>
 
             {/* Logo / Trademark Upload */}
-            <div className="flex flex-wrap items-center gap-3 p-3 rounded-lg bg-[#F4F6F8] border border-[#E4E8EC]">
-              <div className="w-16 h-16 rounded-xl bg-white border border-[#DCE2E7] flex items-center justify-center overflow-hidden shrink-0">
+            <div className="flex flex-wrap items-center gap-3 p-3 rounded-lg bg-[#F6F7F6] border border-[#E3E6E4]">
+              <div className="w-16 h-16 rounded-xl bg-white border border-[#D8DDDA] flex items-center justify-center overflow-hidden shrink-0">
                 {form.logo_url ? (
                   <img src={form.logo_url} alt="Shop Logo" className="w-full h-full object-contain p-1" />
                 ) : (
-                  <span className="text-lg font-extrabold text-[#315762]">
+                  <span className="text-lg font-semibold text-[#1B3A3D]">
                     {(form.shop_name_en || 'S')
                       .trim()
                       .split(/\s+/)
@@ -507,13 +507,13 @@ export default function ProfileView({ shop, health, products = [], customers = [
                 )}
               </div>
               <div className="flex-1 min-w-[180px] space-y-1.5">
-                <div className="font-semibold text-[#0F1F24]">Shop Logo / Trademark</div>
-                <div className="text-[11px] text-[#5B6B73]">PNG, JPG, or WebP (auto-optimized for crisp bills)</div>
+                <div className="font-semibold text-[#161B1A]">Shop Logo / Trademark</div>
+                <div className="text-[11px] text-[#4F5856]">PNG, JPG, or WebP (auto-optimized for crisp bills)</div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => logoInputRef.current?.click()}
-                    className="px-3 py-1.5 rounded-md bg-[#1E3940] hover:bg-[#162C31] text-white text-[11px] font-semibold inline-flex items-center gap-1.5"
+                    className="px-3 py-1.5 rounded-md bg-[#142326] hover:bg-[#142326] text-white text-[11px] font-semibold inline-flex items-center gap-1.5"
                   >
                     <ImageUp className="w-3.5 h-3.5" />
                     <span>{form.logo_url ? 'Change Logo' : 'Upload Logo'}</span>
@@ -522,7 +522,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
                     <button
                       type="button"
                       onClick={() => setForm((prev) => ({ ...prev, logo_url: null }))}
-                      className="px-2.5 py-1.5 rounded-md bg-white border border-[#E4E8EC] hover:border-[#B91C1C] text-[#B91C1C] text-[11px] font-semibold inline-flex items-center gap-1"
+                      className="px-2.5 py-1.5 rounded-md bg-white border border-[#E3E6E4] hover:border-[#B91C1C] text-[#B91C1C] text-[11px] font-semibold inline-flex items-center gap-1"
                     >
                       <Trash2 className="w-3 h-3" /> Remove
                     </button>
@@ -540,42 +540,42 @@ export default function ProfileView({ shop, health, products = [], customers = [
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="font-medium text-[#5B6B73]">Shop Tagline / Slogan</label>
+                <label className="font-medium text-[#4F5856]">Shop Tagline / Slogan</label>
                 <input
                   value={form.tagline}
                   onChange={(e) => setForm({ ...form, tagline: e.target.value })}
                   placeholder="e.g. Quality Grocery Since 1998"
-                  className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-3 py-2"
+                  className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-3 py-2"
                 />
               </div>
               <div>
-                <label className="font-medium text-[#5B6B73]">GSTIN (Optional — enables Tax Invoice)</label>
+                <label className="font-medium text-[#4F5856]">GSTIN (Optional — enables Tax Invoice)</label>
                 <input
                   value={form.gst_number}
                   onChange={(e) => setForm({ ...form, gst_number: e.target.value.toUpperCase() })}
                   placeholder="e.g. 24AABCU9603R1ZM"
-                  className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-3 py-2 font-mono"
+                  className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-3 py-2 font-mono"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="font-medium text-[#5B6B73]">Bill Number Prefix</label>
+                <label className="font-medium text-[#4F5856]">Bill Number Prefix</label>
                 <input
                   maxLength={12}
                   value={form.bill_prefix}
                   onChange={(e) => setForm({ ...form, bill_prefix: e.target.value.toUpperCase() })}
                   placeholder="e.g. PK"
-                  className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-3 py-2 font-mono font-bold"
+                  className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-3 py-2 font-mono font-bold"
                 />
-                <div className="text-[10px] text-[#5B6B73] mt-0.5">
+                <div className="text-[10px] text-[#4F5856] mt-0.5">
                   Example: <strong>{(form.bill_prefix || 'BILL').toUpperCase()}-1001</strong>
                 </div>
               </div>
 
               <div>
-                <label className="font-medium text-[#5B6B73]">Bill Header Color</label>
+                <label className="font-medium text-[#4F5856]">Bill Header Color</label>
                 <div className="mt-1.5 flex items-center gap-2 flex-wrap">
                   {THEME_SWATCHES.map((sw) => (
                     <button
@@ -584,8 +584,8 @@ export default function ProfileView({ shop, health, products = [], customers = [
                       onClick={() => setForm({ ...form, bill_theme_color: sw.color })}
                       className={`px-2 py-1.5 rounded-md border text-[10px] font-semibold inline-flex items-center gap-1.5 transition ${
                         form.bill_theme_color === sw.color
-                          ? 'border-[#0F1F24] bg-[#F4F6F8] text-[#0F1F24]'
-                          : 'border-[#E4E8EC] bg-white text-[#5B6B73]'
+                          ? 'border-[#161B1A] bg-[#F6F7F6] text-[#161B1A]'
+                          : 'border-[#E3E6E4] bg-white text-[#4F5856]'
                       }`}
                     >
                       <span className="w-3 h-3 rounded-full" style={{ backgroundColor: sw.color }} />
@@ -598,60 +598,60 @@ export default function ProfileView({ shop, health, products = [], customers = [
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="font-medium text-[#5B6B73]">Footer Greeting</label>
+                <label className="font-medium text-[#4F5856]">Footer Greeting</label>
                 <input
                   value={form.bill_footer_note}
                   onChange={(e) => setForm({ ...form, bill_footer_note: e.target.value })}
                   placeholder="આભાર! ફરી પધારજો 🙏"
-                  className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-3 py-2"
+                  className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-3 py-2"
                 />
               </div>
               <div>
-                <label className="font-medium text-[#5B6B73]">Authorized Signatory Label</label>
+                <label className="font-medium text-[#4F5856]">Authorized Signatory Label</label>
                 <input
                   value={form.signature_label}
                   onChange={(e) => setForm({ ...form, signature_label: e.target.value })}
                   placeholder="e.g. For Patel Kirana Store"
-                  className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-3 py-2"
+                  className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-3 py-2"
                 />
               </div>
             </div>
 
             <div>
-              <label className="font-medium text-[#5B6B73]">Terms &amp; Conditions (Optional)</label>
+              <label className="font-medium text-[#4F5856]">Terms &amp; Conditions (Optional)</label>
               <textarea
                 rows={2}
                 value={form.bill_terms}
                 onChange={(e) => setForm({ ...form, bill_terms: e.target.value })}
                 placeholder="e.g. Goods once sold can be exchanged within 3 days with original bill."
-                className="mt-1 w-full rounded-lg border border-[#E4E8EC] px-3 py-2"
+                className="mt-1 w-full rounded-lg border border-[#E3E6E4] px-3 py-2"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-              <label className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-[#E4E8EC] bg-[#FAFBFC] cursor-pointer">
+              <label className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-[#E3E6E4] bg-[#F9FAFA] cursor-pointer">
                 <div>
-                  <div className="font-semibold text-[#0F1F24]">Shop Watermark</div>
-                  <div className="text-[10px] text-[#5B6B73]">Faint shop name behind bill items</div>
+                  <div className="font-semibold text-[#161B1A]">Shop Watermark</div>
+                  <div className="text-[10px] text-[#4F5856]">Faint shop name behind bill items</div>
                 </div>
                 <input
                   type="checkbox"
                   checked={Boolean(form.show_watermark)}
                   onChange={(e) => setForm({ ...form, show_watermark: e.target.checked })}
-                  className="w-4 h-4 accent-[#E9631A]"
+                  className="w-4 h-4 accent-[#C2410C]"
                 />
               </label>
 
-              <label className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-[#E4E8EC] bg-[#FAFBFC] cursor-pointer">
+              <label className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-[#E3E6E4] bg-[#F9FAFA] cursor-pointer">
                 <div>
-                  <div className="font-semibold text-[#0F1F24]">Show "Powered by DukaanOS"</div>
-                  <div className="text-[10px] text-[#5B6B73]">Keep off for 100% own brand bill</div>
+                  <div className="font-semibold text-[#161B1A]">Show "Powered by DukaanOS"</div>
+                  <div className="text-[10px] text-[#4F5856]">Keep off for 100% own brand bill</div>
                 </div>
                 <input
                   type="checkbox"
                   checked={Boolean(form.show_powered_by)}
                   onChange={(e) => setForm({ ...form, show_powered_by: e.target.checked })}
-                  className="w-4 h-4 accent-[#E9631A]"
+                  className="w-4 h-4 accent-[#C2410C]"
                 />
               </label>
             </div>
@@ -659,7 +659,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
             <button
               type="submit"
               disabled={saving}
-              className="w-full sm:w-auto px-6 py-2.5 rounded-lg bg-[#E9631A] hover:bg-[#D35412] text-white font-semibold transition"
+              className="w-full sm:w-auto px-6 py-2.5 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white font-semibold transition"
             >
               {saving ? 'Saving Settings...' : 'Save Settings & Branding'}
             </button>
@@ -669,62 +669,62 @@ export default function ProfileView({ shop, health, products = [], customers = [
         {/* RIGHT: Live Bill Preview + Backups */}
         <div className={`xl:col-span-5 space-y-4 xl:sticky xl:top-4 ${mobilePane === 'form' ? 'hidden xl:block' : 'block'}`}>
           <div className="surface-card overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-[#E4E8EC] bg-[#FAFBFC] flex items-center justify-between">
-              <span className="text-xs font-bold text-[#0F1F24]">Live Bill Preview</span>
-              <span className="text-[10px] font-medium text-[#5B6B73]">Updates as you edit</span>
+            <div className="px-4 py-2.5 border-b border-[#E3E6E4] bg-[#F9FAFA] flex items-center justify-between">
+              <span className="text-xs font-bold text-[#161B1A]">Live Bill Preview</span>
+              <span className="text-[10px] font-medium text-[#4F5856]">Updates as you edit</span>
             </div>
-            <div className="p-3 bg-[#F4F6F8]">
+            <div className="p-3 bg-[#F6F7F6]">
               {previewUrl ? (
-                <img src={previewUrl} alt="Live Branded Bill Preview" className="w-full rounded-lg border border-[#E4E8EC] shadow-xs" />
+                <img src={previewUrl} alt="Live Branded Bill Preview" className="w-full rounded-lg border border-[#E3E6E4] shadow-xs" />
               ) : (
-                <div className="py-14 text-center text-xs text-[#5B6B73]">Rendering preview...</div>
+                <div className="py-14 text-center text-xs text-[#4F5856]">Rendering preview...</div>
               )}
             </div>
           </div>
 
           <div className="surface-card p-4 space-y-2.5 text-xs">
-            <div className="font-bold text-[#0F1F24] text-sm">Backups &amp; Exports</div>
+            <div className="font-bold text-[#161B1A] text-sm">Backups &amp; Exports</div>
             <div className="space-y-1.5">
               <button
                 type="button"
                 onClick={onOpenExpenses}
-                className="w-full text-left px-3 py-2 rounded-lg bg-[#F4F6F8] hover:bg-[#EDF0F2] border border-[#E4E8EC] flex items-center justify-between font-semibold text-[#0F1F24]"
+                className="w-full text-left px-3 py-2 rounded-lg bg-[#F6F7F6] hover:bg-[#ECEFED] border border-[#E3E6E4] flex items-center justify-between font-semibold text-[#161B1A]"
               >
                 <span className="inline-flex items-center gap-2">
-                  <Receipt className="w-4 h-4 text-[#E9631A]" /> Daily Shop Expenses
+                  <Receipt className="w-4 h-4 text-[#C2410C]" /> Daily Shop Expenses
                 </span>
-                <span className="text-[#5B6B73]">→</span>
+                <span className="text-[#4F5856]">→</span>
               </button>
               <button
                 type="button"
                 onClick={handleExportSales}
-                className="w-full text-left px-3 py-2 rounded-lg bg-white hover:bg-[#F4F6F8] border border-[#E4E8EC] flex items-center justify-between font-medium text-[#0F1F24]"
+                className="w-full text-left px-3 py-2 rounded-lg bg-white hover:bg-[#F6F7F6] border border-[#E3E6E4] flex items-center justify-between font-medium text-[#161B1A]"
               >
                 <span>Export Sales &amp; Bills (CSV)</span>
-                <Download className="w-3.5 h-3.5 text-[#5B6B73]" />
+                <Download className="w-3.5 h-3.5 text-[#4F5856]" />
               </button>
               <button
                 type="button"
                 onClick={handleExportInventory}
-                className="w-full text-left px-3 py-2 rounded-lg bg-white hover:bg-[#F4F6F8] border border-[#E4E8EC] flex items-center justify-between font-medium text-[#0F1F24]"
+                className="w-full text-left px-3 py-2 rounded-lg bg-white hover:bg-[#F6F7F6] border border-[#E3E6E4] flex items-center justify-between font-medium text-[#161B1A]"
               >
                 <span>Export Inventory &amp; Batches (CSV)</span>
-                <Download className="w-3.5 h-3.5 text-[#5B6B73]" />
+                <Download className="w-3.5 h-3.5 text-[#4F5856]" />
               </button>
               <button
                 type="button"
                 onClick={handleExportCustomers}
-                className="w-full text-left px-3 py-2 rounded-lg bg-white hover:bg-[#F4F6F8] border border-[#E4E8EC] flex items-center justify-between font-medium text-[#0F1F24]"
+                className="w-full text-left px-3 py-2 rounded-lg bg-white hover:bg-[#F6F7F6] border border-[#E3E6E4] flex items-center justify-between font-medium text-[#161B1A]"
               >
                 <span>Export Customers &amp; Udhar (CSV)</span>
-                <Download className="w-3.5 h-3.5 text-[#5B6B73]" />
+                <Download className="w-3.5 h-3.5 text-[#4F5856]" />
               </button>
             </div>
           </div>
 
           <form onSubmit={handleChangePassword} className="surface-card p-4 space-y-2.5 text-xs">
-            <div className="flex items-center gap-2 font-bold text-[#0F1F24] text-sm">
-              <Lock className="w-4 h-4 text-[#315762]" />
+            <div className="flex items-center gap-2 font-bold text-[#161B1A] text-sm">
+              <Lock className="w-4 h-4 text-[#1B3A3D]" />
               <span>{t('adminSecurity')}</span>
             </div>
             {secMsg && (
@@ -743,14 +743,14 @@ export default function ProfileView({ shop, health, products = [], customers = [
               value={secForm.current_password}
               onChange={(e) => setSecForm({ ...secForm, current_password: e.target.value })}
               placeholder="Current Password / PIN *"
-              className="w-full rounded-lg border border-[#E4E8EC] px-3 py-2"
+              className="w-full rounded-lg border border-[#E3E6E4] px-3 py-2"
             />
             <input
               type="text"
               value={secForm.new_username}
               onChange={(e) => setSecForm({ ...secForm, new_username: e.target.value })}
               placeholder="New Username (optional)"
-              className="w-full rounded-lg border border-[#E4E8EC] px-3 py-2"
+              className="w-full rounded-lg border border-[#E3E6E4] px-3 py-2"
             />
             <input
               type="password"
@@ -758,12 +758,12 @@ export default function ProfileView({ shop, health, products = [], customers = [
               value={secForm.new_password}
               onChange={(e) => setSecForm({ ...secForm, new_password: e.target.value })}
               placeholder="New PIN (6+ digits) or Password (8+ chars) *"
-              className="w-full rounded-lg border border-[#E4E8EC] px-3 py-2"
+              className="w-full rounded-lg border border-[#E3E6E4] px-3 py-2"
             />
             <button
               type="submit"
               disabled={secBusy}
-              className="w-full py-2 rounded-lg bg-[#1E3940] hover:bg-[#162C31] text-white font-semibold transition"
+              className="w-full py-2 rounded-lg bg-[#142326] hover:bg-[#142326] text-white font-semibold transition"
             >
               {secBusy ? t('loading') : t('updatePassword')}
             </button>
@@ -774,22 +774,22 @@ export default function ProfileView({ shop, health, products = [], customers = [
       {/* Safe Yes / No Reset Confirmation Popup (Web & Android App) */}
       {showResetConfirm && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55  p-4"
           onClick={() => {
             if (!saving) setShowResetConfirm(false);
           }}
         >
           <div
-            className="bg-white rounded-2xl max-w-md w-full border border-[#E4E8EC] shadow-2xl overflow-hidden"
+            className="bg-white rounded-2xl max-w-md w-full border border-[#E3E6E4] shadow-lg overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3.5 bg-[#FFF8F4] border-b border-[#FED7AA] flex items-center justify-between gap-2">
+            <div className="px-4 py-3.5 bg-[#FFF3ED] border-b border-[#F6CEBA] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#E9631A] text-white flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[#C2410C] text-white flex items-center justify-center shrink-0">
                   <AlertTriangle className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-[#0F1F24]">
+                  <h3 className="text-sm font-bold text-[#161B1A]">
                     {isGu ? 'શું તમે ખાતા ₹0 રીસેટ કરવા માંગો છો?' : 'Reset Store Accounts to ₹0?'}
                   </h3>
                   <p className="text-[11px] text-[#9A3412]">
@@ -801,7 +801,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
                 type="button"
                 disabled={saving}
                 onClick={() => setShowResetConfirm(false)}
-                className="p-1 rounded-lg text-[#5B6B73] hover:bg-white/80"
+                className="p-1 rounded-lg text-[#4F5856] hover:bg-white/80"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -836,7 +836,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
               </div>
 
               <div>
-                <label className="font-semibold text-[#5B6B73]">
+                <label className="font-semibold text-[#4F5856]">
                   {isGu ? 'કન્ફર્મ કરવા Owner Password / PIN દાખલ કરો *' : 'Confirm Owner Password / PIN *'}
                 </label>
                 <input
@@ -848,7 +848,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
                     if (resetErr) setResetErr('');
                   }}
                   placeholder={isGu ? 'તમારો PIN / પાસવર્ડ લખો' : 'Enter current PIN / password'}
-                  className="mt-1 w-full rounded-xl border border-[#E4E8EC] bg-[#FAFBFC] px-3 py-2 text-xs font-semibold focus:bg-white focus:border-[#E9631A] focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-[#E3E6E4] bg-[#F9FAFA] px-3 py-2 text-xs font-semibold focus:bg-white focus:border-[#C2410C] focus:outline-none"
                 />
                 {resetErr && (
                   <p className="mt-1 text-[11px] font-semibold text-[#B91C1C]">{resetErr}</p>
@@ -860,14 +860,14 @@ export default function ProfileView({ shop, health, products = [], customers = [
                   type="button"
                   disabled={saving}
                   onClick={() => setShowResetConfirm(false)}
-                  className="flex-1 py-2.5 px-3 rounded-xl border-2 border-[#1E3940] bg-[#1E3940] hover:bg-[#162C31] text-white font-bold text-xs transition"
+                  className="flex-1 py-2.5 px-3 rounded-xl border-2 border-[#142326] bg-[#142326] hover:bg-[#142326] text-white font-bold text-xs transition"
                 >
                   {isGu ? 'No, રદ કરો (ના)' : 'No, Keep Data'}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex-1 py-2.5 px-3 rounded-xl border border-[#DC2626] bg-[#FEF2F2] hover:bg-[#DC2626] text-[#B91C1C] hover:text-white font-bold text-xs transition disabled:opacity-60"
+                  className="flex-1 py-2.5 px-3 rounded-xl border border-[#B91C1C] bg-[#FEF2F2] hover:bg-[#B91C1C] text-[#B91C1C] hover:text-white font-bold text-xs transition disabled:opacity-60"
                 >
                   {saving
                     ? isGu ? 'રીસેટ થાય છે...' : 'Resetting...'

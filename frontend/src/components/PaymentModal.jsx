@@ -50,7 +50,7 @@ export default function PaymentModal({
     QRCode.toDataURL(upiUri, {
       width: 220,
       margin: 1,
-      color: { dark: '#1B3138', light: '#FFFFFF' },
+      color: { dark: '#161B1A', light: '#FFFFFF' },
     })
       .then((url) => {
         if (active) setQrDataUrl(url);
@@ -123,12 +123,12 @@ export default function PaymentModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-      <div className="bg-white rounded-2xl max-w-lg w-full border border-[#E2E6E8] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
-        <div className="bg-[#315762] text-white px-5 py-3.5 flex items-center justify-between">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60  p-4">
+      <div className="bg-white rounded-2xl max-w-lg w-full border border-[#E3E6E4] shadow-lg overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="bg-[#1B3A3D] text-white px-5 py-3.5 flex items-center justify-between">
           <div>
             <div className="text-xs text-white/75">{title || 'Select Payment Mode'}</div>
-            <div className="text-base font-extrabold tabular-nums">
+            <div className="text-base font-semibold tabular-nums">
               Total: {formatINR(totalAmount)}
               {customerSummary ? <span className="text-xs font-normal text-white/80"> · {customerSummary}</span> : null}
             </div>
@@ -159,8 +159,8 @@ export default function PaymentModal({
                   }}
                   className={`py-2.5 px-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition ${
                     active
-                      ? 'bg-[#E9631A] border-[#E9631A] text-white shadow-sm'
-                      : 'bg-[#EFEFEF]/60 border-[#E2E6E8] text-[#315762] hover:border-[#315762]'
+                      ? 'bg-[#C2410C] border-[#C2410C] text-white shadow-sm'
+                      : 'bg-[#F1F3F2]/60 border-[#E3E6E4] text-[#1B3A3D] hover:border-[#1B3A3D]'
                   }`}
                 >
                   <Icon className="w-4 h-4" />
@@ -171,7 +171,7 @@ export default function PaymentModal({
           </div>
 
           {activeError && (
-            <div className="bg-[#FEF2F2] border border-[#DC2626]/30 text-[#DC2626] text-xs font-semibold px-3 py-2 rounded-xl">
+            <div className="bg-[#FEF2F2] border border-[#B91C1C]/30 text-[#B91C1C] text-xs font-semibold px-3 py-2 rounded-xl">
               {activeError}
             </div>
           )}
@@ -180,12 +180,12 @@ export default function PaymentModal({
           {payMethod === 'cash' && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#1B3138]">
+                <span className="text-xs font-bold text-[#161B1A]">
                   Customer કઈ નોટ આપે છે? (Tap notes to auto-calculate return)
                 </span>
                 <button
                   onClick={() => setNoteCounts({ 500: 0, 200: 0, 100: 0, 50: 0, 20: 0, 10: 0 })}
-                  className="text-[11px] font-semibold text-[#E9631A] underline"
+                  className="text-[11px] font-semibold text-[#C2410C] underline"
                 >
                   Reset
                 </button>
@@ -198,23 +198,23 @@ export default function PaymentModal({
                     <div
                       key={val}
                       className={`rounded-xl border-2 p-2.5 transition ${
-                        cnt > 0 ? 'border-[#E9631A] bg-[#FDF0E8]/60' : 'border-[#E2E6E8] bg-[#EFEFEF]/40'
+                        cnt > 0 ? 'border-[#C2410C] bg-[#FFF3ED]/60' : 'border-[#E3E6E4] bg-[#F1F3F2]/40'
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-sm font-extrabold text-[#315762]">₹{val}</span>
-                        <span className="text-xs font-bold text-[#E9631A]">× {cnt}</span>
+                        <span className="text-sm font-semibold text-[#1B3A3D]">₹{val}</span>
+                        <span className="text-xs font-bold text-[#C2410C]">× {cnt}</span>
                       </div>
                       <div className="flex items-center gap-1.5 mt-2">
                         <button
                           onClick={() => adjustNote(val, -1)}
-                          className="flex-1 py-1 rounded-lg bg-white border border-[#E2E6E8] text-xs font-bold hover:bg-[#EFEFEF]"
+                          className="flex-1 py-1 rounded-lg bg-white border border-[#E3E6E4] text-xs font-bold hover:bg-[#F1F3F2]"
                         >
                           -
                         </button>
                         <button
                           onClick={() => adjustNote(val, 1)}
-                          className="flex-1 py-1 rounded-lg bg-[#315762] text-white text-xs font-bold hover:bg-[#24424B]"
+                          className="flex-1 py-1 rounded-lg bg-[#1B3A3D] text-white text-xs font-bold hover:bg-[#1B3A3D]"
                         >
                           +
                         </button>
@@ -224,21 +224,21 @@ export default function PaymentModal({
                 })}
               </div>
 
-              <div className="bg-[#315762] text-white rounded-xl p-3.5 grid grid-cols-3 gap-2 text-center">
+              <div className="bg-[#1B3A3D] text-white rounded-xl p-3.5 grid grid-cols-3 gap-2 text-center">
                 <div>
                   <div className="text-[10px] text-white/70">Bill Total</div>
                   <div className="text-sm font-bold tabular-nums">{formatINR(totalAmount)}</div>
                 </div>
                 <div>
                   <div className="text-[10px] text-white/70">Cash Given</div>
-                  <div className="text-sm font-bold tabular-nums text-[#FDBA74]">
+                  <div className="text-sm font-bold tabular-nums text-[#F6CEBA]">
                     {cashReceived > 0 ? formatINR(cashReceived) : 'Exact'}
                   </div>
                 </div>
                 <div>
                   <div className="text-[10px] text-white/70">Return Change</div>
                   <div
-                    className={`text-sm font-extrabold tabular-nums ${
+                    className={`text-sm font-semibold tabular-nums ${
                       cashReceived === 0 || changeToReturn >= 0 ? 'text-[#86EFAC]' : 'text-[#FCA5A5]'
                     }`}
                   >
@@ -255,19 +255,19 @@ export default function PaymentModal({
 
           {/* Tab 2: Real Scannable Dynamic UPI QR */}
           {payMethod === 'upi' && (
-            <div className="bg-[#EFEFEF]/60 rounded-xl p-4 text-center space-y-3 border border-[#E2E6E8]">
-              <div className="text-xs font-bold text-[#1B3138]">
-                Scan in GPay / PhonePe / Paytm to Pay <span className="text-[#E9631A]">{formatINR(totalAmount)}</span>
+            <div className="bg-[#F1F3F2]/60 rounded-xl p-4 text-center space-y-3 border border-[#E3E6E4]">
+              <div className="text-xs font-bold text-[#161B1A]">
+                Scan in GPay / PhonePe / Paytm to Pay <span className="text-[#C2410C]">{formatINR(totalAmount)}</span>
               </div>
-              <div className="w-44 h-44 mx-auto bg-white p-2.5 rounded-xl border border-[#E2E6E8] shadow-xs flex items-center justify-center">
+              <div className="w-44 h-44 mx-auto bg-white p-2.5 rounded-xl border border-[#E3E6E4] shadow-xs flex items-center justify-center">
                 {qrDataUrl ? (
                   <img src={qrDataUrl} alt="Live UPI QR" className="w-full h-full object-contain" />
                 ) : (
-                  <span className="text-xs text-[#647880]">Generating QR...</span>
+                  <span className="text-xs text-[#4F5856]">Generating QR...</span>
                 )}
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2">
-                <span className="text-[11px] font-mono text-[#315762] bg-white px-3 py-1 rounded-full border border-[#E2E6E8]">
+                <span className="text-[11px] font-mono text-[#1B3A3D] bg-white px-3 py-1 rounded-full border border-[#E3E6E4]">
                   UPI: {upiId}
                 </span>
                 <a
@@ -278,7 +278,7 @@ export default function PaymentModal({
                 </a>
               </div>
               <div className="text-left">
-                <label className="text-[11px] font-semibold text-[#647880] flex items-center gap-1">
+                <label className="text-[11px] font-semibold text-[#4F5856] flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5 text-[#15803D]" /> UTR / UPI Ref No. (Optional)
                 </label>
                 <input
@@ -286,7 +286,7 @@ export default function PaymentModal({
                   placeholder="e.g. 432198765432"
                   value={upiRef}
                   onChange={(e) => setUpiRef(e.target.value)}
-                  className="mt-1 w-full text-xs font-mono rounded-lg border border-[#E2E6E8] bg-white px-3 py-2"
+                  className="mt-1 w-full text-xs font-mono rounded-lg border border-[#E3E6E4] bg-white px-3 py-2"
                 />
               </div>
             </div>
@@ -294,19 +294,19 @@ export default function PaymentModal({
 
           {/* Tab 3: Card POS */}
           {payMethod === 'card' && (
-            <div className="bg-[#EFEFEF]/60 rounded-xl p-4 space-y-3 border border-[#E2E6E8]">
-              <div className="text-xs font-bold text-[#1B3138]">Card Machine (POS) Payment</div>
-              <p className="text-[11px] text-[#647880]">
+            <div className="bg-[#F1F3F2]/60 rounded-xl p-4 space-y-3 border border-[#E3E6E4]">
+              <div className="text-xs font-bold text-[#161B1A]">Card Machine (POS) Payment</div>
+              <p className="text-[11px] text-[#4F5856]">
                 Swipe/Tap card on shop POS machine for <strong>{formatINR(totalAmount)}</strong> and confirm below.
               </p>
               <div>
-                <label className="text-[11px] font-semibold text-[#647880]">Card Last 4 Digits (Optional)</label>
+                <label className="text-[11px] font-semibold text-[#4F5856]">Card Last 4 Digits (Optional)</label>
                 <input
                   type="text"
                   maxLength={4}
                   value={cardLast4}
                   onChange={(e) => setCardLast4(e.target.value)}
-                  className="mt-1 w-full text-xs font-mono rounded-lg border border-[#E2E6E8] bg-white px-3 py-2"
+                  className="mt-1 w-full text-xs font-mono rounded-lg border border-[#E3E6E4] bg-white px-3 py-2"
                 />
               </div>
             </div>
@@ -314,7 +314,7 @@ export default function PaymentModal({
 
           {/* Tab 4: Udhar */}
           {payMethod === 'udhar' && (
-            <div className="bg-[#FFFBEB] rounded-xl p-4 space-y-2.5 border border-[#D97706]/30">
+            <div className="bg-[#FEFCE8] rounded-xl p-4 space-y-2.5 border border-[#A16207]/30">
               <div className="text-xs font-bold text-[#92400E]">Udhar Khata Entry + Soft Reminder</div>
               <p className="text-[11px] text-[#92400E]">
                 Customer ના ખાતામાં <strong>{formatINR(totalAmount)}</strong> ઉધાર લખાશે અને એક નમ્ર WhatsApp reminder message તૈયાર થઈ જશે.
@@ -326,14 +326,14 @@ export default function PaymentModal({
                     placeholder="Customer Name *"
                     value={newCustName}
                     onChange={(e) => onNewCustNameChange?.(e.target.value)}
-                    className="text-xs rounded-lg border border-[#D97706]/40 bg-white px-2.5 py-2"
+                    className="text-xs rounded-lg border border-[#A16207]/40 bg-white px-2.5 py-2"
                   />
                   <input
                     type="tel"
                     placeholder="Mobile Number *"
                     value={newCustPhone}
                     onChange={(e) => onNewCustPhoneChange?.(e.target.value)}
-                    className="text-xs rounded-lg border border-[#D97706]/40 bg-white px-2.5 py-2"
+                    className="text-xs rounded-lg border border-[#A16207]/40 bg-white px-2.5 py-2"
                   />
                 </div>
               )}
@@ -343,7 +343,7 @@ export default function PaymentModal({
           <button
             onClick={handleConfirm}
             disabled={submitting}
-            className="w-full py-3 rounded-xl bg-[#E9631A] hover:bg-[#D35412] text-white text-sm font-bold shadow-sm transition disabled:opacity-60"
+            className="w-full py-3 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-sm font-bold shadow-sm transition disabled:opacity-60"
           >
             {submitting
               ? isGu

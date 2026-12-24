@@ -484,12 +484,12 @@ export default function BarcodeCameraScanner({
   return (
     <div className="space-y-2">
       <div
-        className={`relative rounded-2xl overflow-hidden bg-[#102026] border-2 transition-colors ${
+        className={`relative rounded-xl overflow-hidden bg-[#102026] border-2 transition-colors ${
           flashFlash
             ? 'border-[#15803D] shadow-[0_0_0_4px_rgba(21,128,61,0.3)]'
             : isRunning
-            ? 'border-[#E9631A]/75'
-            : 'border-[#315762]/40'
+            ? 'border-[#C2410C]/75'
+            : 'border-[#1B3A3D]/40'
         } ${compact ? 'min-h-[200px]' : 'min-h-[260px]'}`}
       >
         {/* Engine 1: Native HD Video Element */}
@@ -516,17 +516,17 @@ export default function BarcodeCameraScanner({
 
         {/* Idle / Starting Overlay */}
         {!isRunning && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-5 py-6 bg-gradient-to-b from-[#1B3138] to-[#102026] text-white">
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-5 py-6 bg-[#142326] text-white">
             {starting ? (
               <>
-                <RefreshCw className="w-8 h-8 text-[#FDBA74] animate-spin mb-2" />
+                <RefreshCw className="w-8 h-8 text-[#F6CEBA] animate-spin mb-2" />
                 <p className="text-xs font-bold">Starting HD camera scanner...</p>
                 <p className="text-[11px] text-white/60 mt-0.5">EAN-13, UPC, Code-128 &amp; QR ready</p>
               </>
             ) : (
               <>
-                <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center mb-2.5 border border-white/15">
-                  <Camera className="w-6 h-6 text-[#FDBA74]" />
+                <div className="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center mb-2.5 border border-white/15">
+                  <Camera className="w-6 h-6 text-[#F6CEBA]" />
                 </div>
                 <p className="text-xs font-bold">Mobile Camera Barcode Scanner</p>
                 <p className="text-[11px] text-white/70 mt-0.5 max-w-[260px]">
@@ -537,7 +537,7 @@ export default function BarcodeCameraScanner({
                   <button
                     type="button"
                     onClick={() => startScanner()}
-                    className="px-4 py-2 rounded-xl bg-[#E9631A] hover:bg-[#D35412] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-md transition"
+                    className="px-4 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-md transition"
                   >
                     <Camera className="w-4 h-4" />
                     <span>Start Camera</span>
@@ -548,7 +548,7 @@ export default function BarcodeCameraScanner({
                     disabled={photoBusy}
                     className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center gap-1.5 border border-white/20 transition"
                   >
-                    <ImageUp className="w-4 h-4 text-[#FDBA74]" />
+                    <ImageUp className="w-4 h-4 text-[#F6CEBA]" />
                     <span>{photoBusy ? 'Reading...' : 'Scan Photo'}</span>
                   </button>
                 </div>
@@ -561,15 +561,15 @@ export default function BarcodeCameraScanner({
         {isRunning && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
             <div className="relative w-[84%] max-w-[310px] h-[46%] max-h-[135px]">
-              <div className="absolute top-0 left-0 w-5 h-5 border-t-[3px] border-l-[3px] border-[#FDBA74] rounded-tl-md" />
-              <div className="absolute top-0 right-0 w-5 h-5 border-t-[3px] border-r-[3px] border-[#FDBA74] rounded-tr-md" />
-              <div className="absolute bottom-0 left-0 w-5 h-5 border-b-[3px] border-l-[3px] border-[#FDBA74] rounded-bl-md" />
-              <div className="absolute bottom-0 right-0 w-5 h-5 border-b-[3px] border-r-[3px] border-[#FDBA74] rounded-br-md" />
-              <div className="absolute inset-x-2 h-[2px] bg-[#E9631A] shadow-[0_0_8px_#E9631A] barcode-laser-line" />
+              <div className="absolute top-0 left-0 w-5 h-5 border-t-[3px] border-l-[3px] border-[#F6CEBA] rounded-tl-md" />
+              <div className="absolute top-0 right-0 w-5 h-5 border-t-[3px] border-r-[3px] border-[#F6CEBA] rounded-tr-md" />
+              <div className="absolute bottom-0 left-0 w-5 h-5 border-b-[3px] border-l-[3px] border-[#F6CEBA] rounded-bl-md" />
+              <div className="absolute bottom-0 right-0 w-5 h-5 border-b-[3px] border-r-[3px] border-[#F6CEBA] rounded-br-md" />
+              <div className="absolute inset-x-2 h-[2px] bg-[#C2410C] shadow-[0_0_8px_#C2410C] barcode-laser-line" />
             </div>
 
-            <div className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-black/65 text-[10px] font-bold text-[#86EFAC] flex items-center gap-1.5 backdrop-blur-xs">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] animate-pulse" />
+            <div className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-black/65 text-[10px] font-bold text-[#86EFAC] flex items-center gap-1.5 ">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" />
               {engineMode === 'native' ? 'LIVE · HD NATIVE' : 'LIVE · ZXING'}
             </div>
 
@@ -599,7 +599,7 @@ export default function BarcodeCameraScanner({
             <button
               type="button"
               onClick={() => stopScanner(true)}
-              className="px-3 py-1.5 rounded-xl bg-[#FEF2F2] text-[#DC2626] border border-[#DC2626]/25 text-[11px] font-bold inline-flex items-center gap-1.5 hover:bg-[#FEE2E2] transition"
+              className="px-3 py-1.5 rounded-xl bg-[#FEF2F2] text-[#B91C1C] border border-[#B91C1C]/25 text-[11px] font-bold inline-flex items-center gap-1.5 hover:bg-[#FEE2E2] transition"
             >
               <CameraOff className="w-3.5 h-3.5" />
               <span>Stop Camera</span>
@@ -609,7 +609,7 @@ export default function BarcodeCameraScanner({
               type="button"
               onClick={() => startScanner()}
               disabled={starting}
-              className="px-3 py-1.5 rounded-xl bg-[#315762] text-white text-[11px] font-bold inline-flex items-center gap-1.5 hover:bg-[#24424B] transition disabled:opacity-60"
+              className="px-3 py-1.5 rounded-xl bg-[#1B3A3D] text-white text-[11px] font-bold inline-flex items-center gap-1.5 hover:bg-[#1B3A3D] transition disabled:opacity-60"
             >
               <Camera className="w-3.5 h-3.5" />
               <span>{starting ? 'Starting...' : 'Open Camera'}</span>
@@ -620,7 +620,7 @@ export default function BarcodeCameraScanner({
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={photoBusy}
-            className="px-2.5 py-1.5 rounded-xl bg-[#FDF0E8] hover:bg-[#FDE2D1] text-[#E9631A] border border-[#E9631A]/25 text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-60"
+            className="px-2.5 py-1.5 rounded-xl bg-[#FFF3ED] hover:bg-[#FDE2D1] text-[#C2410C] border border-[#C2410C]/25 text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-60"
             title="Use phone camera app photo for razor-sharp barcode scan"
           >
             <ImageUp className="w-3.5 h-3.5" />
@@ -631,7 +631,7 @@ export default function BarcodeCameraScanner({
             <button
               type="button"
               onClick={handleSwitchCamera}
-              className="px-2.5 py-1.5 rounded-xl bg-[#EFEFEF] hover:bg-[#E2E6E8] text-[#1B3138] text-[11px] font-semibold inline-flex items-center gap-1 transition"
+              className="px-2.5 py-1.5 rounded-xl bg-[#F1F3F2] hover:bg-[#E3E6E4] text-[#161B1A] text-[11px] font-semibold inline-flex items-center gap-1 transition"
             >
               <SwitchCamera className="w-3.5 h-3.5" />
               <span>Flip</span>
@@ -642,7 +642,7 @@ export default function BarcodeCameraScanner({
             <button
               type="button"
               onClick={handleCycleZoom}
-              className="px-2.5 py-1.5 rounded-xl bg-[#EFEFEF] hover:bg-[#E2E6E8] text-[#1B3138] text-[11px] font-semibold inline-flex items-center gap-1 transition tabular-nums"
+              className="px-2.5 py-1.5 rounded-xl bg-[#F1F3F2] hover:bg-[#E3E6E4] text-[#161B1A] text-[11px] font-semibold inline-flex items-center gap-1 transition tabular-nums"
             >
               <ZoomIn className="w-3.5 h-3.5" />
               <span>{zoomLevel.toFixed(1)}×</span>
@@ -655,8 +655,8 @@ export default function BarcodeCameraScanner({
               onClick={handleToggleTorch}
               className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1 transition ${
                 torchOn
-                  ? 'bg-[#FFFBEB] text-[#D97706] border border-[#F59E0B]/40'
-                  : 'bg-[#EFEFEF] text-[#1B3138]'
+                  ? 'bg-[#FEFCE8] text-[#A16207] border border-[#F59E0B]/40'
+                  : 'bg-[#F1F3F2] text-[#161B1A]'
               }`}
             >
               <Zap className="w-3.5 h-3.5" />
@@ -671,7 +671,7 @@ export default function BarcodeCameraScanner({
           className={`text-[11px] font-semibold px-3 py-1.5 rounded-xl ${
             photoFeedback.startsWith('Decoded')
               ? 'bg-[#ECFDF5] text-[#15803D]'
-              : 'bg-[#FFFBEB] text-[#B45309]'
+              : 'bg-[#FEFCE8] text-[#A16207]'
           }`}
         >
           {photoFeedback}

@@ -414,10 +414,10 @@ export function LanguageToggle({ variant = 'light', compact = false }) {
 
   return (
     <div
-      className={`inline-flex items-center p-0.5 rounded-lg border text-[11px] font-bold shrink-0 ${
+      className={`inline-flex items-center p-0.5 rounded-lg border text-[11px] font-medium shrink-0 ${
         dark
           ? 'bg-black/25 border-white/15'
-          : 'bg-[#F4F6F8] border-[#DCE2E7]'
+          : 'bg-[#F6F7F6] border-[#E3E6E4]'
       }`}
       role="group"
       aria-label="Language switch"
@@ -425,12 +425,12 @@ export function LanguageToggle({ variant = 'light', compact = false }) {
       <button
         type="button"
         onClick={() => setLang('gu')}
-        className={`px-2 py-1 rounded-md transition ${
+        className={`px-2 py-1 rounded-md transition-colors ${
           lang === 'gu'
-            ? 'bg-[#E9631A] text-white shadow-2xs'
+            ? 'bg-[#C2410C] text-white'
             : dark
-            ? 'text-white/70 hover:text-white'
-            : 'text-[#5B6B73] hover:text-[#0F1F24]'
+            ? 'text-white/75 hover:text-white'
+            : 'text-[#4F5856] hover:text-[#161B1A]'
         }`}
       >
         {compact ? 'ગુજ' : 'ગુજરાતી'}
@@ -438,14 +438,14 @@ export function LanguageToggle({ variant = 'light', compact = false }) {
       <button
         type="button"
         onClick={() => setLang('en')}
-        className={`px-2 py-1 rounded-md transition ${
+        className={`px-2 py-1 rounded-md transition-colors ${
           lang === 'en'
             ? dark
-              ? 'bg-white text-[#1E3940] shadow-2xs'
-              : 'bg-[#1E3940] text-white shadow-2xs'
+              ? 'bg-white text-[#142326]'
+              : 'bg-[#142326] text-white'
             : dark
-            ? 'text-white/70 hover:text-white'
-            : 'text-[#5B6B73] hover:text-[#0F1F24]'
+            ? 'text-white/75 hover:text-white'
+            : 'text-[#4F5856] hover:text-[#161B1A]'
         }`}
       >
         EN

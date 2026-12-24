@@ -52,17 +52,17 @@ const CACHE_KEY = 'dukanos_bootstrap_cache_v2';
 
 function DukaanSplashOverlay({ shopName, versionName }) {
   return (
-    <div className="fixed inset-0 z-[90] bg-[#1E3940] text-white flex flex-col items-center justify-center px-6 select-none">
+    <div className="fixed inset-0 z-[90] bg-[#142326] text-white flex flex-col items-center justify-center px-6 select-none">
       <div className="flex flex-col items-center text-center space-y-4 max-w-xs w-full">
-        <div className="w-16 h-16 rounded-2xl bg-[#E9631A] flex items-center justify-center shadow-lg">
-          <span className="text-3xl font-extrabold text-white tracking-tight">D</span>
+        <div className="w-16 h-16 rounded-xl bg-[#C2410C] flex items-center justify-center shadow-lg">
+          <span className="text-3xl font-semibold text-white tracking-tight">D</span>
         </div>
         <div className="space-y-0.5">
           <h1 className="text-2xl font-bold tracking-tight text-white">DukaanOS</h1>
           <p className="text-xs text-white/65">{shopName || 'પટેલ કિરાણા સ્ટોર'}</p>
         </div>
         <div className="w-36 h-1 rounded-full bg-white/15 overflow-hidden">
-          <div className="h-full w-2/3 rounded-full bg-[#E9631A] dukan-loading-bar" />
+          <div className="h-full w-2/3 rounded-full bg-[#C2410C] dukan-loading-bar" />
         </div>
       </div>
       <div className="absolute bottom-8 text-[11px] text-white/40 font-medium">
@@ -388,19 +388,19 @@ function OwnerAdminApp() {
   if (!authenticated) {
     if (apiError && !authStatus) {
       return (
-        <div className="min-h-screen bg-[#F4F6F8] flex items-center justify-center p-4">
+        <div className="min-h-screen bg-[#F6F7F6] flex items-center justify-center p-4">
           <div className="surface-card max-w-sm w-full p-6 text-center space-y-3 text-xs">
             <div className="text-sm font-bold text-[#B91C1C]">
               {lang === 'gu' ? 'કનેક્શનમાં મુશ્કેલી આવી છે' : 'Connection Problem'}
             </div>
-            <p className="text-[#5B6B73]">{translateErrorMessage(apiError, 0, lang)}</p>
+            <p className="text-[#4F5856]">{translateErrorMessage(apiError, 0, lang)}</p>
             <button
               type="button"
               onClick={() => {
                 setApiError('');
                 checkAuth();
               }}
-              className="px-4 py-2 rounded-lg bg-[#E9631A] text-white font-semibold"
+              className="px-4 py-2 rounded-lg bg-[#C2410C] text-white font-semibold"
             >
               {lang === 'gu' ? 'ફરી પ્રયાસ કરો' : 'Try Again'}
             </button>
@@ -420,15 +420,15 @@ function OwnerAdminApp() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-[#F4F6F8] text-[#0F1F24]">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-[#F6F7F6] text-[#161B1A]">
       {showSplashScreen && (
         <DukaanSplashOverlay shopName={shop?.shop_name_gu} versionName={nativeAppInfo.versionName} />
       )}
       {/* Enterprise Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-60 lg:flex-col lg:fixed lg:inset-y-0 bg-[#1E3940] text-white justify-between p-3.5 border-r border-black/10 z-30">
+      <aside className="hidden lg:flex lg:w-60 lg:flex-col lg:fixed lg:inset-y-0 bg-[#142326] text-white justify-between p-3.5 border-r border-black/10 z-30">
         <div className="space-y-4">
           <div className="flex items-center gap-2.5 px-1.5 pb-3.5 border-b border-white/10">
-            <div className="w-8 h-8 rounded-lg bg-[#E9631A] flex items-center justify-center font-extrabold text-sm shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-[#C2410C] flex items-center justify-center font-semibold text-sm shrink-0">
               D
             </div>
             <div className="min-w-0">
@@ -449,7 +449,7 @@ function OwnerAdminApp() {
                   onClick={() => navigate(item.id)}
                   className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition ${
                     active
-                      ? 'bg-[#E9631A] text-white font-semibold'
+                      ? 'bg-[#C2410C] text-white font-semibold'
                       : 'text-white/75 hover:bg-white/8 hover:text-white'
                   }`}
                 >
@@ -460,7 +460,7 @@ function OwnerAdminApp() {
                   {item.id === 'orders' && pendingOrdersCount > 0 ? (
                     <span
                       className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums ${
-                        active ? 'bg-white text-[#E9631A]' : 'bg-[#E9631A] text-white'
+                        active ? 'bg-white text-[#C2410C]' : 'bg-[#C2410C] text-white'
                       }`}
                     >
                       {pendingOrdersCount}
@@ -480,7 +480,7 @@ function OwnerAdminApp() {
               onClick={() => navigate('customer-demo')}
               className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition ${
                 tab === 'customer-demo'
-                  ? 'bg-white text-[#1E3940] font-semibold'
+                  ? 'bg-white text-[#142326] font-semibold'
                   : 'text-white/75 hover:bg-white/8 hover:text-white'
               }`}
             >
@@ -512,7 +512,7 @@ function OwnerAdminApp() {
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-white/75 hover:bg-[#DC2626]/20 hover:text-[#FCA5A5] transition"
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-white/75 hover:bg-[#B91C1C]/20 hover:text-[#FCA5A5] transition"
           >
             <LogOut className="w-4 h-4 shrink-0" />
             <span>{t('signOut')}</span>
@@ -528,9 +528,9 @@ function OwnerAdminApp() {
       </aside>
 
       {/* Mobile Top Bar */}
-      <header className="lg:hidden bg-[#1E3940] text-white px-3.5 py-2.5 flex items-center justify-between sticky top-0 z-30 border-b border-black/10">
+      <header className="lg:hidden bg-[#142326] text-white px-3.5 py-2.5 flex items-center justify-between sticky top-0 z-30 border-b border-black/10">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 rounded-md bg-[#E9631A] flex items-center justify-center font-extrabold text-xs shrink-0">
+          <div className="w-7 h-7 rounded-md bg-[#C2410C] flex items-center justify-center font-semibold text-xs shrink-0">
             D
           </div>
           <div className="min-w-0">
@@ -548,7 +548,7 @@ function OwnerAdminApp() {
 
       {/* Mobile Dropdown Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden bg-[#1A3137] text-white px-3 py-2.5 space-y-0.5 border-b border-white/10 z-20">
+        <div className="lg:hidden bg-[#121F22] text-white px-3 py-2.5 space-y-0.5 border-b border-white/10 z-20">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             return (
@@ -556,7 +556,7 @@ function OwnerAdminApp() {
                 key={item.id}
                 onClick={() => navigate(item.id)}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium ${
-                  tab === item.id ? 'bg-[#E9631A] text-white font-semibold' : 'text-white/80'
+                  tab === item.id ? 'bg-[#C2410C] text-white font-semibold' : 'text-white/80'
                 }`}
               >
                 <span className="flex items-center gap-2.5">
@@ -607,15 +607,15 @@ function OwnerAdminApp() {
       <main className="flex-1 lg:pl-60 pb-24 lg:pb-8">
         <div className="max-w-7xl mx-auto px-3 py-3.5 sm:p-6 space-y-4">
           {syncing && !initialLoading && (
-            <div className="fixed bottom-16 lg:bottom-4 right-4 z-40 bg-[#315762] text-white text-[11px] font-semibold px-3 py-1.5 rounded-full shadow-md flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#E9631A] animate-pulse" />
+            <div className="fixed bottom-16 lg:bottom-4 right-4 z-40 bg-[#1B3A3D] text-white text-[11px] font-semibold px-3 py-1.5 rounded-full shadow-md flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-[#C2410C]" />
               <span>Syncing...</span>
             </div>
           )}
           {apiError && (
-            <div className="bg-[#FEF2F2] border border-[#DC2626]/30 text-[#DC2626] rounded-2xl p-4 text-xs flex flex-wrap items-center justify-between gap-2">
+            <div className="bg-[#FEF2F2] border border-[#B91C1C]/30 text-[#B91C1C] rounded-xl p-4 text-xs flex flex-wrap items-center justify-between gap-2">
               <span>{translateErrorMessage(apiError, 0, lang)}</span>
-              <button onClick={refreshAll} className="px-3 py-1.5 rounded-lg bg-[#DC2626] text-white font-bold">
+              <button onClick={refreshAll} className="px-3 py-1.5 rounded-lg bg-[#B91C1C] text-white font-bold">
                 {lang === 'gu' ? 'ફરી પ્રયાસ કરો' : 'Try Again'}
               </button>
             </div>
@@ -693,7 +693,7 @@ function OwnerAdminApp() {
       </main>
 
       {/* Mobile Bottom Quick Bar (5 clean tabs) */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-[#E4E8EC] flex items-center justify-around py-1.5 px-1 z-30">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-[#E3E6E4] flex items-center justify-around py-1.5 px-1 z-30">
         {[
           { id: 'dashboard', key: 'mobHome', icon: LayoutDashboard },
           { id: 'pos', key: 'mobBill', icon: ShoppingBag },
@@ -708,7 +708,7 @@ function OwnerAdminApp() {
               key={m.id}
               onClick={() => navigate(m.id)}
               className={`flex flex-col items-center gap-0.5 text-[10px] font-bold px-2 py-1 rounded-lg ${
-                active ? 'text-[#E9631A]' : 'text-[#647880]'
+                active ? 'text-[#C2410C]' : 'text-[#4F5856]'
               }`}
             >
               <Icon className="w-4 h-4" />
