@@ -3,6 +3,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from ..cache import get_cached_shop_dict
 from ..database import get_db
 from ..models import Customer, ShopProfile, UdharTransaction
 from ..schemas import CustomerCreate, CustomerOut, UdharPaymentRequest
@@ -143,7 +144,7 @@ def get_udhar_ledger(customer_id: int, db: Session = Depends(get_db)):
     if not cust:
         raise HTTPException(status_code=404, detail="Customer not found")
 
-    shop = db.query(ShopProfile).first()
+    shop = get_cached_shop_dict(db)
     txs = (
         db.query(UdharTransaction)
         .filter(UdharTransaction.customer_id == customer_id)
@@ -151,9 +152,11 @@ def get_udhar_ledger(customer_id: int, db: Session = Depends(get_db)):
         .all()
     )
 
+    shop_gu = shop["shop_name_gu"] if shop else "અમારી દુકાન"
+    shop_en = shop["shop_name_en"] if shop else ""
     reminder_text = (
         f"નમસ્તે {cust.name} જી 🙏,\n"
-        f"{shop.shop_name_gu if shop else 'અમારી દુકાન'} ({shop.shop_name_en if shop else ''}) તરફથી નમ્ર યાદી: "
+        f"{shop_gu} ({shop_en}) તરફથી નમ્ર યાદી: "
         f"તમારા ખાતામાં હાલમાં ₹{float(cust.udhar_balance):.2f} બાકી છે. "
         f"તમને અનુકૂળ સમયે ચુકવણી કરવા વિનંતી. આભાર!"
     )

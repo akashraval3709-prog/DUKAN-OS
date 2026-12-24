@@ -84,6 +84,7 @@ export default function PosView({
   initialMode = 'catalog',
   onModeConsumed,
   onSaleCompleted,
+  onProductUpsert,
   onRefresh,
 }) {
   const { lang, t } = useLang();
@@ -705,7 +706,8 @@ export default function PosView({
         emoji: newProdForm.emoji || '🛒',
         image_url: newProdForm.image_url ? newProdForm.image_url : null,
       });
-      await onRefresh?.();
+      onProductUpsert?.(created);
+      onRefresh?.();
       if (Number(created.stock_qty) > 0) addToCartWithBatch(created, 1, null, getDefaultBatch(created));
       playScanFeedback('success', soundEnabled);
       setLastScan({
@@ -729,7 +731,8 @@ export default function PosView({
     setSavingModal(true);
     try {
       const updated = await api.updateProduct(prod.id, { barcode: unknownCode });
-      await onRefresh?.();
+      onProductUpsert?.(updated);
+      onRefresh?.();
       if (Number(updated.stock_qty) > 0) {
         if (needsBatchPicker(updated)) {
           setBatchQueue((q) => [...q, { product: updated, qty: 1, unit: null, source: 'link', code: unknownCode }]);
@@ -2085,8 +2088,9 @@ export default function PosView({
       <QuickStockInModal
         product={quickStockProduct}
         onClose={() => setQuickStockProduct(null)}
-        onSaved={async () => {
-          await onRefresh?.();
+        onSaved={(updatedProd) => {
+          if (updatedProd) onProductUpsert?.(updatedProd);
+          onRefresh?.();
           setError('');
           setVoiceSkipped((prev) => prev.filter((p) => p.id !== quickStockProduct?.id));
           if (lastScan?.status === 'out_of_stock' && lastScan?.product?.id === quickStockProduct?.id) {

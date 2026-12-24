@@ -1,8 +1,15 @@
 from decimal import Decimal
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
-from ..auth import require_owner_auth, verify_pin_with_lockout
+from ..auth import require_owner_auth, require_owner_auth_fresh, verify_pin_with_lockout
 from ..batches import attach_active_batches_to_products
+from ..cache import (
+    get_cached_app_version_dict,
+    get_cached_shop_dict,
+    invalidate_app_version_cache,
+    invalidate_shop_cache,
+    set_cached_app_version_dict,
+)
 from ..database import get_db
 from ..models import AppVersionConfig, Product, ShopProfile
 from ..schemas import AppVersionOut, AppVersionUpdate, ResetDemoRequest, ShopProfileOut, ShopProfileUpdate
@@ -34,8 +41,11 @@ def get_or_init_app_version(db: Session) -> AppVersionConfig:
 
 @router.get("/app-version", response_model=AppVersionOut)
 def get_app_version(db: Session = Depends(get_db)):
+    cached = get_cached_app_version_dict(db)
+    if cached is not None:
+        return cached
     cfg = get_or_init_app_version(db)
-    return {
+    res = {
         "latest_version_code": cfg.latest_version_code,
         "min_supported_version_code": cfg.min_supported_version_code,
         "latest_version_name": cfg.latest_version_name,
@@ -43,6 +53,8 @@ def get_app_version(db: Session = Depends(get_db)):
         "download_url": cfg.download_url,
         "release_notes": cfg.release_notes,
     }
+    set_cached_app_version_dict(res)
+    return res
 
 
 @router.put("/app-version", response_model=AppVersionOut, dependencies=[Depends(require_admin_key)])
@@ -61,7 +73,7 @@ def update_app_version(payload: AppVersionUpdate, db: Session = Depends(get_db))
     cfg.release_notes = payload.release_notes.strip()
     db.commit()
     db.refresh(cfg)
-    return {
+    res = {
         "latest_version_code": cfg.latest_version_code,
         "min_supported_version_code": cfg.min_supported_version_code,
         "latest_version_name": cfg.latest_version_name,
@@ -69,6 +81,8 @@ def update_app_version(payload: AppVersionUpdate, db: Session = Depends(get_db))
         "download_url": cfg.download_url,
         "release_notes": cfg.release_notes,
     }
+    set_cached_app_version_dict(res)
+    return res
 
 
 @router.get("", response_model=ShopProfileOut, dependencies=[Depends(require_owner_auth)])
@@ -115,26 +129,27 @@ def update_shop_profile(payload: ShopProfileUpdate, db: Session = Depends(get_db
 
     db.commit()
     db.refresh(shop)
+    invalidate_shop_cache()
     return shop
 
 
 @router.get("/storefront")
 def get_public_storefront(db: Session = Depends(get_db)):
     """Public customer-safe endpoint returning only shop branding & catalog (no owner stats or customer PII)."""
-    shop = db.query(ShopProfile).first()
+    shop = get_cached_shop_dict(db)
     products = db.query(Product).order_by(Product.id.desc()).all()
     batch_map = attach_active_batches_to_products(db, products)
     return {
         "shop": {
-            "shop_name_gu": shop.shop_name_gu,
-            "shop_name_en": shop.shop_name_en,
-            "phone": shop.phone,
-            "address": shop.address,
-            "logo_url": shop.logo_url,
-            "tagline": shop.tagline,
-            "gst_number": shop.gst_number,
-            "bill_theme_color": shop.bill_theme_color or "#1E3940",
-            "bill_footer_note": shop.bill_footer_note,
+            "shop_name_gu": shop["shop_name_gu"],
+            "shop_name_en": shop["shop_name_en"],
+            "phone": shop["phone"],
+            "address": shop["address"],
+            "logo_url": shop["logo_url"],
+            "tagline": shop["tagline"],
+            "gst_number": shop["gst_number"],
+            "bill_theme_color": shop.get("bill_theme_color") or "#1E3940",
+            "bill_footer_note": shop["bill_footer_note"],
         }
         if shop
         else None,
@@ -166,7 +181,7 @@ def health_check():
 def reset_demo_data(
     request: Request,
     payload: ResetDemoRequest | None = Body(default=None),
-    sess=Depends(require_owner_auth),
+    sess=Depends(require_owner_auth_fresh),
     db: Session = Depends(get_db),
 ):
     verify_reset_request(request)
@@ -180,4 +195,6 @@ def reset_demo_data(
                     detail="Current Owner Password/PIN is required to reset store data.",
                 )
     kept_products = reset_accounts_only(db)
+    invalidate_shop_cache()
+    invalidate_app_version_cache()
     return {"status": "reset_complete", "products_preserved": kept_products}

@@ -8,7 +8,7 @@ import { formatINR } from '../utils/units';
 
 const UDHAR_STATE_KEY = 'dukanos_udhar_state_v1';
 
-export default function UdharView({ customers, shop, onRefresh }) {
+export default function UdharView({ customers, shop, onCustomerUpsert, onRefresh }) {
   const { t } = useLang();
   const savedState = useRef(readStorage(UDHAR_STATE_KEY, null)).current;
   const [search, setSearch] = useState(savedState?.search || '');
@@ -78,13 +78,40 @@ export default function UdharView({ customers, shop, onRefresh }) {
     setBusy(true);
     setError('');
     try {
-      await api.payUdhar(selectedLedger.customer.id, {
+      const payRes = await api.payUdhar(selectedLedger.customer.id, {
         amount: Number(payAmt),
         note: payNote,
       });
-      const refreshed = await api.getUdharLedger(selectedLedger.customer.id);
-      setSelectedLedger(refreshed);
+      onCustomerUpsert?.({
+        id: selectedLedger.customer.id,
+        udhar_balance: payRes.new_udhar_balance,
+      });
+      setSelectedLedger((prev) =>
+        prev
+          ? {
+              ...prev,
+              customer: {
+                ...prev.customer,
+                udhar_balance: payRes.new_udhar_balance,
+              },
+              transactions: [
+                {
+                  id: `local-${Date.now()}`,
+                  tx_type: 'credit',
+                  amount: Number(payAmt),
+                  note: payNote || 'Udhar payment collected',
+                  created_at: new Date().toISOString(),
+                },
+                ...(prev.transactions || []),
+              ],
+            }
+          : prev
+      );
       setPayAmt('');
+      api
+        .getUdharLedger(selectedLedger.customer.id)
+        .then((refreshed) => setSelectedLedger(refreshed))
+        .catch(() => {});
       onRefresh();
     } catch (err) {
       setError(err.message);
@@ -98,7 +125,8 @@ export default function UdharView({ customers, shop, onRefresh }) {
     setBusy(true);
     setError('');
     try {
-      await api.createCustomer(custForm);
+      const created = await api.createCustomer(custForm);
+      onCustomerUpsert?.(created);
       setShowAddCust(false);
       setCustForm({ name: '', phone: '', customer_type: 'new' });
       onRefresh();

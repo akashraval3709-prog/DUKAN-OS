@@ -28,7 +28,10 @@ if IS_SQLITE:
 else:
     # Ensure full Gujarati + emoji UTF-8 support on Hostinger MySQL / MariaDB / TiDB
     connect_args["charset"] = "utf8mb4"
-    engine_kwargs["pool_recycle"] = 280
+    connect_args["connect_timeout"] = 10
+    engine_kwargs["pool_recycle"] = 180
+    engine_kwargs["pool_size"] = 5
+    engine_kwargs["max_overflow"] = 10
 
     # TiDB Cloud mandates TLS; Hostinger remote MySQL enables TLS when DB_SSL=true
     db_ssl = os.getenv("DB_SSL", "").strip().lower()

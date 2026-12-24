@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   ClipboardList,
@@ -165,42 +165,83 @@ function OwnerAdminApp() {
   const [syncing, setSyncing] = useState(false);
   const [apiError, setApiError] = useState('');
 
-  useEffect(() => {
-    const t = setTimeout(() => setSplashMinHold(false), 450);
-    return () => clearTimeout(t);
-  }, []);
-
   const [latestSale, setLatestSale] = useState(null);
   const [expensesOpen, setExpensesOpen] = useState(false);
 
-  const refreshAll = useCallback(async () => {
+  const refreshInFlightRef = useRef(false);
+  const refreshQueuedRef = useRef(false);
+  const skipNextAutoRefreshRef = useRef(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setSplashMinHold(false), 200);
+    return () => clearTimeout(t);
+  }, []);
+
+  const applyBootstrapData = useCallback((data) => {
+    if (!data) return;
+    setShop(data.shop);
+    setHealth(data.health);
+    if (data.app_version) setAppVersion(data.app_version);
+    setDashboard(data.dashboard);
+    setAnalytics(data.analytics);
+    setProducts(data.products || []);
+    setCustomers(data.customers || []);
+    setOrders(data.orders || []);
+    setExpenses(data.expenses || []);
     try {
-      setApiError('');
-      setSyncing(true);
-      const data = await api.getBootstrap();
-      setShop(data.shop);
-      setHealth(data.health);
-      if (data.app_version) setAppVersion(data.app_version);
-      setDashboard(data.dashboard);
-      setAnalytics(data.analytics);
-      setProducts(data.products || []);
-      setCustomers(data.customers || []);
-      setOrders(data.orders || []);
-      setExpenses(data.expenses || []);
-      try {
-        localStorage.setItem(CACHE_KEY, JSON.stringify(data));
-      } catch {
-        // ignore quota errors
-      }
+      localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+    } catch {
+      // ignore quota errors
+    }
+  }, []);
+
+  const upsertProduct = useCallback((prod) => {
+    if (!prod?.id) return;
+    setProducts((prev) => {
+      const idx = prev.findIndex((p) => p.id === prod.id);
+      if (idx === -1) return [prod, ...prev];
+      const next = [...prev];
+      next[idx] = prod;
+      return next;
+    });
+  }, []);
+
+  const upsertCustomer = useCallback((cust) => {
+    if (!cust?.id) return;
+    setCustomers((prev) => {
+      const idx = prev.findIndex((c) => c.id === cust.id);
+      if (idx === -1) return [cust, ...prev];
+      const next = [...prev];
+      next[idx] = { ...prev[idx], ...cust };
+      return next;
+    });
+  }, []);
+
+  const refreshAll = useCallback(async () => {
+    if (refreshInFlightRef.current) {
+      refreshQueuedRef.current = true;
+      return;
+    }
+    refreshInFlightRef.current = true;
+    try {
+      do {
+        refreshQueuedRef.current = false;
+        setApiError('');
+        setSyncing(true);
+        const data = await api.getBootstrap();
+        applyBootstrapData(data);
+      } while (refreshQueuedRef.current);
     } catch (err) {
       setApiError(translateErrorMessage(err?.message, err?.status, lang));
     } finally {
+      refreshInFlightRef.current = false;
       setInitialLoading(false);
       setSyncing(false);
     }
-  }, [lang]);
+  }, [applyBootstrapData, lang]);
 
   const clearSessionLocal = useCallback(() => {
+    skipNextAutoRefreshRef.current = false;
     setAuthToken('');
     setAuthenticated(false);
     setShop(null);
@@ -220,10 +261,18 @@ function OwnerAdminApp() {
   const checkAuth = useCallback(async () => {
     setAuthChecking(true);
     try {
-      await hydrateNativeAuthToken();
-      const st = await api.getAuthStatus();
+      const tok = await hydrateNativeAuthToken();
+      const statusPromise = api.getAuthStatus();
+      const bootPromise = tok ? api.getBootstrap().catch(() => null) : Promise.resolve(null);
+      const st = await statusPromise;
       setAuthStatus(st);
       if (st.configured && st.authenticated) {
+        const prefetched = await bootPromise;
+        if (prefetched) {
+          applyBootstrapData(prefetched);
+          setInitialLoading(false);
+          skipNextAutoRefreshRef.current = true;
+        }
         setAuthenticated(true);
       } else {
         clearSessionLocal();
@@ -233,7 +282,7 @@ function OwnerAdminApp() {
     } finally {
       setAuthChecking(false);
     }
-  }, [clearSessionLocal, lang]);
+  }, [applyBootstrapData, clearSessionLocal, lang]);
 
   useEffect(() => {
     checkAuth();
@@ -260,6 +309,10 @@ function OwnerAdminApp() {
 
   useEffect(() => {
     if (authenticated) {
+      if (skipNextAutoRefreshRef.current) {
+        skipNextAutoRefreshRef.current = false;
+        return;
+      }
       refreshAll();
     }
   }, [authenticated, refreshAll]);
@@ -587,11 +640,21 @@ function OwnerAdminApp() {
               initialMode={posInitialMode}
               onModeConsumed={() => setPosInitialMode('catalog')}
               onSaleCompleted={handleSaleCompleted}
+              onProductUpsert={upsertProduct}
               onRefresh={refreshAll}
             />
           )}
-          {tab === 'products' && <ProductsView products={products} onRefresh={refreshAll} />}
-          {tab === 'udhar' && <UdharView customers={customers} shop={shop} onRefresh={refreshAll} />}
+          {tab === 'products' && (
+            <ProductsView products={products} onProductUpsert={upsertProduct} onRefresh={refreshAll} />
+          )}
+          {tab === 'udhar' && (
+            <UdharView
+              customers={customers}
+              shop={shop}
+              onCustomerUpsert={upsertCustomer}
+              onRefresh={refreshAll}
+            />
+          )}
           {tab === 'orders' && (
             <OrdersView
               orders={orders}

@@ -72,7 +72,7 @@ function isBatchExpiringSoon(batch) {
   return exp <= cutoff;
 }
 
-export default function ProductsView({ products = [], onRefresh }) {
+export default function ProductsView({ products = [], onProductUpsert, onRefresh }) {
   const { lang, t } = useLang();
   const isGu = lang === 'gu';
   const savedState = useRef(readStorage(PRODUCTS_STATE_KEY, null)).current;
@@ -281,7 +281,7 @@ export default function ProductsView({ products = [], onRefresh }) {
     setError('');
     setSaving(true);
     try {
-      await api.createProduct({
+      const created = await api.createProduct({
         ...form,
         barcode: form.barcode.trim() || null,
         name_gu: form.name_gu.trim() || form.name_en.trim(),
@@ -291,6 +291,7 @@ export default function ProductsView({ products = [], onRefresh }) {
         min_stock_alert: Number(form.min_stock_alert || 5),
         image_url: form.image_url ? form.image_url : null,
       });
+      onProductUpsert?.(created);
       setAddScanActive(false);
       setShowAddModal(false);
       setAddOffNote('');
@@ -344,7 +345,7 @@ export default function ProductsView({ products = [], onRefresh }) {
     setError('');
     setSaving(true);
     try {
-      await api.updateProduct(editTarget.id, {
+      const updated = await api.updateProduct(editTarget.id, {
         barcode: editForm.barcode.trim() || null,
         name_gu: editForm.name_gu.trim(),
         name_en: editForm.name_en.trim(),
@@ -355,6 +356,7 @@ export default function ProductsView({ products = [], onRefresh }) {
         emoji: editForm.emoji,
         image_url: editForm.image_url ? editForm.image_url : null,
       });
+      onProductUpsert?.(updated);
       setEditScanActive(false);
       setEditTarget(null);
       setEditForm(null);
@@ -399,7 +401,8 @@ export default function ProductsView({ products = [], onRefresh }) {
         body.expiry_date = stockInForm.expiry_date.trim() || null;
         body.batch_label = stockInForm.batch_label.trim() || null;
       }
-      await api.stockIn(stockInTarget.id, body);
+      const updated = await api.stockIn(stockInTarget.id, body);
+      onProductUpsert?.(updated);
       setStockInTarget(null);
       onRefresh();
     } catch (err) {

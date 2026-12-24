@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from ..batches import attach_active_batches_to_products
+from ..cache import get_cached_app_version_dict, get_cached_shop_dict
 from ..database import DB_ENGINE_TYPE, get_db
 from ..models import AppVersionConfig, Customer, CustomerOrder, Expense, Product, Sale, SaleItem, ShopProfile
 
@@ -10,7 +11,7 @@ router = APIRouter(prefix="/api", tags=["Dashboard & Bootstrap"])
 
 
 def _compute_dashboard_and_analytics(
-    shop: ShopProfile | None,
+    shop: ShopProfile | dict | None,
     products: list[Product],
     customers: list[Customer],
     orders: list[CustomerOrder],
@@ -22,7 +23,10 @@ def _compute_dashboard_and_analytics(
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     start_of_today = now.replace(hour=0, minute=0, second=0, microsecond=0)
 
-    fixed_expense = float(shop.monthly_fixed_expense) if shop else 0.0
+    if isinstance(shop, dict):
+        fixed_expense = float(shop.get("monthly_fixed_expense") or 0)
+    else:
+        fixed_expense = float(shop.monthly_fixed_expense) if shop else 0.0
     daily_expenses_total = sum(float(e.amount or 0) for e in (month_expenses_rows or []))
     total_operating_expense = round(fixed_expense + daily_expenses_total, 2)
     today_sales = 0.0
@@ -187,8 +191,8 @@ def get_bootstrap(db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     start_of_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
-    shop = db.query(ShopProfile).first()
-    app_ver = db.query(AppVersionConfig).first()
+    shop = get_cached_shop_dict(db)
+    app_ver = get_cached_app_version_dict(db)
     products = db.query(Product).order_by(Product.id.desc()).all()
     customers = db.query(Customer).order_by(Customer.id.desc()).all()
     orders = db.query(CustomerOrder).order_by(CustomerOrder.created_at.desc()).all()
@@ -239,35 +243,35 @@ def get_bootstrap(db: Session = Depends(get_db)):
     )
     return {
         "health": {"status": "ok", "database_engine": DB_ENGINE_TYPE},
-        "app_version": {
-            "latest_version_code": app_ver.latest_version_code if app_ver else 2,
-            "min_supported_version_code": app_ver.min_supported_version_code if app_ver else 2,
-            "latest_version_name": app_ver.latest_version_name if app_ver else "2.0.0",
-            "force_update": bool(app_ver.force_update) if app_ver else True,
-            "download_url": app_ver.download_url if app_ver else "https://dukan-os.pages.dev/DukaanOS.apk",
-            "release_notes": app_ver.release_notes
-            if app_ver
-            else "Multi-item Voice Billing, Premium DukaanOS Logo & Forced Update Support",
+        "app_version": app_ver
+        if app_ver
+        else {
+            "latest_version_code": 2,
+            "min_supported_version_code": 2,
+            "latest_version_name": "2.0.0",
+            "force_update": True,
+            "download_url": "https://dukan-os.pages.dev/DukaanOS.apk",
+            "release_notes": "Multi-item Voice Billing, Premium DukaanOS Logo & Forced Update Support",
         },
         "shop": {
-            "id": shop.id,
-            "shop_name_gu": shop.shop_name_gu,
-            "shop_name_en": shop.shop_name_en,
-            "owner_name": shop.owner_name,
-            "phone": shop.phone,
-            "address": shop.address,
-            "upi_id": shop.upi_id,
-            "monthly_fixed_expense": float(shop.monthly_fixed_expense),
-            "logo_url": shop.logo_url,
-            "tagline": shop.tagline,
-            "gst_number": shop.gst_number,
-            "bill_prefix": shop.bill_prefix or "BILL",
-            "bill_theme_color": shop.bill_theme_color or "#1E3940",
-            "bill_footer_note": shop.bill_footer_note,
-            "bill_terms": shop.bill_terms,
-            "signature_label": shop.signature_label,
-            "show_watermark": bool(shop.show_watermark) if shop.show_watermark is not None else True,
-            "show_powered_by": bool(shop.show_powered_by) if shop.show_powered_by is not None else False,
+            "id": shop["id"],
+            "shop_name_gu": shop["shop_name_gu"],
+            "shop_name_en": shop["shop_name_en"],
+            "owner_name": shop["owner_name"],
+            "phone": shop["phone"],
+            "address": shop["address"],
+            "upi_id": shop["upi_id"],
+            "monthly_fixed_expense": float(shop.get("monthly_fixed_expense") or 0),
+            "logo_url": shop["logo_url"],
+            "tagline": shop["tagline"],
+            "gst_number": shop["gst_number"],
+            "bill_prefix": shop.get("bill_prefix") or "BILL",
+            "bill_theme_color": shop.get("bill_theme_color") or "#1E3940",
+            "bill_footer_note": shop["bill_footer_note"],
+            "bill_terms": shop["bill_terms"],
+            "signature_label": shop["signature_label"],
+            "show_watermark": bool(shop.get("show_watermark", True)),
+            "show_powered_by": bool(shop.get("show_powered_by", False)),
         }
         if shop
         else None,
@@ -340,7 +344,7 @@ def get_bootstrap(db: Session = Depends(get_db)):
 def get_dashboard(db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     start_of_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    shop = db.query(ShopProfile).first()
+    shop = get_cached_shop_dict(db)
     products = db.query(Product).all()
     customers = db.query(Customer).all()
     orders = db.query(CustomerOrder).order_by(CustomerOrder.created_at.desc()).all()
@@ -360,7 +364,7 @@ def get_dashboard(db: Session = Depends(get_db)):
 def get_analytics(db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     start_of_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    shop = db.query(ShopProfile).first()
+    shop = get_cached_shop_dict(db)
     products = db.query(Product).all()
     month_sales_rows = db.query(Sale).filter(Sale.created_at >= start_of_month).all()
     sale_stats = (

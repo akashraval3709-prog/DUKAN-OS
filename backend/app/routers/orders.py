@@ -2,7 +2,13 @@ from decimal import Decimal
 import uuid
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from ..batches import deduct_batches_fifo, ensure_opening_batch_if_missing, restore_stock_to_batches, sync_product_from_batches
+from ..batches import (
+    deduct_batches_fifo,
+    preload_active_batches_for_products,
+    restore_stock_to_batches,
+    sync_product_from_batches,
+)
+from ..cache import get_cached_shop_dict
 from ..database import get_db
 from ..models import (
     Customer,
@@ -51,6 +57,7 @@ def _load_products_map(db: Session, product_ids: list[int], lock: bool = False) 
 
 
 def _deduct_order_stock(db: Session, order: CustomerOrder, prods_map: dict[int, Product]):
+    preloaded_batches = preload_active_batches_for_products(db, prods_map, lock=True) if prods_map else {}
     updated_items = []
     for line in order.items or []:
         line_copy = dict(line)
@@ -62,7 +69,12 @@ def _deduct_order_stock(db: Session, order: CustomerOrder, prods_map: dict[int, 
                     status_code=400,
                     detail=f"Insufficient stock for {prod.name_en} while packing",
                 )
-            actual_cost, fifo_rows = deduct_batches_fifo(db, prod, b_qty)
+            actual_cost, fifo_rows = deduct_batches_fifo(
+                db,
+                prod,
+                b_qty,
+                preloaded_batches=preloaded_batches.get(prod.id, []),
+            )
             rounded_cost = round_money(actual_cost)
             line_copy["batch_id"] = fifo_rows[0][0].id if fifo_rows else line_copy.get("batch_id")
             line_copy["deducted_cost"] = float(rounded_cost)
@@ -226,7 +238,7 @@ def complete_order_with_payment(
     if order.status == "cancelled":
         raise HTTPException(status_code=400, detail="Cancelled order cannot be billed")
 
-    shop = db.query(ShopProfile).first()
+    shop = get_cached_shop_dict(db)
     override_items = payload.items_override
     prod_ids = (
         [it.product_id for it in override_items]
@@ -272,15 +284,18 @@ def complete_order_with_payment(
             for k, v in old_prods_map.items():
                 prods_map[k] = v
 
+        preloaded_batches = preload_active_batches_for_products(db, prods_map, lock=True) if prods_map else {}
         batch_ids = sorted({it.batch_id for it in override_items if it.batch_id})
-        batches_map = (
-            {
-                b.id: b
-                for b in lock_query(db.query(ProductBatch).filter(ProductBatch.id.in_(batch_ids))).all()
-            }
-            if batch_ids
-            else {}
-        )
+        batches_map = {}
+        if batch_ids:
+            for plist in preloaded_batches.values():
+                for b in plist:
+                    if b.id in batch_ids:
+                        batches_map[b.id] = b
+            missing_bids = [bid for bid in batch_ids if bid not in batches_map]
+            if missing_bids:
+                for b in lock_query(db.query(ProductBatch).filter(ProductBatch.id.in_(missing_bids))).all():
+                    batches_map[b.id] = b
         new_order_items = []
         pending_stock = {pid: Decimal(str(p.stock_qty)) for pid, p in prods_map.items()}
         pending_batch = {bid: Decimal(str(b.stock_qty)) for bid, b in batches_map.items()}
@@ -337,10 +352,10 @@ def complete_order_with_payment(
             )
             sale_items.append(si)
 
+            prod_batches = preloaded_batches.get(prod.id, [])
             if chosen_batch is not None:
                 chosen_batch.stock_qty = Decimal(str(chosen_batch.stock_qty)) - b_qty
-                db.flush()
-                sync_product_from_batches(db, prod)
+                sync_product_from_batches(db, prod, active_batches=prod_batches)
                 blabel = chosen_batch.batch_label or f"B{chosen_batch.id}"
                 db.add(
                     StockMovement(
@@ -352,8 +367,9 @@ def complete_order_with_payment(
                     )
                 )
             else:
-                ensure_opening_batch_if_missing(db, prod)
-                actual_cost, fifo_rows = deduct_batches_fifo(db, prod, b_qty)
+                actual_cost, fifo_rows = deduct_batches_fifo(
+                    db, prod, b_qty, preloaded_batches=prod_batches
+                )
                 rounded_actual_cost = round_money(actual_cost)
                 cost_total += rounded_actual_cost - line_cost
                 si.line_cost = rounded_actual_cost
@@ -431,7 +447,7 @@ def complete_order_with_payment(
     sale.items = sale_items
     db.add(sale)
     db.flush()
-    prefix = (shop.bill_prefix if shop and shop.bill_prefix else "BILL").strip().upper()
+    prefix = str((shop.get("bill_prefix") if isinstance(shop, dict) else shop.bill_prefix) if shop else "BILL").strip().upper() or "BILL"
     bill_number = f"{prefix}-{1000 + int(sale.id)}"
     sale.bill_number = bill_number
 

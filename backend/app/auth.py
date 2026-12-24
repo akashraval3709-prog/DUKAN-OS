@@ -8,6 +8,13 @@ from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from fastapi import APIRouter
 from sqlalchemy.orm import Session
+from .cache import (
+    get_cached_session,
+    get_cached_shop_dict,
+    invalidate_session_cache,
+    invalidate_shop_cache,
+    set_cached_session,
+)
 from .database import get_db
 from .models import AuthSession, RateLimitCounter, ShopProfile
 from .security import SlidingWindowRateLimiter, get_client_ip
@@ -123,8 +130,10 @@ def verify_pin_with_lockout(
     if not candidate_pin or not verify_secret(candidate_pin, shop.owner_pin_hash):
         fails, _ = _db_record_fail(db, pin_key, threshold=MAX_PIN_VERIFY_FAILS, base_seconds=300, max_seconds=900)
         if revoke_on_limit and fails >= MAX_PIN_VERIFY_FAILS:
-            db.query(AuthSession).filter(AuthSession.token_hash == sess.token_hash).delete(synchronize_session=False)
+            tok_hash = sess.token_hash
+            db.query(AuthSession).filter(AuthSession.token_hash == tok_hash).delete(synchronize_session=False)
             db.commit()
+            invalidate_session_cache(tok_hash)
             raise HTTPException(
                 status_code=401,
                 detail="Too many wrong PIN attempts. Session revoked for security — please sign in again.",
@@ -189,34 +198,68 @@ def create_session_token(db: Session, username: str) -> str:
     )
     db.add(sess)
     db.commit()
+    set_cached_session(sess.token_hash, sess.username, sess.created_at, sess.expires_at, sess.abs_expires_at)
     return raw
 
 
-def get_valid_session(request: Request, db: Session) -> AuthSession | None:
+def get_valid_session(request: Request, db: Session, bypass_cache: bool = False) -> AuthSession | None:
     raw = _extract_bearer_token(request)
     if not raw:
         return None
-    sess = db.query(AuthSession).filter(AuthSession.token_hash == _hash_token(raw)).first()
-    if not sess:
-        return None
+    tok_hash = _hash_token(raw)
     now = _utcnow()
+    refresh_threshold = timedelta(days=max(1, SESSION_DAYS // 2))
+
+    if not bypass_cache:
+        cached = get_cached_session(tok_hash)
+        if cached:
+            exp = cached["expires_at"]
+            abs_exp = cached["abs_expires_at"] or (
+                (cached["created_at"] + timedelta(days=ABSOLUTE_SESSION_DAYS)) if cached["created_at"] else exp
+            )
+            if exp >= now and abs_exp >= now and (exp - now) >= refresh_threshold:
+                return AuthSession(
+                    token_hash=tok_hash,
+                    username=cached["username"],
+                    created_at=cached["created_at"],
+                    expires_at=exp,
+                    abs_expires_at=abs_exp,
+                )
+
+    sess = db.query(AuthSession).filter(AuthSession.token_hash == tok_hash).first()
+    if not sess:
+        invalidate_session_cache(tok_hash)
+        return None
     abs_exp = sess.abs_expires_at or (
         (sess.created_at + timedelta(days=ABSOLUTE_SESSION_DAYS)) if sess.created_at else sess.expires_at
     )
     if sess.expires_at < now or abs_exp < now:
         db.delete(sess)
         db.commit()
+        invalidate_session_cache(tok_hash)
         return None
     # Sliding session refresh capped by 30-day absolute lifetime
-    if (sess.expires_at - now) < timedelta(days=max(1, SESSION_DAYS // 2)) and abs_exp > sess.expires_at:
+    if (sess.expires_at - now) < refresh_threshold and abs_exp > sess.expires_at:
         sess.expires_at = min(abs_exp, now + timedelta(days=SESSION_DAYS))
         db.commit()
+    set_cached_session(tok_hash, sess.username, sess.created_at, sess.expires_at, sess.abs_expires_at)
     return sess
 
 
 def require_owner_auth(request: Request, db: Session = Depends(get_db)) -> AuthSession:
     """Dependency to strictly protect all shopkeeper dashboard & business endpoints."""
     sess = get_valid_session(request, db)
+    if not sess:
+        raise HTTPException(
+            status_code=401,
+            detail="Authentication required. Please sign in as shopkeeper.",
+        )
+    return sess
+
+
+def require_owner_auth_fresh(request: Request, db: Session = Depends(get_db)) -> AuthSession:
+    """DB-attached session check bypassing short cache (for refresh/password/reset)."""
+    sess = get_valid_session(request, db, bypass_cache=True)
     if not sess:
         raise HTTPException(
             status_code=401,
@@ -244,17 +287,17 @@ class ChangePasswordPayload(BaseModel):
 
 @router.get("/status")
 def auth_status(request: Request, db: Session = Depends(get_db)):
-    shop = db.query(ShopProfile).first()
-    configured = bool(shop and shop.owner_pin_hash)
+    shop = get_cached_shop_dict(db)
+    configured = bool(shop and shop.get("configured"))
     sess = get_valid_session(request, db) if configured else None
     return {
         "configured": configured,
         "authenticated": bool(sess),
         "username": sess.username if sess else None,
-        "shop_name_gu": shop.shop_name_gu if shop else "DukaanOS",
-        "shop_name_en": shop.shop_name_en if shop else "Store Login",
-        "logo_url": shop.logo_url if shop else None,
-        "bill_theme_color": (shop.bill_theme_color if shop and shop.bill_theme_color else "#1E3940"),
+        "shop_name_gu": shop["shop_name_gu"] if shop else "DukaanOS",
+        "shop_name_en": shop["shop_name_en"] if shop else "Store Login",
+        "logo_url": shop["logo_url"] if shop else None,
+        "bill_theme_color": (shop.get("bill_theme_color") if shop and shop.get("bill_theme_color") else "#1E3940"),
     }
 
 
@@ -290,6 +333,7 @@ def setup_owner_auth(payload: SetupPayload, request: Request, db: Session = Depe
     shop.owner_username = clean_user
     shop.owner_pin_hash = hash_secret(payload.password)
     db.commit()
+    invalidate_shop_cache()
 
     token = create_session_token(db, clean_user)
     return {"token": token, "username": clean_user}
@@ -343,7 +387,7 @@ def login_owner(payload: LoginPayload, request: Request, db: Session = Depends(g
 
 
 @router.post("/refresh")
-def refresh_session(sess: AuthSession = Depends(require_owner_auth), db: Session = Depends(get_db)):
+def refresh_session(sess: AuthSession = Depends(require_owner_auth_fresh), db: Session = Depends(get_db)):
     now = _utcnow()
     abs_exp = sess.abs_expires_at or (
         (sess.created_at + timedelta(days=ABSOLUTE_SESSION_DAYS)) if sess.created_at else now + timedelta(days=ABSOLUTE_SESSION_DAYS)
@@ -351,9 +395,11 @@ def refresh_session(sess: AuthSession = Depends(require_owner_auth), db: Session
     if abs_exp <= now:
         db.delete(sess)
         db.commit()
+        invalidate_session_cache(sess.token_hash)
         raise HTTPException(status_code=401, detail="Session reached 30-day maximum lifetime. Please sign in again.")
     sess.expires_at = min(abs_exp, now + timedelta(days=SESSION_DAYS))
     db.commit()
+    set_cached_session(sess.token_hash, sess.username, sess.created_at, sess.expires_at, sess.abs_expires_at)
     return {"status": "refreshed", "expires_at": sess.expires_at.isoformat()}
 
 
@@ -361,8 +407,10 @@ def refresh_session(sess: AuthSession = Depends(require_owner_auth), db: Session
 def logout_owner(request: Request, db: Session = Depends(get_db)):
     raw = _extract_bearer_token(request)
     if raw:
-        db.query(AuthSession).filter(AuthSession.token_hash == _hash_token(raw)).delete(synchronize_session=False)
+        tok_hash = _hash_token(raw)
+        db.query(AuthSession).filter(AuthSession.token_hash == tok_hash).delete(synchronize_session=False)
         db.commit()
+        invalidate_session_cache(tok_hash)
     return {"status": "logged_out"}
 
 
@@ -371,7 +419,7 @@ def change_password(
     payload: ChangePasswordPayload,
     request: Request,
     db: Session = Depends(get_db),
-    sess: AuthSession = Depends(require_owner_auth),
+    sess: AuthSession = Depends(require_owner_auth_fresh),
 ):
     shop = db.query(ShopProfile).first()
     if not shop or not verify_pin_with_lockout(db, shop, sess, payload.current_password, revoke_on_limit=True):
@@ -393,4 +441,8 @@ def change_password(
     if payload.new_username:
         sess.username = shop.owner_username
     db.commit()
+    invalidate_session_cache()
+    invalidate_shop_cache()
+    if cur_hash:
+        set_cached_session(cur_hash, sess.username, sess.created_at, sess.expires_at, sess.abs_expires_at)
     return {"status": "updated", "username": shop.owner_username}

@@ -225,7 +225,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
         show_watermark: Boolean(form.show_watermark),
         show_powered_by: Boolean(form.show_powered_by),
       });
-      await onRefresh();
+      onRefresh();
       setSavedMsg(
         isGu
           ? 'દુકાનની વિગતો અને બિલ બ્રાન્ડિંગ સાચવી લેવાયું છે!'
@@ -255,7 +255,7 @@ export default function ProfileView({ shop, health, products = [], customers = [
     setSavedMsg('');
     try {
       await api.resetDemo({ current_password: resetPin });
-      await onRefresh();
+      onRefresh();
       setResetPin('');
       setShowResetConfirm(false);
       setSavedMsg(

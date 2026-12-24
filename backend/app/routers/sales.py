@@ -1,12 +1,13 @@
 from decimal import Decimal
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from ..batches import (
     deduct_batches_fifo,
-    ensure_opening_batch_if_missing,
+    preload_active_batches_for_products,
     sync_product_from_batches,
 )
+from ..cache import get_cached_shop_dict
 from ..database import get_db
 from ..models import (
     Customer,
@@ -26,7 +27,17 @@ from .customers import get_or_create_customer
 router = APIRouter(prefix="/api/sales", tags=["Billing / POS"])
 
 
-def _format_sale(sale: Sale, shop: ShopProfile | None = None) -> dict:
+def _shop_attr(shop: ShopProfile | dict | None, key: str, default=None):
+    if not shop:
+        return default
+    if isinstance(shop, dict):
+        val = shop.get(key)
+        return default if val is None else val
+    val = getattr(shop, key, None)
+    return default if val is None else val
+
+
+def _format_sale(sale: Sale, shop: ShopProfile | dict | None = None) -> dict:
     return {
         "id": sale.id,
         "bill_number": sale.bill_number,
@@ -38,20 +49,20 @@ def _format_sale(sale: Sale, shop: ShopProfile | None = None) -> dict:
         "payment_method": sale.payment_method,
         "payment_details": sale.payment_details or {},
         "created_at": sale.created_at.isoformat(),
-        "shop_name_gu": shop.shop_name_gu if shop else "પટેલ કિરાણા સ્ટોર",
-        "shop_name_en": shop.shop_name_en if shop else "Patel Kirana Store",
-        "shop_phone": shop.phone if shop else "",
-        "shop_address": shop.address if shop else "",
-        "shop_upi_id": shop.upi_id if shop else "",
-        "shop_logo_url": shop.logo_url if shop else None,
-        "shop_tagline": shop.tagline if shop else None,
-        "shop_gst_number": shop.gst_number if shop else None,
-        "shop_bill_theme_color": (shop.bill_theme_color if shop and shop.bill_theme_color else "#1E3940"),
-        "shop_bill_footer_note": shop.bill_footer_note if shop else None,
-        "shop_bill_terms": shop.bill_terms if shop else None,
-        "shop_signature_label": shop.signature_label if shop else None,
-        "shop_show_watermark": bool(shop.show_watermark) if shop and shop.show_watermark is not None else True,
-        "shop_show_powered_by": bool(shop.show_powered_by) if shop and shop.show_powered_by is not None else False,
+        "shop_name_gu": _shop_attr(shop, "shop_name_gu", "પટેલ કિરાણા સ્ટોર"),
+        "shop_name_en": _shop_attr(shop, "shop_name_en", "Patel Kirana Store"),
+        "shop_phone": _shop_attr(shop, "phone", ""),
+        "shop_address": _shop_attr(shop, "address", ""),
+        "shop_upi_id": _shop_attr(shop, "upi_id", ""),
+        "shop_logo_url": _shop_attr(shop, "logo_url", None),
+        "shop_tagline": _shop_attr(shop, "tagline", None),
+        "shop_gst_number": _shop_attr(shop, "gst_number", None),
+        "shop_bill_theme_color": _shop_attr(shop, "bill_theme_color", "#1E3940") or "#1E3940",
+        "shop_bill_footer_note": _shop_attr(shop, "bill_footer_note", None),
+        "shop_bill_terms": _shop_attr(shop, "bill_terms", None),
+        "shop_signature_label": _shop_attr(shop, "signature_label", None),
+        "shop_show_watermark": bool(_shop_attr(shop, "show_watermark", True)),
+        "shop_show_powered_by": bool(_shop_attr(shop, "show_powered_by", False)),
         "items": [
             {
                 "id": it.id,
@@ -76,14 +87,21 @@ def list_sales(
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
 ):
-    shop = db.query(ShopProfile).first()
-    sales = db.query(Sale).order_by(Sale.created_at.desc()).offset(offset).limit(limit).all()
+    shop = get_cached_shop_dict(db)
+    sales = (
+        db.query(Sale)
+        .options(selectinload(Sale.items))
+        .order_by(Sale.created_at.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
     return [_format_sale(s, shop) for s in sales]
 
 
 @router.post("")
 def create_sale(payload: SaleCreate, db: Session = Depends(get_db)):
-    shop = db.query(ShopProfile).first()
+    shop = get_cached_shop_dict(db)
 
     # Resolve or create customer if provided
     customer = None
@@ -118,11 +136,19 @@ def create_sale(payload: SaleCreate, db: Session = Depends(get_db)):
         p.id: p for p in lock_query(db.query(Product).filter(Product.id.in_(prod_ids))).all()
     } if prod_ids else {}
     pending_stock_left = {pid: Decimal(str(p.stock_qty)) for pid, p in prods_map.items()}
+    preloaded_batches = preload_active_batches_for_products(db, prods_map, lock=True) if prods_map else {}
 
     batch_ids = sorted({item_in.batch_id for item_in in payload.items if item_in.batch_id})
-    batches_map = {
-        b.id: b for b in lock_query(db.query(ProductBatch).filter(ProductBatch.id.in_(batch_ids))).all()
-    } if batch_ids else {}
+    batches_map = {}
+    if batch_ids:
+        for plist in preloaded_batches.values():
+            for b in plist:
+                if b.id in batch_ids:
+                    batches_map[b.id] = b
+        missing_bids = [bid for bid in batch_ids if bid not in batches_map]
+        if missing_bids:
+            for b in lock_query(db.query(ProductBatch).filter(ProductBatch.id.in_(missing_bids))).all():
+                batches_map[b.id] = b
     pending_batch_left = {bid: Decimal(str(b.stock_qty)) for bid, b in batches_map.items()}
 
     for item_in in payload.items:
@@ -196,16 +222,16 @@ def create_sale(payload: SaleCreate, db: Session = Depends(get_db)):
     sale.items = sale_items
     db.add(sale)
     db.flush()
-    prefix = (shop.bill_prefix if shop and shop.bill_prefix else "BILL").strip().upper()
+    prefix = str(_shop_attr(shop, "bill_prefix", "BILL")).strip().upper()
     bill_number = f"{prefix}-{1000 + int(sale.id)}"
     sale.bill_number = bill_number
 
     fifo_cost_delta = Decimal("0.00")
     for prod, selected_batch, base_qty, q_in, u_in, sale_item in stock_deductions:
+        prod_batches = preloaded_batches.get(prod.id, [])
         if selected_batch is not None:
             selected_batch.stock_qty = Decimal(str(selected_batch.stock_qty)) - base_qty
-            db.flush()
-            sync_product_from_batches(db, prod)
+            sync_product_from_batches(db, prod, active_batches=prod_batches)
             blabel = selected_batch.batch_label or f"B{selected_batch.id}"
             db.add(
                 StockMovement(
@@ -217,8 +243,9 @@ def create_sale(payload: SaleCreate, db: Session = Depends(get_db)):
                 )
             )
         else:
-            ensure_opening_batch_if_missing(db, prod)
-            actual_cost, fifo_rows = deduct_batches_fifo(db, prod, base_qty)
+            actual_cost, fifo_rows = deduct_batches_fifo(
+                db, prod, base_qty, preloaded_batches=prod_batches
+            )
             rounded_actual_cost = round_money(actual_cost)
             fifo_cost_delta += rounded_actual_cost - Decimal(str(sale_item.line_cost))
             sale_item.line_cost = rounded_actual_cost
@@ -268,8 +295,9 @@ def create_sale(payload: SaleCreate, db: Session = Depends(get_db)):
 
     result = _format_sale(sale, shop)
     if payload.payment_method == "udhar" and customer:
+        shop_name_gu = _shop_attr(shop, "shop_name_gu", "અમારી દુકાન")
         result["soft_reminder_text"] = (
-            f"નમસ્તે {customer.name} જી, આજે {shop.shop_name_gu if shop else 'અમારી દુકાન'} માંથી "
+            f"નમસ્તે {customer.name} જી, આજે {shop_name_gu} માંથી "
             f"₹{float(sale.total_amount):.2f} ની ખરીદી તમારા ઉધાર ખાતામાં ઉમેરાઈ છે. "
             f"તમારા ખાતામાં કુલ ₹{float(customer.udhar_balance):.2f} બાકી છે. સમય મળે ત્યારે યાદ કરીને ચુકવવા વિનંતી. આભાર!"
         )
