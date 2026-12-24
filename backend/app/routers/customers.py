@@ -3,7 +3,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from ..cache import get_cached_shop_dict
+from ..cache import get_cached_shop_dict, invalidate_data_caches
 from ..database import get_db
 from ..models import Customer, ShopProfile, UdharTransaction
 from ..schemas import CustomerCreate, CustomerOut, UdharPaymentRequest
@@ -114,6 +114,7 @@ def create_customer(payload: CustomerCreate, db: Session = Depends(get_db)):
     try:
         db.add(cust)
         db.commit()
+        invalidate_data_caches()
     except IntegrityError:
         db.rollback()
         raise HTTPException(status_code=409, detail="Customer with this mobile number already exists")
@@ -209,6 +210,7 @@ def record_udhar_payment(customer_id: int, payload: UdharPaymentRequest, db: Ses
         )
     )
     db.commit()
+    invalidate_data_caches()
     db.refresh(cust)
 
     return {

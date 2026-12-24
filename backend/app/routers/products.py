@@ -12,6 +12,7 @@ from ..batches import (
     sync_oldest_active_batch_price,
     sync_product_from_batches,
 )
+from ..cache import invalidate_data_caches
 from ..database import get_db
 from ..models import Product, ProductBatch, StockMovement
 from ..schemas import ProductCreate, ProductOut, ProductUpdate, StockInRequest
@@ -137,16 +138,16 @@ def create_product(payload: ProductCreate, db: Session = Depends(get_db)):
     db.add(prod)
     db.flush()
 
+    initial_batch = None
     if payload.stock_qty > 0:
-        db.add(
-            ProductBatch(
-                product_id=prod.id,
-                batch_label="B1",
-                selling_price=prod.selling_price,
-                purchase_price=prod.purchase_price,
-                stock_qty=prod.stock_qty,
-            )
+        initial_batch = ProductBatch(
+            product_id=prod.id,
+            batch_label="B1",
+            selling_price=prod.selling_price,
+            purchase_price=prod.purchase_price,
+            stock_qty=prod.stock_qty,
         )
+        db.add(initial_batch)
         db.add(
             StockMovement(
                 product_id=prod.id,
@@ -157,8 +158,8 @@ def create_product(payload: ProductCreate, db: Session = Depends(get_db)):
             )
         )
     db.commit()
-    db.refresh(prod)
-    active = [serialize_batch(b) for b in get_active_batches(db, prod.id)]
+    invalidate_data_caches()
+    active = [serialize_batch(initial_batch)] if initial_batch else []
     return _serialize_product(prod, active)
 
 
@@ -204,7 +205,7 @@ def update_product(product_id: int, payload: ProductUpdate, db: Session = Depend
         prod.image_url = payload.image_url
 
     db.commit()
-    db.refresh(prod)
+    invalidate_data_caches()
     active = [serialize_batch(b) for b in get_active_batches(db, prod.id)]
     return _serialize_product(prod, active)
 
@@ -301,7 +302,7 @@ def add_stock(product_id: int, payload: StockInRequest, db: Session = Depends(ge
         )
     )
     db.commit()
-    db.refresh(prod)
+    invalidate_data_caches()
     active = [serialize_batch(b) for b in get_active_batches(db, prod.id)]
     return _serialize_product(prod, active)
 

@@ -9,10 +9,14 @@ _lock = threading.Lock()
 
 SHOP_CACHE_TTL_SEC = 15.0
 APP_VER_CACHE_TTL_SEC = 30.0
-SESSION_CACHE_TTL_SEC = 5.0
+SESSION_CACHE_TTL_SEC = 60.0
+STOREFRONT_CACHE_TTL_SEC = 30.0
+BOOTSTRAP_CACHE_TTL_SEC = 20.0
 
 _shop_entry: tuple[float, dict[str, Any]] | None = None
 _app_ver_entry: tuple[float, dict[str, Any]] | None = None
+_storefront_entry: tuple[float, dict[str, Any]] | None = None
+_bootstrap_entry: tuple[float, dict[str, Any]] | None = None
 _session_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
 
@@ -57,9 +61,46 @@ def get_cached_shop_dict(db: Session) -> dict[str, Any] | None:
 
 
 def invalidate_shop_cache():
-    global _shop_entry
+    global _shop_entry, _storefront_entry, _bootstrap_entry
     with _lock:
         _shop_entry = None
+        _storefront_entry = None
+        _bootstrap_entry = None
+
+
+def get_cached_storefront() -> dict[str, Any] | None:
+    now_mono = time.monotonic()
+    with _lock:
+        if _storefront_entry and (now_mono - _storefront_entry[0]) < STOREFRONT_CACHE_TTL_SEC:
+            return _storefront_entry[1]
+    return None
+
+
+def set_cached_storefront(data: dict[str, Any] | None):
+    global _storefront_entry
+    with _lock:
+        _storefront_entry = (time.monotonic(), data) if data is not None else None
+
+
+def get_cached_bootstrap() -> dict[str, Any] | None:
+    now_mono = time.monotonic()
+    with _lock:
+        if _bootstrap_entry and (now_mono - _bootstrap_entry[0]) < BOOTSTRAP_CACHE_TTL_SEC:
+            return _bootstrap_entry[1]
+    return None
+
+
+def set_cached_bootstrap(data: dict[str, Any] | None):
+    global _bootstrap_entry
+    with _lock:
+        _bootstrap_entry = (time.monotonic(), data) if data is not None else None
+
+
+def invalidate_data_caches():
+    global _storefront_entry, _bootstrap_entry
+    with _lock:
+        _storefront_entry = None
+        _bootstrap_entry = None
 
 
 def app_version_to_dict(cfg: AppVersionConfig | None) -> dict[str, Any] | None:

@@ -6,9 +6,12 @@ from ..batches import attach_active_batches_to_products
 from ..cache import (
     get_cached_app_version_dict,
     get_cached_shop_dict,
+    get_cached_storefront,
     invalidate_app_version_cache,
+    invalidate_data_caches,
     invalidate_shop_cache,
     set_cached_app_version_dict,
+    set_cached_storefront,
 )
 from ..database import get_db
 from ..models import AppVersionConfig, Product, ShopProfile
@@ -136,10 +139,13 @@ def update_shop_profile(payload: ShopProfileUpdate, db: Session = Depends(get_db
 @router.get("/storefront")
 def get_public_storefront(db: Session = Depends(get_db)):
     """Public customer-safe endpoint returning only shop branding & catalog (no owner stats or customer PII)."""
+    cached = get_cached_storefront()
+    if cached is not None:
+        return cached
     shop = get_cached_shop_dict(db)
     products = db.query(Product).order_by(Product.id.desc()).all()
     batch_map = attach_active_batches_to_products(db, products)
-    return {
+    result = {
         "shop": {
             "shop_name_gu": shop["shop_name_gu"],
             "shop_name_en": shop["shop_name_en"],
@@ -170,6 +176,8 @@ def get_public_storefront(db: Session = Depends(get_db)):
             for p in products
         ],
     }
+    set_cached_storefront(result)
+    return result
 
 
 @router.get("/health")
@@ -197,4 +205,5 @@ def reset_demo_data(
     kept_products = reset_accounts_only(db)
     invalidate_shop_cache()
     invalidate_app_version_cache()
+    invalidate_data_caches()
     return {"status": "reset_complete", "products_preserved": kept_products}

@@ -7,7 +7,7 @@ from ..batches import (
     preload_active_batches_for_products,
     sync_product_from_batches,
 )
-from ..cache import get_cached_shop_dict
+from ..cache import get_cached_shop_dict, invalidate_data_caches
 from ..database import get_db
 from ..models import (
     Customer,
@@ -291,6 +291,7 @@ def create_sale(payload: SaleCreate, db: Session = Depends(get_db)):
             )
 
     db.commit()
+    invalidate_data_caches()
     db.refresh(sale)
 
     result = _format_sale(sale, shop)

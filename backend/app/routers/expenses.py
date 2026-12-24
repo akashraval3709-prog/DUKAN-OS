@@ -3,6 +3,7 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from ..auth import require_owner_auth
+from ..cache import invalidate_data_caches
 from ..database import get_db
 from ..models import AuthSession, Expense
 from ..schemas import ExpenseCreate, ExpenseOut
@@ -28,6 +29,7 @@ def create_expense(payload: ExpenseCreate, db: Session = Depends(get_db)):
     )
     db.add(exp)
     db.commit()
+    invalidate_data_caches()
     db.refresh(exp)
     return exp
 
@@ -44,4 +46,5 @@ def delete_expense(
     exp.deleted_at = datetime.now(timezone.utc).replace(tzinfo=None)
     exp.deleted_by = sess.username
     db.commit()
+    invalidate_data_caches()
     return {"deleted": True, "soft_deleted": True, "id": expense_id, "deleted_by": exp.deleted_by}

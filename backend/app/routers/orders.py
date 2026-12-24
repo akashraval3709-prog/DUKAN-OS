@@ -8,7 +8,7 @@ from ..batches import (
     restore_stock_to_batches,
     sync_product_from_batches,
 )
-from ..cache import get_cached_shop_dict
+from ..cache import get_cached_shop_dict, invalidate_data_caches
 from ..database import get_db
 from ..models import (
     Customer,
@@ -182,6 +182,7 @@ def create_order(payload: OrderCreate, db: Session = Depends(get_db)):
     db.flush()
     order.order_number = f"ORD-{500 + int(order.id)}"
     db.commit()
+    invalidate_data_caches()
     db.refresh(order)
     return _format_order(order)
 
@@ -220,6 +221,7 @@ def update_order_status(order_id: int, payload: OrderStatusUpdate, db: Session =
 
     order.status = new_status
     db.commit()
+    invalidate_data_caches()
     db.refresh(order)
     return _format_order(order)
 
@@ -471,6 +473,7 @@ def complete_order_with_payment(
 
     order.status = "completed"
     db.commit()
+    invalidate_data_caches()
     db.refresh(order)
     db.refresh(sale)
 

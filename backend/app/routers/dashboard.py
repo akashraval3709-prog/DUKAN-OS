@@ -3,7 +3,12 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from ..batches import attach_active_batches_to_products
-from ..cache import get_cached_app_version_dict, get_cached_shop_dict
+from ..cache import (
+    get_cached_app_version_dict,
+    get_cached_bootstrap,
+    get_cached_shop_dict,
+    set_cached_bootstrap,
+)
 from ..database import DB_ENGINE_TYPE, get_db
 from ..models import AppVersionConfig, Customer, CustomerOrder, Expense, Product, Sale, SaleItem, ShopProfile
 
@@ -188,6 +193,10 @@ def _compute_dashboard_and_analytics(
 
 @router.get("/bootstrap")
 def get_bootstrap(db: Session = Depends(get_db)):
+    cached = get_cached_bootstrap()
+    if cached is not None:
+        return cached
+
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     start_of_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
@@ -241,7 +250,7 @@ def get_bootstrap(db: Session = Depends(get_db)):
     dashboard_data, analytics_data = _compute_dashboard_and_analytics(
         shop, products, customers, orders, month_sales_rows, sale_stats, month_expenses_rows, expiring_batches
     )
-    return {
+    _boot_result = {
         "health": {"status": "ok", "database_engine": DB_ENGINE_TYPE},
         "app_version": app_ver
         if app_ver
@@ -338,6 +347,9 @@ def get_bootstrap(db: Session = Depends(get_db)):
             for e in month_expenses_rows
         ],
     }
+    payload = _boot_result
+    set_cached_bootstrap(payload)
+    return payload
 
 
 @router.get("/dashboard")

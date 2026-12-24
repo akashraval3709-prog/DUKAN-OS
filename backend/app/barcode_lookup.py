@@ -9,8 +9,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 SAFE_BARCODE_RE = re.compile(r"^[0-9A-Za-z\-]{4,32}$")
 NUMERIC_BARCODE_RE = re.compile(r"^[0-9]{6,14}$")
-EXTERNAL_TIMEOUT_SEC = 2.8
-OVERALL_DEADLINE_SEC = 5.5
+EXTERNAL_TIMEOUT_SEC = 2.2
+OVERALL_DEADLINE_SEC = 4.0
 CACHE_TTL_SEC = 60 * 60 * 12  # 12 hours for positive hits
 EMPTY_CACHE_TTL_SEC = 60 * 5  # 5 minutes for confirmed not-found (never cache timeouts long-term)
 

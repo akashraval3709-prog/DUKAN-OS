@@ -20,16 +20,19 @@ IS_TIDB = "tidbcloud.com" in DATABASE_URL.lower()
 DB_ENGINE_TYPE = "sqlite" if IS_SQLITE else ("tidb_mysql" if IS_TIDB else "hostinger_mysql")
 
 connect_args = {}
-engine_kwargs = {"pool_pre_ping": True}
+engine_kwargs = {}
 
 if IS_SQLITE:
     DB_SSL_ENABLED = False
     connect_args = {"check_same_thread": False}
+    engine_kwargs["pool_pre_ping"] = True
 else:
     # Ensure full Gujarati + emoji UTF-8 support on Hostinger MySQL / MariaDB / TiDB
     connect_args["charset"] = "utf8mb4"
     connect_args["connect_timeout"] = 10
-    engine_kwargs["pool_recycle"] = 180
+    # Avoid pool_pre_ping SELECT 1 on every request over high-latency remote MySQL; recycle every 90s instead.
+    engine_kwargs["pool_pre_ping"] = False
+    engine_kwargs["pool_recycle"] = 90
     engine_kwargs["pool_size"] = 5
     engine_kwargs["max_overflow"] = 10
 
@@ -53,7 +56,7 @@ else:
         connect_args["ssl"] = ctx
 
 engine = create_engine(DATABASE_URL, connect_args=connect_args, **engine_kwargs)
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, expire_on_commit=False, bind=engine)
 Base = declarative_base()
 
 
